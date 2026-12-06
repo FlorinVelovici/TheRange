@@ -1,0 +1,64 @@
+#include "core/Input.h"
+#include <QKeySequence>
+#include <QStringList>
+
+Input::Input()
+{
+    m_bindings = {
+        {Action::Left,       {Qt::Key_A, Qt::Key_Left}},
+        {Action::Right,      {Qt::Key_D, Qt::Key_Right}},
+        {Action::Up,         {Qt::Key_W, Qt::Key_Up}},
+        {Action::Down,       {Qt::Key_S, Qt::Key_Down}},
+        {Action::Fire,       {Qt::Key_L, Qt::Key_J}},
+        {Action::SwitchShip, {Qt::Key_K}},
+        {Action::Nuke,       {Qt::Key_Space}},
+        {Action::Quit,       {Qt::Key_Escape}},
+    };
+}
+
+void Input::keyDown(int key)
+{
+    if (!m_held.contains(key))
+        m_pressedThisFrame.insert(key);
+    m_held.insert(key);
+}
+
+void Input::keyUp(int key)
+{
+    m_held.remove(key);
+}
+
+void Input::endFrame()
+{
+    m_pressedThisFrame.clear();
+}
+
+void Input::clear()
+{
+    m_held.clear();
+    m_pressedThisFrame.clear();
+}
+
+bool Input::held(Action a) const
+{
+    for (int key : m_bindings.value(a))
+        if (m_held.contains(key))
+            return true;
+    return false;
+}
+
+bool Input::pressed(Action a) const
+{
+    for (int key : m_bindings.value(a))
+        if (m_pressedThisFrame.contains(key))
+            return true;
+    return false;
+}
+
+QString Input::keysFor(Action a) const
+{
+    QStringList names;
+    for (int key : m_bindings.value(a))
+        names << QKeySequence(key).toString();
+    return names.join(" / ");
+}
