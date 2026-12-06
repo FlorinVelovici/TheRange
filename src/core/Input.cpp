@@ -13,6 +13,9 @@ Input::Input()
         {Action::SwitchShip, {Qt::Key_K}},
         {Action::Nuke,       {Qt::Key_Space}},
         {Action::Quit,       {Qt::Key_Escape}},
+        {Action::ModeEasy,   {Qt::Key_1}},
+        {Action::ModeNormal, {Qt::Key_2}},
+        {Action::ModeHard,   {Qt::Key_3}},
     };
 }
 

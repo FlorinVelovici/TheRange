@@ -1,6 +1,7 @@
 #include <QtTest>
 #include "core/Balance.h"
 #include "core/Input.h"
+#include "core/Frame.h"
 #include "entities/Player.h"
 
 class TestPlayer : public QObject
@@ -13,7 +14,7 @@ private slots:
         const double x0 = p.pos().x();
         Input in;
         in.keyDown(Qt::Key_D);
-        p.update(0.1, in);
+        p.update(0.1, Frame{in, {}});
         QCOMPARE(p.pos().x() - x0, Balance::ship(ShipType::Speeder).speed * 0.1);
     }
 
@@ -25,7 +26,7 @@ private slots:
         Input in;
         in.keyDown(Qt::Key_D);
         in.keyDown(Qt::Key_W);
-        p.update(0.05, in);
+        p.update(0.05, Frame{in, {}});
         const QPointF d = p.pos() - start;
         const double dist = std::sqrt(d.x() * d.x() + d.y() * d.y());
         QVERIFY(qAbs(dist - Balance::ship(ShipType::Speeder).speed * 0.05) < 1e-6);
@@ -40,7 +41,7 @@ private slots:
         in.keyDown(Qt::Key_A);
         in.keyDown(Qt::Key_W);
         for (int i = 0; i < 200; ++i)
-            p.update(0.05, in);
+            p.update(0.05, Frame{in, {}});
         QCOMPARE(p.pos().x(), area.left());
         QCOMPARE(p.pos().y(), area.top());
 
@@ -48,7 +49,7 @@ private slots:
         in.keyDown(Qt::Key_D);
         in.keyDown(Qt::Key_S);
         for (int i = 0; i < 200; ++i)
-            p.update(0.05, in);
+            p.update(0.05, Frame{in, {}});
         QVERIFY(area.contains(p.bounds()));
         QCOMPARE(p.bounds().right(), area.right());
         QCOMPARE(p.bounds().bottom(), area.bottom());
@@ -81,7 +82,7 @@ private slots:
         in.keyDown(Qt::Key_S);
         p.setShip(ShipType::Speeder);
         for (int i = 0; i < 200; ++i)
-            p.update(0.05, in);
+            p.update(0.05, Frame{in, {}});
         p.setShip(ShipType::Destroyer);
         QVERIFY(area.contains(p.bounds()));
     }
@@ -91,9 +92,9 @@ private slots:
         Player p(Balance::playerArea());
         Input in;
         in.keyDown(Qt::Key_K);
-        p.update(0.016, in);
+        p.update(0.016, Frame{in, {}});
         in.endFrame();
-        p.update(0.016, in);   // K still held
+        p.update(0.016, Frame{in, {}});   // K still held
         in.endFrame();
         QCOMPARE(p.ship(), ShipType::Bomber);
     }
@@ -106,7 +107,7 @@ private slots:
         Input in;
         in.keyDown(Qt::Key_A);
         for (int i = 0; i < 30; ++i)
-            p.update(0.016, in);
+            p.update(0.016, Frame{in, {}});
         QCOMPARE(p.velocity(), QPointF(0, 0));
     }
 };

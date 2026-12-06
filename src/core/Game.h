@@ -2,10 +2,15 @@
 #include <QElapsedTimer>
 #include <QGraphicsView>
 #include <QTimer>
+#include <memory>
+#include "core/Difficulty.h"
 #include "core/Input.h"
 #include "core/World.h"
+#include "systems/Combat.h"
+#include "systems/Spawner.h"
 
 class Player;
+class Hud;
 class QGraphicsSimpleTextItem;
 
 // The window and the game loop: one timer drives everything at ~60 FPS,
@@ -18,6 +23,7 @@ public:
     ~Game() override;
 
     void start();
+    void setDifficulty(Difficulty d);   // remembered, and restarts the run
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -25,11 +31,14 @@ protected:
     void focusOutEvent(QFocusEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void drawBackground(QPainter *painter, const QRectF &rect) override;
+    void drawForeground(QPainter *painter, const QRectF &rect) override;
 
 private:
     void tick();
-    void updateDebugText(double dt);
+    void spawnEnemies(double dt);
+    void fire();
     void spawnStepDust();
+    void updateDebugText(double dt);
 
     QGraphicsScene m_scene;
     QPixmap m_background;
@@ -39,7 +48,13 @@ private:
     QElapsedTimer m_clock;
     Player *m_player = nullptr;
 
-    QGraphicsSimpleTextItem *m_debug = nullptr;   // F3: FPS + current ship
+    std::unique_ptr<Spawner> m_spawner;
+    std::unique_ptr<Combat> m_combat;
+    Score m_score;
+    Difficulty m_difficulty = Difficulty::Normal;
+    std::unique_ptr<Hud> m_hud;
+
+    QGraphicsSimpleTextItem *m_debug = nullptr;   // F3: FPS and counters
     double m_fpsAccum = 0;
     int m_fpsFrames = 0;
     int m_fps = 0;

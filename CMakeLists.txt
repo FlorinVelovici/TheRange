@@ -21,6 +21,15 @@ add_library(therange_core STATIC
     src/entities/Player.h   src/entities/Player.cpp
     src/fx/ProceduralAnim.h src/fx/ProceduralAnim.cpp
     src/fx/Dust.h           src/fx/Dust.cpp
+    src/fx/Particle.h       src/fx/Particle.cpp
+    src/core/Frame.h
+    src/entities/Enemy.h    src/entities/Enemy.cpp
+    src/entities/Projectile.h src/entities/Projectile.cpp
+    src/movement/MovementPattern.h src/movement/MovementPattern.cpp
+    src/systems/Rules.h
+    src/systems/Spawner.h   src/systems/Spawner.cpp
+    src/systems/Combat.h    src/systems/Combat.cpp
+    src/ui/Hud.h            src/ui/Hud.cpp
 )
 target_include_directories(therange_core PUBLIC src)
 target_link_libraries(therange_core PUBLIC Qt6::Widgets)
@@ -43,7 +52,7 @@ if(THERANGE_ORIGINAL_ART AND ORIGINAL_ART)
 endif()
 
 enable_testing()
-foreach(name test_input test_player test_anim)
+foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty)
     qt_add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE therange_core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})

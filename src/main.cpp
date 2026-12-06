@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <cstdio>
 #include "art/Art.h"
+#include "core/Difficulty.h"
 #include "core/Game.h"
 
 int main(int argc, char *argv[])
@@ -20,6 +21,9 @@ int main(int argc, char *argv[])
     }
 
     Game game;
+    const int diff = args.indexOf("--difficulty");
+    if (diff >= 0 && diff + 1 < args.size())
+        game.setDifficulty(difficultyFromKey(args[diff + 1]));
     if (app.arguments().contains("--windowed"))
         game.resize(1280, 720), game.show();
     else

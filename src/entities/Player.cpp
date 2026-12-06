@@ -2,9 +2,11 @@
 #include <QtMath>
 #include "art/Art.h"
 #include "core/Balance.h"
+#include "core/Frame.h"
 #include "core/Input.h"
 
-Player::Player(QRectF area) : m_area(area)
+Player::Player(QRectF area, int health, double invulnTime)
+    : m_area(area), m_maxHealth(health), m_health(health), m_invulnTime(invulnTime)
 {
     setShip(ShipType::Speeder);
     m_pos = {area.center().x() - m_size.width() / 2, area.bottom() - m_size.height() - 40};
@@ -13,7 +15,7 @@ Player::Player(QRectF area) : m_area(area)
 
 void Player::setShip(ShipType t)
 {
-    // Ships have different sizes: keep the feet where they were.
+    // Characters have different sizes: keep the feet where they were.
     const bool placed = !m_size.isEmpty();
     const QPointF f = feet();
     m_ship = t;
@@ -31,8 +33,27 @@ void Player::nextShip()
     setShip(static_cast<ShipType>((static_cast<int>(m_ship) + 1) % kShipTypeCount));
 }
 
-void Player::update(double dt, const Input &input)
+QPointF Player::muzzle() const
 {
+    return {center().x(), m_pos.y() + m_size.height() * 0.2};
+}
+
+void Player::hurt()
+{
+    if (isInvulnerable())
+        return;
+    loseHealth();
+    m_invuln = m_invulnTime;
+}
+
+void Player::loseHealth()
+{
+    m_health = qMax(0, m_health - 1);
+}
+
+void Player::update(double dt, const Frame &frame)
+{
+    const Input &input = frame.input;
     if (input.pressed(Action::SwitchShip))
         nextShip();
 
@@ -51,10 +72,22 @@ void Player::update(double dt, const Input &input)
     // Real velocity after clamping: pushing into a wall is not walking.
     m_velocity = dt > 0 ? (m_pos - before) / dt : QPointF();
 
+    // Hold to keep firing at the character's rate.
+    m_cooldown = qMax(0.0, m_cooldown - dt);
+    m_fired = false;
+    if (input.held(Action::Fire) && m_cooldown <= 0) {
+        m_fired = true;
+        m_cooldown = Balance::weapon(m_ship).cooldown;
+    }
+
     m_anim.update(dt, m_velocity, speed);
     m_pose = m_anim.pose();
     if (Art::get(Balance::ship(m_ship).sprite).facesLeft)
         m_pose.scaleX = -m_pose.scaleX;   // image drawn facing left: mirror it
+
+    // Blink while invulnerable.
+    m_invuln = qMax(0.0, m_invuln - dt);
+    m_opacity = (m_invuln > 0 && qFloor(m_invuln * 12) % 2 == 0) ? 0.3 : 1.0;
 }
 
 void Player::clampToArea()

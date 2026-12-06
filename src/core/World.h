@@ -1,9 +1,9 @@
 #pragma once
 #include <memory>
 #include <vector>
+#include "entities/Entity.h"
 
-class Entity;
-class Input;
+struct Frame;
 class QGraphicsScene;
 
 // Owns every entity. Entities are only ever destroyed in sweep(), after the
@@ -22,11 +22,22 @@ public:
         return raw;
     }
 
-    void update(double dt, const Input &input);
+    void update(double dt, const Frame &frame);
     void sweep();   // removes dead entities
     void clear();
 
     const std::vector<std::unique_ptr<Entity>> &entities() const { return m_entities; }
+
+    // Living entities of one type, e.g. world.all<Enemy>().
+    template <typename T>
+    std::vector<T *> all() const
+    {
+        std::vector<T *> out;
+        for (const auto &e : m_entities)
+            if (auto *t = dynamic_cast<T *>(e.get()); t && !e->isDead())
+                out.push_back(t);
+        return out;
+    }
 
 private:
     void addEntity(std::unique_ptr<Entity> e, int z);

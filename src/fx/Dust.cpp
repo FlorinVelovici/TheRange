@@ -34,7 +34,7 @@ Dust::Dust(QPointF feet, QPointF drift) : m_center(feet), m_drift(drift)
     m_pos = m_center - QPointF(kStartSize / 2, kStartSize / 2);
 }
 
-void Dust::update(double dt, const Input &)
+void Dust::update(double dt, const Frame &)
 {
     m_age += dt;
     const double t = m_age / Balance::kDustLifetime;

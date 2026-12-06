@@ -7,6 +7,7 @@
 #include <QPen>
 #include <QTransform>
 #include "art/Art.h"
+#include "core/Balance.h"
 
 namespace {
 // Scaling a big PNG every time an entity spawns is slow; cache per size.
@@ -21,6 +22,12 @@ QPixmap scaledPixmap(const QString &name, QSizeF size)
     return *it;
 }
 } // namespace
+
+QRectF Entity::hitbox() const
+{
+    const QSizeF s = m_size * Balance::kHitboxScale;
+    return {center() - QPointF(s.width() / 2, s.height() / 2), s};
+}
 
 Entity::~Entity()
 {

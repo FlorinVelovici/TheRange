@@ -54,6 +54,7 @@ Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pent
 - **Game** — mașina de stări și bucla (`QTimer` la ~16 ms + `QElapsedTimer` pentru `dt`). La fiecare cadru: citește input, apelează `update(dt)` pe sisteme și entități, apoi șterge entitățile marcate `dead`.
 - **Input** — ține un set cu tastele apăsate (`keyPress`/`keyRelease`). Rezolvă mișcarea sacadată și bug-ul cu fallthrough din `switch`.
 - **Balance** — toate constantele: viteze, vieți, cooldown-uri, mărimi, tabelul de potriviri.
+- **Difficulty** — modurile Easy / Normal / Hard, ca multiplicatori peste `Balance`: viteza inamicilor, ritmul de spawn, vieți, invulnerabilitate, dacă inamicii scăpați costă viață, proporția de inamici mari, multiplicatorul de scor. Modul ales se salvează în `QSettings`.
 
 ### `entities/`
 - **Entity** (bază) — poziție, viteză, hitbox, flag `dead`, `update(dt)`. **Conține** un `QGraphicsPixmapItem` (compoziție), nu moștenește din el și nici din `QObject`.

@@ -4,7 +4,7 @@
 #include <QString>
 
 // What the player can do, independent of which key does it.
-enum class Action { Left, Right, Up, Down, Fire, SwitchShip, Nuke, Quit };
+enum class Action { Left, Right, Up, Down, Fire, SwitchShip, Nuke, Quit, ModeEasy, ModeNormal, ModeHard };
 
 // Keeps the set of keys currently held, so movement is smooth and several keys
 // work at once (no more one-step-per-keypress and no switch fallthrough).

@@ -7,7 +7,7 @@ class Dust : public Entity
 public:
     Dust(QPointF feet, QPointF drift);
 
-    void update(double dt, const Input &input) override;
+    void update(double dt, const Frame &frame) override;
 
 private:
     QPointF m_center;

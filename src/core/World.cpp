@@ -14,12 +14,12 @@ void World::addEntity(std::unique_ptr<Entity> e, int z)
     (m_updating ? m_pending : m_entities).push_back(std::move(e));
 }
 
-void World::update(double dt, const Input &input)
+void World::update(double dt, const Frame &frame)
 {
     m_updating = true;
     for (auto &e : m_entities)
         if (!e->isDead())
-            e->update(dt, input);
+            e->update(dt, frame);
     m_updating = false;
 
     for (auto &e : m_pending)
