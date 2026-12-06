@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/">
+        <file>big.png</file>
+        <file>medium.png</file>
+        <file>small.png</file>
+        <file>backgro22.png</file>
+        <file>bomber.png</file>
+        <file>destroyer.png</file>
+        <file>speeder.png</file>
+        <file>bomberbullet.png</file>
+        <file>destroyerbullet.png</file>
+        <file>speederbullet.png</file>
+        <file>nemesis.png</file>
+        <file>nemesisbullet.png</file>
+        <file>backgroundTR.png</file>
+    </qresource>
+</RCC>
