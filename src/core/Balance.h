@@ -71,7 +71,7 @@ inline EnemyStats enemy(EnemyKind k)
     case EnemyKind::Small:  return {"small",   {84, 84},   1, 10};
     case EnemyKind::Medium: return {"medium",  {140, 140}, 2, 25};
     case EnemyKind::Big:    return {"big",     {180, 180}, 3, 50};
-    case EnemyKind::Boss:   return {"nemesis", {320, 320}, 10, 500};
+    case EnemyKind::Boss:   return {"nemesis", {320, 320}, 6, 1000};   // hp = nukes, set by the mode
     }
     return {"small", {84, 84}, 1, 10};
 }
@@ -99,6 +99,29 @@ constexpr double kSpawnMin       = 0.5;     // ... after the ramp
 constexpr double kSpawnRampTime  = 120.0;   // seconds to reach kSpawnMin
 constexpr double kSpawnMargin    = 110.0;   // keep spawns away from the edges
 // How often each kind appears depends on the mode: see core/Difficulty.h.
+
+// ---- Boss (stage 3) ---------------------------------------------------------
+constexpr double kBossWarningTime = 2.0;     // "BOSS INCOMING" before it enters
+constexpr double kBossEnterSpeed  = 220.0;   // px/s while flying in from the top
+constexpr double kBossStartY      = 250.0;   // centre y once it has arrived
+// It loses you the game when its bottom edge reaches the player's area.
+constexpr double kBossLimitY      = kPlayerAreaTop - 160.0;
+constexpr double kBossMargin      = 230.0;   // keeps the sweep away from the edges
+constexpr double kBossSweepSpeed  = 260.0;   // px/s, phase 1 and 2
+constexpr double kBossRageSpeed   = 1.45;    // phase 3 multiplier
+constexpr double kBossLegMin      = 1.2;     // seconds before it may turn around
+constexpr double kBossLegMax      = 2.6;
+constexpr double kBossWindup      = 0.6;     // glow before every attack: time to react
+constexpr double kBossOrbSpeed    = 430.0;
+constexpr double kBossFanAngle    = 17.0;    // degrees between the 3 orbs of phase 3
+constexpr double kBossSummonP1    = 2.6;     // seconds between minion groups
+constexpr double kBossSummonP3    = 2.1;
+constexpr double kBossAttackP2    = 3.0;     // seconds between attacks
+constexpr double kBossAttackP3    = 2.4;
+constexpr double kNukeSpeed       = 640.0;
+constexpr int    kMaxNukes        = 2;       // stored at once
+constexpr double kVictoryTime     = 5.0;     // seconds on the victory banner
+constexpr double kGameOverTime    = 2.5;
 
 // Dust puffs kicked up on each step.
 constexpr double kDustLifetime = 0.45;   // seconds

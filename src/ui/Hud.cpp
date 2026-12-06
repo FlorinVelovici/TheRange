@@ -53,6 +53,79 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
     m_targetIcon = scene->addPixmap({});
     m_targetIcon->setPos(320, 972);
     m_targetIcon->setZValue(kZ);
+
+    // Boss bar, top centre.
+    m_bossName = text(scene, 30, true, {0, 14});
+    m_bossName->setText("NEMESIS");
+    m_bossName->setBrush(QColor(255, 120, 140));
+    m_bossName->setPos(960 - m_bossName->boundingRect().width() / 2, 14);
+    m_bossFrame = scene->addRect(560, 56, 800, 30, QPen(QColor(20, 10, 30), 4), QColor(40, 10, 30, 200));
+    m_bossFrame->setZValue(kZ);
+    m_descentBack = scene->addRect(560, 92, 800, 8, QPen(Qt::NoPen), QColor(40, 10, 30, 160));
+    m_descentBack->setZValue(kZ);
+    m_descent = scene->addRect(560, 92, 0, 8, QPen(Qt::NoPen), QColor(255, 200, 80));
+    m_descent->setZValue(kZ);
+
+    // Nuke card, next to the character card.
+    m_nukeCard = scene->addRect(420, 960, 330, 96, QPen(QColor(255, 120, 50), 4), QColor(70, 20, 10, 190));
+    m_nukeCard->setZValue(kZ - 1);
+    m_nukeText = text(scene, 30, true, {440, 972});
+    m_nukeBarBack = scene->addRect(440, 1020, 290, 18, QPen(QColor(20, 10, 30), 3), QColor(40, 20, 20, 200));
+    m_nukeBarBack->setZValue(kZ);
+    m_nukeBar = scene->addRect(440, 1020, 0, 18, QPen(Qt::NoPen), QColor(255, 150, 50));
+    m_nukeBar->setZValue(kZ);
+
+    m_bannerTitle = text(scene, 120, true, {});
+    m_bannerSub = text(scene, 40, true, {});
+    m_bannerTitle->setPen(QPen(QColor(20, 10, 30), 4));
+
+    updateBoss(0, 0, 0);
+    updateNuke(false, 0, 0);
+    banner({});
+}
+
+void Hud::updateBoss(int hp, int maxHp, double descent01)
+{
+    const bool visible = maxHp > 0;
+    for (auto *item : std::initializer_list<QGraphicsItem *>{m_bossName, m_bossFrame, m_descentBack, m_descent})
+        item->setVisible(visible);
+    if (m_bossSegments.size() != maxHp) {
+        qDeleteAll(m_bossSegments);
+        m_bossSegments.clear();
+        const double gap = 6, w = maxHp > 0 ? (800 - gap * (maxHp + 1)) / maxHp : 0;
+        for (int i = 0; i < maxHp; ++i) {
+            auto *seg = m_scene->addRect(560 + gap + i * (w + gap), 61, w, 20, QPen(Qt::NoPen));
+            seg->setZValue(kZ);
+            m_bossSegments << seg;
+        }
+    }
+    for (int i = 0; i < m_bossSegments.size(); ++i)
+        m_bossSegments[i]->setBrush(i < hp ? QColor(230, 40, 70) : QColor(80, 30, 50, 120));
+    m_descent->setRect(560, 92, 800 * qBound(0.0, descent01, 1.0), 8);
+    // Turns red in the last quarter.
+    m_descent->setBrush(descent01 > 0.75 ? QColor(255, 60, 60) : QColor(255, 200, 80));
+}
+
+void Hud::updateNuke(bool visible, int nukes, double charge01)
+{
+    for (auto *item : std::initializer_list<QGraphicsItem *>{m_nukeCard, m_nukeText, m_nukeBarBack, m_nukeBar})
+        item->setVisible(visible);
+    if (!visible)
+        return;
+    m_nukeText->setText(nukes > 0 ? QString("NUKE x%1   SPACE").arg(nukes) : QString("NUKE charging"));
+    m_nukeText->setBrush(nukes > 0 ? QColor(255, 210, 120) : QColor(200, 170, 160));
+    m_nukeBar->setRect(440, 1020, 290 * qBound(0.0, charge01, 1.0), 18);
+}
+
+void Hud::banner(const QString &title, const QString &subtitle, const QColor &color)
+{
+    m_bannerTitle->setText(title);
+    m_bannerTitle->setBrush(color);
+    m_bannerTitle->setPos(960 - m_bannerTitle->boundingRect().width() / 2, 380);
+    m_bannerSub->setText(subtitle);
+    m_bannerSub->setPos(960 - m_bannerSub->boundingRect().width() / 2, 530);
+    m_bannerTitle->setVisible(!title.isEmpty());
+    m_bannerSub->setVisible(!subtitle.isEmpty());
 }
 
 void Hud::reset(int maxHealth, const QString &modeName)

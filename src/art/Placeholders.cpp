@@ -323,6 +323,19 @@ QPixmap nuke()
     });
 }
 
+QPixmap bossOrb()
+{
+    return canvas(64, 64, [](QPainter &p) {
+        glow(p, {32, 32}, 31, kBoss);
+        p.setPen(QPen(QColor(255, 220, 60), 4));
+        p.setBrush(QColor(120, 10, 40));
+        p.drawEllipse(QPointF(32, 32), 13, 13);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 240, 200));
+        p.drawEllipse(QPointF(28, 28), 4, 4);
+    });
+}
+
 // ---- Background -----------------------------------------------------------
 
 double ridge(double x, double seed, double base, double amp)
@@ -392,7 +405,7 @@ namespace Placeholders {
 QStringList names()
 {
     return {"speeder", "bomber", "destroyer", "small", "medium", "big", "nemesis",
-            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "background"};
+            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "background"};
 }
 
 QPixmap draw(const QString &name)
@@ -408,6 +421,7 @@ QPixmap draw(const QString &name)
     if (name == "bomberbullet")    return bolt(kBomber, 22, 22);
     if (name == "destroyerbullet") return bolt(kDestroyer, 18, 48);
     if (name == "nemesisbullet")   return nuke();
+    if (name == "bossorb")         return bossOrb();
     if (name == "background")      return background();
     return {};
 }

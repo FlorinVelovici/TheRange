@@ -12,7 +12,9 @@ You switch between three characters, and each one is the only one that can destr
 
 Every enemy carries the colour of the character that can kill it; shots from the wrong character ricochet off. Small enemies zig-zag, medium ones wave and then dive at you, big ones are slow but take three hits.
 
-Three difficulty modes (Easy, Normal, Hard) change enemy speed, spawn rate, health and score multiplier. Pick one with `1` / `2` / `3` or `--difficulty easy|normal|hard`.
+After enough kills (10 / 15 / 20 by mode) the boss, Nemesis, arrives. Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first. It also sinks slowly; if it reaches the line, you lose.
+
+Three difficulty modes (Easy, Normal, Hard) change enemy speed, spawn rate, health, score multiplier and the boss (when it comes, how many nukes it takes, how fast it sinks). Pick one with `1` / `2` / `3` or `--difficulty easy|normal|hard`.
 
 > Work in progress. The original 2019 version is kept at the tag [`original-2019`](../../tree/original-2019) for a before/after comparison.
 
@@ -37,6 +39,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ./build/TheRange            # fullscreen
 ./build/TheRange --windowed
+./build/TheRange --boss     # straight to the boss fight (for testing)
 ctest --test-dir build      # unit tests
 ```
 
@@ -44,7 +47,7 @@ ctest --test-dir build      # unit tests
 
 1. ~~Skeleton: CMake, single game loop, smooth movement, procedural walk animation~~
 2. ~~Character/enemy matching, ricochets, distinct enemy movement patterns, Easy/Normal/Hard~~
-3. Boss phases, nuke, health bar
+3. ~~Boss: three phases, nuke charged by kills, health bar, victory~~
 4. Menu, game over / victory, restart, high score
 5. Effects, sound, polish
 6. Play in the browser (WebAssembly)

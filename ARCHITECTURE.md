@@ -43,7 +43,7 @@ Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pent
                        │ BossSweep                              │
                        └────────────────────────────────────────┘
 
-  Sisteme (rulează în update):  Spawner · Collision · Score · Fx
+  Sisteme (rulează în update):  Spawner · BossFight · Collision · Score · Fx
   UI (deasupra scenei):         MenuScreen · Hud · EndScreen · Instructions
   Persistență:                  QSettings (highscore, ultimul joc)
 ```
@@ -60,7 +60,17 @@ Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pent
 - **Entity** (bază) — poziție, viteză, hitbox, flag `dead`, `update(dt)`. **Conține** un `QGraphicsPixmapItem` (compoziție), nu moștenește din el și nici din `QObject`.
 - **Player** — `ShipType` curent (`Speeder`, `Bomber`, `Destroyer`), schimbare cu tastă, cooldown la tras, vieți, scurtă invincibilitate după lovitură.
 - **Enemy** — `EnemyKind` (`Small`, `Medium`, `Big`), `hp`, un `MovementPattern`.
-- **Boss** — un `Enemy` cu faze: sweep → trage spre jucător → cheamă inamici mici. Îl rănește doar nuke-ul.
+- **Boss** — entitate separată (nu e `Enemy`), cu viața egală cu numărul de nuke-uri al modului (4 / 6 / 8). Intră de sus, apoi face zig-zag-ul din original, dar lin, și coboară încet: dacă ajunge la linie, pierzi. Nu creează nimic singur: cere minioni și globuri, iar `Game` le adaugă în `World`. Are trei faze, după viață:
+
+  | Faza | Viață | Ce face |
+  |---|---|---|
+  | 1 | peste 2/3 | zig-zag, cheamă câte doi minioni de aceeași culoare |
+  | 2 | 1/3 – 2/3 | în plus, trage globuri spre jucător |
+  | 3 | sub 1/3 | mai rapid, minioni amestecați, câte 3 globuri în evantai |
+
+  Înainte de fiecare atac se oprește și strălucește 0,6 s, ca să ai timp să te ferești.
+- **Nuke** — glonț mare și lent, singurul care rănește boss-ul. Trece prin minioni și distruge globurile din drum.
+- **EnemyShot** — globul boss-ului; te rănește la atingere.
 - **Projectile** — glonț sau nuke, ține `ShipType`-ul care l-a tras.
 
 ### `movement/` — mișcările diferite ale inamicilor
@@ -83,13 +93,14 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
   // Destroyer → Big, Bomber → Medium, Speeder → Small
   ```
   Glonț potrivit → `hp--` (și moare la 0). Glonț nepotrivit → **ricoșează** cu o scânteie și nu face nimic.
+- **BossFight** — fluxul în jurul boss-ului, ca logică pură: valuri → avertisment „BOSS INCOMING” (2 s, fără valuri noi) → luptă → victorie sau înfrângere. Boss-ul apare **o singură dată**. Tot aici se încarcă nuke-ul: începi lupta cu unul, apoi fiecare 3 / 4 / 5 minioni omorâți cu personajul potrivit dau încă unul (maxim 2 păstrate).
 - **Spawner** — valuri definite ca date (ce, câți, unde, ce mișcare), dificultate crescătoare, boss **o singură dată** când se atinge pragul.
 - **Score** — puncte, kill-uri pe tip, combo pentru navă potrivită schimbată rapid.
 - **Fx** — explozii (particule), tremurat de ecran, flash la lovitură, sunete (`QSoundEffect`, necesită `qt6-multimedia`).
 
 ### `ui/`
 - **MenuScreen** — Play, Instructions, Last game / Highscore, Exit (funcțional).
-- **Hud** — scor, vieți, nava curentă și **ce tip de inamic omoară**, viața boss-ului ca bară.
+- **Hud** — scor, vieți, nava curentă și **ce tip de inamic omoară**, viața boss-ului ca bară pe segmente (unul pe nuke), cu o bară subțire pentru cât a coborât, contorul de nuke și bannerele („BOSS INCOMING”, „VICTORY”, „GAME OVER”).
 - **EndScreen** — Game Over / Victory cu statistici și Restart.
 - Fiecare inamic are un **contur colorat** după nava care îl omoară (aceeași culoare ca nava în HUD), ca jucătorul să știe pe loc pe ce navă să schimbe.
 
@@ -104,9 +115,9 @@ TheRange/
 │   ├── main.cpp
 │   ├── art/           # Art (alege imaginea), Placeholders (artă desenată în cod)
 │   ├── core/          # Game, Input, Balance
-│   ├── entities/      # Entity, Player, Enemy, Boss, Projectile
+│   ├── entities/      # Entity, Player, Enemy, Boss, Nuke, EnemyShot, Projectile
 │   ├── movement/      # MovementPattern + implementări
-│   ├── systems/       # Collision, Spawner, Score, Fx
+│   ├── systems/       # Collision, Spawner, BossFight, Score, Fx
 │   └── ui/            # MenuScreen, Hud, EndScreen
 └── tests/             # QtTest: canDamage, mișcări, spawner
 ```
@@ -127,7 +138,9 @@ Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **De
 | Fallthrough la taste (`break` în `if`) | `Input` cu set de taste, fără `switch` |
 | Nuke cu două timere | Un singur `update` pe proiectil |
 | `delete this` în sloturi | Flag `dead` + ștergere la final de cadru |
-| Boss care se dublează | `Spawner` ține minte că boss-ul a apărut |
+| Boss care se dublează | `BossFight` trece o singură dată din valuri în luptă |
+| Nuke nelimitat, fără cooldown | Nuke-uri încărcate din kill-uri, maxim 2 păstrate |
+| Nuke-ul omora și inamicii normali | Nuke-ul trece prin minioni; contează doar pe boss |
 | LastGameInfo mereu 0 | `Score` + `QSettings` |
 | Instrucțiuni inversate | Text generat din aceleași key-binding-uri pe care le folosește jocul |
 | 1920×1080 hardcodat | Scenă logică + `fitInView` |

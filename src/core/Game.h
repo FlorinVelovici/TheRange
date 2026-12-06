@@ -6,10 +6,13 @@
 #include "core/Difficulty.h"
 #include "core/Input.h"
 #include "core/World.h"
+#include "systems/BossFight.h"
 #include "systems/Combat.h"
 #include "systems/Spawner.h"
 
+class Boss;
 class Player;
+class QGraphicsRectItem;
 class Hud;
 class QGraphicsSimpleTextItem;
 
@@ -24,6 +27,7 @@ public:
 
     void start();
     void setDifficulty(Difficulty d);   // remembered, and restarts the run
+    void setSkipToBoss(bool on) { m_skipToBoss = on; }   // --boss: for testing
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -36,6 +40,12 @@ protected:
 private:
     void tick();
     void spawnEnemies(double dt);
+    void spawnBoss();
+    void runBoss();
+    void fireNuke();
+    void react(const CombatEvents &ev);
+    void endRun(bool won);
+    void updateOverlay(double dt);
     void fire();
     void spawnStepDust();
     void updateDebugText(double dt);
@@ -53,6 +63,16 @@ private:
     Score m_score;
     Difficulty m_difficulty = Difficulty::Normal;
     std::unique_ptr<Hud> m_hud;
+
+    std::unique_ptr<BossFight> m_fight;
+    Boss *m_boss = nullptr;
+    bool m_skipToBoss = false;
+    int m_lastKills = 0;
+    double m_endTimer = 0;    // counts down on Victory / Game Over, then restarts
+    double m_shake = 0;       // screen shake amplitude, px
+    double m_flash = 0;       // white flash, seconds left
+    double m_time = 0;
+    QGraphicsRectItem *m_flashItem = nullptr;
 
     QGraphicsSimpleTextItem *m_debug = nullptr;   // F3: FPS and counters
     double m_fpsAccum = 0;

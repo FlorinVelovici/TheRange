@@ -15,14 +15,19 @@ struct DifficultySettings
     bool escapeCostsHealth;   // does an enemy reaching the bottom hurt?
     int weightSmall, weightMedium, weightBig;
     double scoreMultiplier;
+    // Boss fight (stage 3).
+    int bossAfterKills;       // kills before the boss comes
+    int bossNukes;            // nuke hits that kill it
+    int killsPerNuke;         // minion kills (right character) to charge a nuke
+    double bossDescentTime;   // seconds until it reaches the line and you lose
 };
 
 inline DifficultySettings settingsFor(Difficulty d)
 {
     switch (d) {
-    case Difficulty::Easy:   return {"Easy",   0.75, 1.40, 7, 1.8, false, 50, 35, 15, 0.5};
-    case Difficulty::Normal: return {"Normal", 1.00, 1.00, 5, 1.2, true,  45, 35, 20, 1.0};
-    case Difficulty::Hard:   return {"Hard",   1.30, 0.70, 3, 0.9, true,  35, 35, 30, 2.0};
+    case Difficulty::Easy:   return {"Easy",   0.75, 1.40, 7, 1.8, false, 50, 35, 15, 0.5, 10, 4, 3, 160};
+    case Difficulty::Normal: return {"Normal", 1.00, 1.00, 5, 1.2, true,  45, 35, 20, 1.0, 15, 6, 4, 130};
+    case Difficulty::Hard:   return {"Hard",   1.30, 0.70, 3, 0.9, true,  35, 35, 30, 2.0, 20, 8, 5, 100};
     }
     return settingsFor(Difficulty::Normal);
 }

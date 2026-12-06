@@ -1,0 +1,180 @@
+#include <QtTest>
+#include "core/Balance.h"
+#include "core/Frame.h"
+#include "core/Input.h"
+#include "core/World.h"
+#include "entities/Boss.h"
+#include "entities/EnemyShot.h"
+#include "entities/Nuke.h"
+#include "entities/Player.h"
+#include "entities/Projectile.h"
+#include "systems/BossFight.h"
+#include "systems/Combat.h"
+
+class TestBoss : public QObject
+{
+    Q_OBJECT
+
+    static DifficultySettings normal() { return settingsFor(Difficulty::Normal); }
+
+    // Runs the boss until it has arrived at the top of the screen.
+    static void arrive(Boss &b, const Input &in)
+    {
+        for (int i = 0; i < 600 && b.entering(); ++i)
+            b.update(1.0 / 60, Frame{in, {960, 900}});
+    }
+
+private slots:
+    void comesOnceAfterEnoughKills()
+    {
+        BossFight f(normal());
+        QVERIFY(!f.update(0.1, normal().bossAfterKills - 1));
+        QCOMPARE(f.stage(), BossFight::Stage::Waves);
+        QVERIFY(!f.update(0.1, normal().bossAfterKills));
+        QCOMPARE(f.stage(), BossFight::Stage::Warning);
+        QVERIFY(!f.spawnsWaves());
+
+        int spawned = 0;
+        for (int i = 0; i < 600; ++i)   // 10 s, far past the warning
+            spawned += f.update(1.0 / 60, 999);
+        QCOMPARE(spawned, 1);   // the 2019 boss could appear again every 3 s
+        QCOMPARE(f.stage(), BossFight::Stage::Fight);
+    }
+
+    void startsWithOneNukeAndChargesFromKills()
+    {
+        BossFight f(normal());
+        f.addKills(50);   // kills before the fight don't count
+        f.update(0, 999);
+        while (!f.update(0.1, 999)) {}
+        QCOMPARE(f.nukes(), 1);
+        QCOMPARE(f.charge(), 0.0);
+
+        QVERIFY(f.useNuke());
+        QVERIFY(!f.useNuke());
+        f.addKills(normal().killsPerNuke - 1);
+        QCOMPARE(f.nukes(), 0);
+        f.addKills(1);
+        QCOMPARE(f.nukes(), 1);
+    }
+
+    void storesAtMostTwoNukes()
+    {
+        BossFight f(normal());
+        f.update(0, 999);
+        while (!f.update(0.1, 999)) {}
+        f.addKills(normal().killsPerNuke * 10);
+        QCOMPARE(f.nukes(), Balance::kMaxNukes);
+        QCOMPARE(f.charge(), 1.0);   // the bar waits full
+        QVERIFY(f.useNuke());
+        QCOMPARE(f.nukes(), Balance::kMaxNukes);   // the full bar became a nuke
+        QCOMPARE(f.charge(), 0.0);
+    }
+
+    void phasesFollowHealth()
+    {
+        Boss b(6, normal(), 1);
+        QCOMPARE(b.phase(), 1);
+        b.hit(); b.hit();
+        QCOMPARE(b.phase(), 2);
+        b.hit(); b.hit();
+        QCOMPARE(b.phase(), 3);
+        b.hit();
+        QVERIFY(!b.isDead());
+        b.hit();
+        QVERIFY(b.isDead());
+    }
+
+    void phaseOneOnlySummonsOneColour()
+    {
+        Input in;
+        Boss b(6, normal(), 7);
+        arrive(b, in);
+        int shots = 0;
+        for (int i = 0; i < 60 * 20; ++i) {
+            b.update(1.0 / 60, Frame{in, {960, 900}});
+            const auto group = b.takeSummons();
+            for (const auto &s : group)
+                QCOMPARE(s.kind, group.front().kind);
+            shots += int(b.takeShots().size());
+        }
+        QCOMPARE(shots, 0);   // no attacks in phase 1
+    }
+
+    void attacksAreAnnouncedAndPhaseThreeFiresAFan()
+    {
+        Input in;
+        Boss b(6, normal(), 3);
+        for (int i = 0; i < 4; ++i)
+            b.hit();
+        QCOMPARE(b.phase(), 3);
+        arrive(b, in);
+
+        bool sawWindup = false;
+        for (int i = 0; i < 60 * 10; ++i) {
+            b.update(1.0 / 60, Frame{in, {960, 900}});
+            sawWindup |= b.startedWindupThisFrame();
+            const auto shots = b.takeShots();
+            if (!shots.empty()) {
+                QVERIFY(sawWindup);   // never without the glow first
+                QCOMPARE(int(shots.size()), 3);
+                for (const auto &s : shots)
+                    QVERIFY(s.velocity.y() > 0);   // all aimed down at the player
+                return;
+            }
+        }
+        QFAIL("the boss never attacked");
+    }
+
+    void sinksToTheLineInTheModesTime()
+    {
+        Input in;
+        Boss b(6, normal(), 5);
+        arrive(b, in);
+        const int frames = int(normal().bossDescentTime * 60);
+        for (int i = 0; i < frames - 120; ++i)
+            b.update(1.0 / 60, Frame{in, {960, 900}});
+        QVERIFY(!b.reachedLine());
+        for (int i = 0; i < 180; ++i)
+            b.update(1.0 / 60, Frame{in, {960, 900}});
+        QVERIFY(b.reachedLine());
+        QVERIFY(b.bounds().bottom() <= Balance::kPlayerAreaTop + 20);
+    }
+
+    void onlyTheNukeHurtsTheBoss()
+    {
+        World world;
+        Input in;
+        Player *player = world.add(std::make_unique<Player>(Balance::playerArea()));
+        Boss *b = world.add(std::make_unique<Boss>(6, normal(), 1));
+        arrive(*b, in);
+        Combat combat(1, normal());
+        Score score;
+
+        auto *p = world.add(std::make_unique<Projectile>(ShipType::Destroyer, b->center()));
+        combat.resolve(world, *player, score);
+        QCOMPARE(b->hp(), 6);
+        QVERIFY(p->isInert());   // bounced off
+
+        world.add(std::make_unique<Nuke>(b->center()));
+        const CombatEvents ev = combat.resolve(world, *player, score);
+        QCOMPARE(b->hp(), 5);
+        QCOMPARE(ev.nukeHits, 1);
+    }
+
+    void orbsHurtThePlayer()
+    {
+        World world;
+        Player *player = world.add(std::make_unique<Player>(Balance::playerArea()));
+        Combat combat(1, normal());
+        Score score;
+        auto *orb = world.add(std::make_unique<EnemyShot>(player->center(), QPointF(0, 400)));
+        const CombatEvents ev = combat.resolve(world, *player, score);
+        QVERIFY(orb->isDead());
+        QVERIFY(ev.playerHit);
+        QCOMPARE(player->health(), normal().playerHealth - 1);
+    }
+};
+
+QTEST_MAIN(TestBoss)
+#include "test_boss.moc"

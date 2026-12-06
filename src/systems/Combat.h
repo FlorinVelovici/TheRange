@@ -15,6 +15,14 @@ struct Score
     int escaped = 0;
 };
 
+// What happened this frame that the Game reacts to (shake, flash, ...).
+struct CombatEvents
+{
+    int nukeHits = 0;
+    bool bossKilled = false;
+    bool playerHit = false;
+};
+
 // Projectiles vs enemies (with the matching rule), enemies vs the player,
 // and enemies that get past the bottom. Adds sparks/explosions to the world.
 class Combat
@@ -22,10 +30,10 @@ class Combat
 public:
     Combat(quint32 seed, const DifficultySettings &mode) : m_rng(seed), m_mode(mode) {}
 
-    void resolve(World &world, Player &player, Score &score);
+    CombatEvents resolve(World &world, Player &player, Score &score);
+    void burst(World &world, QPointF at, const QColor &color, int count, double speed, double size);
 
 private:
-    void burst(World &world, QPointF at, const QColor &color, int count, double speed, double size);
 
     QRandomGenerator m_rng;
     DifficultySettings m_mode;

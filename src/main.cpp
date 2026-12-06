@@ -21,6 +21,7 @@ int main(int argc, char *argv[])
     }
 
     Game game;
+    game.setSkipToBoss(args.contains("--boss"));   // straight to the boss, for testing
     const int diff = args.indexOf("--difficulty");
     if (diff >= 0 && diff + 1 < args.size())
         game.setDifficulty(difficultyFromKey(args[diff + 1]));

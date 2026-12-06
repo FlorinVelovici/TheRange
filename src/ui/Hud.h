@@ -1,5 +1,6 @@
 #pragma once
 #include <QList>
+#include <QColor>
 #include <QString>
 #include "core/Types.h"
 
@@ -20,6 +21,14 @@ public:
 
     void update(const Player &player, const Score &score);
 
+    // Boss fight: health in segments (one per nuke) and how close it is
+    // to the line. Hidden while bossMaxHp is 0.
+    void updateBoss(int bossHp, int bossMaxHp, double descent01);
+    // Nukes ready and the charge towards the next one. Hidden if !visible.
+    void updateNuke(bool visible, int nukes, double charge01);
+    // Big centred text ("BOSS INCOMING", "VICTORY", ...). Empty hides it.
+    void banner(const QString &title, const QString &subtitle = {}, const QColor &color = Qt::white);
+
 private:
     QGraphicsScene *m_scene;
     QGraphicsSimpleTextItem *m_score;
@@ -30,4 +39,16 @@ private:
     QGraphicsSimpleTextItem *m_target;
     QGraphicsPixmapItem *m_targetIcon;
     int m_shownShip = -1;
+
+    QGraphicsSimpleTextItem *m_bossName;
+    QGraphicsRectItem *m_bossFrame;
+    QList<QGraphicsRectItem *> m_bossSegments;
+    QGraphicsRectItem *m_descentBack;
+    QGraphicsRectItem *m_descent;
+    QGraphicsRectItem *m_nukeCard;
+    QGraphicsSimpleTextItem *m_nukeText;
+    QGraphicsRectItem *m_nukeBarBack;
+    QGraphicsRectItem *m_nukeBar;
+    QGraphicsSimpleTextItem *m_bannerTitle;
+    QGraphicsSimpleTextItem *m_bannerSub;
 };

@@ -2,6 +2,9 @@
 #include <QtMath>
 #include "core/Balance.h"
 #include "core/World.h"
+#include "entities/Boss.h"
+#include "entities/EnemyShot.h"
+#include "entities/Nuke.h"
 #include "entities/Enemy.h"
 #include "entities/Player.h"
 #include "entities/Projectile.h"
@@ -29,9 +32,13 @@ void Combat::burst(World &world, QPointF at, const QColor &color, int count, dou
     }
 }
 
-void Combat::resolve(World &world, Player &player, Score &score)
+CombatEvents Combat::resolve(World &world, Player &player, Score &score)
 {
+    CombatEvents ev;
     const auto enemies = world.all<Enemy>();
+    const auto bosses = world.all<Boss>();
+    Boss *boss = bosses.empty() ? nullptr : bosses.front();
+    const int healthBefore = player.health();
 
     // Projectiles vs enemies.
     for (Projectile *p : world.all<Projectile>()) {
@@ -58,6 +65,44 @@ void Combat::resolve(World &world, Player &player, Score &score)
             }
             break;
         }
+        // Normal shots bounce off the boss: only the nuke hurts it.
+        if (boss && !p->isDead() && !p->isInert() && p->hitbox().intersects(boss->hitbox())) {
+            p->ricochet(m_rng.generateDouble());
+            burst(world, p->center(), QColor(230, 230, 240), 5, 300, 10);
+        }
+    }
+
+    // Nukes vs the boss (and the orbs they meet on the way).
+    for (Nuke *n : world.all<Nuke>()) {
+        for (EnemyShot *o : world.all<EnemyShot>()) {
+            if (n->hitbox().intersects(o->hitbox())) {
+                o->kill();
+                burst(world, o->center(), QColor(230, 40, 70), 10, 320, 14);
+            }
+        }
+        if (boss && !boss->isDead() && !boss->entering() && n->hitbox().intersects(boss->hitbox())) {
+            n->kill();
+            boss->hit();
+            ++ev.nukeHits;
+            burst(world, n->center(), QColor(255, 160, 60), 40, 700, 30);
+            score.points += qRound(50 * m_mode.scoreMultiplier);
+            if (boss->isDead()) {
+                ev.bossKilled = true;
+                score.points += qRound(Balance::enemy(EnemyKind::Boss).score * m_mode.scoreMultiplier);
+                for (int i = 0; i < 4; ++i)
+                    burst(world, boss->center(), i % 2 ? QColor(230, 40, 70) : QColor(255, 220, 60), 40,
+                          900 + 200 * i, 36);
+            }
+        }
+    }
+
+    // Boss orbs vs the player.
+    for (EnemyShot *o : world.all<EnemyShot>()) {
+        if (!o->isDead() && o->hitbox().intersects(player.hitbox()) && !player.isInvulnerable()) {
+            player.hurt();
+            o->kill();
+            burst(world, o->center(), QColor(230, 40, 70), 16, 420, 18);
+        }
     }
 
     // Enemies vs the player, and enemies that got through.
@@ -77,4 +122,6 @@ void Combat::resolve(World &world, Player &player, Score &score)
             ++score.escaped;
         }
     }
+    ev.playerHit = player.health() < healthBefore;
+    return ev;
 }
