@@ -3,6 +3,7 @@
 #include <QFont>
 #include <QGraphicsSimpleTextItem>
 #include <QKeyEvent>
+#include "art/Art.h"
 #include "core/Balance.h"
 #include "entities/Player.h"
 #include "fx/Dust.h"
@@ -11,7 +12,7 @@
 Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
 {
     m_scene.setSceneRect(0, 0, Balance::kSceneWidth, Balance::kSceneHeight);
-    m_background = QPixmap(":/backgro22.png");
+    m_background = Art::get("background").pixmap;
     // Nothing in the scene needs Qt's spatial index; we do our own collisions.
     m_scene.setItemIndexMethod(QGraphicsScene::NoIndex);
 

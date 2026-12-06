@@ -10,6 +10,8 @@ qt_standard_project_setup()
 
 # Game logic + rendering, shared by the game and the tests.
 add_library(therange_core STATIC
+    src/art/Art.h           src/art/Art.cpp
+    src/art/Placeholders.h  src/art/Placeholders.cpp
     src/core/Balance.h
     src/core/Types.h
     src/core/Input.h        src/core/Input.cpp
@@ -27,24 +29,18 @@ target_compile_options(therange_core PRIVATE -Wall -Wextra -Wimplicit-fallthroug
 qt_add_executable(TheRange src/main.cpp)
 target_link_libraries(TheRange PRIVATE therange_core)
 
-qt_add_resources(TheRange "assets"
-    PREFIX "/"
-    BASE assets
-    FILES
-        assets/backgro22.png
-        assets/backgroundTR.png
-        assets/big.png
-        assets/medium.png
-        assets/small.png
-        assets/nemesis.png
-        assets/speeder.png
-        assets/bomber.png
-        assets/destroyer.png
-        assets/speederbullet.png
-        assets/bomberbullet.png
-        assets/destroyerbullet.png
-        assets/nemesisbullet.png
-)
+# The 2019 images are third-party art and are not published. If you have
+# them, put them in assets/original/ and they replace the placeholders.
+option(THERANGE_ORIGINAL_ART "Use assets/original/ if present" ON)
+file(GLOB ORIGINAL_ART CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/original/*.png")
+if(THERANGE_ORIGINAL_ART AND ORIGINAL_ART)
+    message(STATUS "Using local original art: assets/original/")
+    qt_add_resources(TheRange "original_art"
+        PREFIX "/original"
+        BASE assets/original
+        FILES ${ORIGINAL_ART}
+    )
+endif()
 
 enable_testing()
 foreach(name test_input test_player test_anim)

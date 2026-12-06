@@ -2,3 +2,5 @@ build*/
 *.user
 .qtcreator/
 compile_commands.json
+# Third-party art from the 2019 version: kept locally, never published
+assets/original/

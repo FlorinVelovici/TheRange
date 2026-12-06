@@ -3,6 +3,7 @@
 #include <QPointF>
 #include <QRectF>
 #include <QSizeF>
+#include <QString>
 #include "fx/ProceduralAnim.h"
 
 class QGraphicsScene;
@@ -35,7 +36,7 @@ public:
     void syncSprite();                             // copies pos/pose to the sprite
 
 protected:
-    void setSprite(const char *resource, QSizeF size);
+    void setSprite(const QString &artName, QSizeF size);
     void setSprite(const QPixmap &pixmap, QSizeF size);
     void setShadow(bool on) { m_hasShadow = on; }
 
@@ -49,7 +50,7 @@ private:
 
     bool m_dead = false;
     bool m_hasShadow = false;
-    const char *m_resource = nullptr;
+    QString m_resource;                             // Art name
     QPixmap m_pixmap;                               // when not from a resource
     QGraphicsPixmapItem *m_sprite = nullptr;        // owned by the scene while attached
     QGraphicsEllipseItem *m_shadow = nullptr;

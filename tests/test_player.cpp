@@ -111,5 +111,5 @@ private slots:
     }
 };
 
-QTEST_GUILESS_MAIN(TestPlayer)
+QTEST_MAIN(TestPlayer)   // Player asks Art for sprite facts, which needs a GUI app
 #include "test_player.moc"

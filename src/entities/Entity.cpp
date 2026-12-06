@@ -6,17 +6,18 @@
 #include <QHash>
 #include <QPen>
 #include <QTransform>
+#include "art/Art.h"
 
 namespace {
 // Scaling a big PNG every time an entity spawns is slow; cache per size.
-QPixmap scaledPixmap(const char *resource, QSizeF size)
+QPixmap scaledPixmap(const QString &name, QSizeF size)
 {
     static QHash<QString, QPixmap> cache;
-    const QString key = QString("%1@%2x%3").arg(resource).arg(size.width()).arg(size.height());
+    const QString key = QString("%1@%2x%3").arg(name).arg(size.width()).arg(size.height());
     auto it = cache.find(key);
     if (it == cache.end())
-        it = cache.insert(key, QPixmap(resource).scaled(size.toSize(), Qt::KeepAspectRatio,
-                                                        Qt::SmoothTransformation));
+        it = cache.insert(key, Art::get(name).pixmap.scaled(size.toSize(), Qt::KeepAspectRatio,
+                                                            Qt::SmoothTransformation));
     return *it;
 }
 } // namespace
@@ -73,9 +74,9 @@ void Entity::syncSprite()
     }
 }
 
-void Entity::setSprite(const char *resource, QSizeF size)
+void Entity::setSprite(const QString &name, QSizeF size)
 {
-    m_resource = resource;
+    m_resource = name;
     m_pixmap = {};
     m_size = size;
     applyPixmap();
@@ -83,7 +84,7 @@ void Entity::setSprite(const char *resource, QSizeF size)
 
 void Entity::setSprite(const QPixmap &pixmap, QSizeF size)
 {
-    m_resource = nullptr;
+    m_resource.clear();
     m_pixmap = pixmap;
     m_size = size;
     applyPixmap();
@@ -94,7 +95,7 @@ void Entity::applyPixmap()
     if (!m_sprite)
         return;
     QPixmap pm;
-    if (m_resource)
+    if (!m_resource.isEmpty())
         pm = scaledPixmap(m_resource, m_size);
     else if (!m_pixmap.isNull())
         pm = m_pixmap.scaled(m_size.toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);

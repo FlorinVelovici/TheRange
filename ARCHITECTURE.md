@@ -1,13 +1,13 @@
 # TheRange — arhitectura remake-ului
 
-Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, iar binarul ei în `../TheRange-original-bin`, pentru comparația de la final.
+Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pentru comparația de la final. Imaginile din 2019 erau artă de la terți, așa că nu sunt publicate; vezi secțiunea **Artă**.
 
 ## Decizii de bază
 
 | Decizie | Alegere | De ce |
 |---|---|---|
-| Limbaj / framework | C++17, Qt 6 Widgets | Păstrăm codul și stilul tău; Qt 6.12 e deja pe laptop |
-| Randare | `QGraphicsView` + `QGraphicsScene` | Le știi deja; ajung pentru un shooter 2D la 60 FPS |
+| Limbaj / framework | C++17, Qt 6 Widgets | Continuă direct versiunea din 2019 |
+| Randare | `QGraphicsView` + `QGraphicsScene` | Folosite și în original; ajung pentru un shooter 2D la 60 FPS |
 | Build | CMake (în loc de qmake) | qmake e „legacy” în Qt 6; CMake e standardul |
 | Rezoluție | Scenă logică fixă 1920×1080, scalată cu `fitInView` | Merge pe orice ecran fără coordonate rescrise |
 | Timp | **O singură buclă de joc** la 60 FPS cu `dt` | Înlocuiește zecile de `QTimer` (câte unul pe obiect) |
@@ -70,12 +70,12 @@ Interfață `MovementPattern::step(Enemy&, dt, playerPos)`; fiecare inamic prime
 | Small | **ZigZag** | rapid, schimbă direcția stânga/dreapta des |
 | Medium | **SineWave + Dive** | coboară în val; din când în când plonjează spre jucător |
 | Big | **Straight** | lent, drept în jos, 3 HP |
-| Boss | **BossSweep** | zig-zag-ul tău original, plus fazele de mai sus |
+| Boss | **BossSweep** | zig-zag-ul din original, plus fazele de mai sus |
 
 Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 
 ### `systems/`
-- **Collision** — regula ta de design într-o singură funcție:
+- **Collision** — regula de design într-o singură funcție:
 
   ```cpp
   bool canDamage(ShipType ship, EnemyKind enemy);
@@ -90,7 +90,7 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 - **MenuScreen** — Play, Instructions, Last game / Highscore, Exit (funcțional).
 - **Hud** — scor, vieți, nava curentă și **ce tip de inamic omoară**, viața boss-ului ca bară.
 - **EndScreen** — Game Over / Victory cu statistici și Restart.
-- Fiecare inamic are un **contur colorat** după nava care îl omoară (aceeași culoare ca nava în HUD), ca să știi pe loc pe ce să schimbi.
+- Fiecare inamic are un **contur colorat** după nava care îl omoară (aceeași culoare ca nava în HUD), ca jucătorul să știe pe loc pe ce navă să schimbe.
 
 ## Structura de foldere
 
@@ -98,9 +98,10 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 TheRange/
 ├── CMakeLists.txt
 ├── ARCHITECTURE.md
-├── assets/            # PNG-urile tale (+ sunete noi), în resources.qrc
+├── assets/original/   # opțional, local: arta din 2019 (ignorat de git)
 ├── src/
 │   ├── main.cpp
+│   ├── art/           # Art (alege imaginea), Placeholders (artă desenată în cod)
 │   ├── core/          # Game, Input, Balance
 │   ├── entities/      # Entity, Player, Enemy, Boss, Projectile
 │   ├── movement/      # MovementPattern + implementări
@@ -108,6 +109,15 @@ TheRange/
 │   └── ui/            # MenuScreen, Hud, EndScreen
 └── tests/             # QtTest: canDamage, mișcări, spawner
 ```
+
+## Artă
+
+Toate imaginile trec prin `Art::get("nume")`:
+
+- dacă la build există `assets/original/<nume>.png`, se folosește aceea (arta din 2019, păstrată doar local);
+- altfel se folosește un placeholder original, desenat în cod (`src/art/Placeholders.cpp`).
+
+Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **Destroyer = portocaliu**, iar fiecare inamic poartă culoarea navei care îl poate distruge. `TheRange --dump-art <folder>` exportă placeholder-ele ca PNG.
 
 ## Ce se întâmplă cu bugurile din original
 
@@ -119,13 +129,13 @@ TheRange/
 | Boss care se dublează | `Spawner` ține minte că boss-ul a apărut |
 | LastGameInfo mereu 0 | `Score` + `QSettings` |
 | Instrucțiuni inversate | Text generat din aceleași key-binding-uri pe care le folosește jocul |
-| 1920×1080 hardcodat | Scenă logică + `fitInVieww` |
+| 1920×1080 hardcodat | Scenă logică + `fitInView` |
 | `rand()` neinițializat | `QRandomGenerator` |
 
 ## Etape
 
 1. **Schelet** — CMake, structura de foldere, `Game` + `Input` + bucla, jucătorul se mișcă fluid.
-2. **Designul tău** — trei nave, `canDamage`, ricoșeu, trei inamici cu mișcări diferite.
+2. **Designul original** — trei nave, `canDamage`, ricoșeu, trei inamici cu mișcări diferite.
 3. **Boss** — faze, nuke, bara de viață.
 4. **Flux** — meniu, Game Over / Victory, restart, highscore.
 5. **Juice** — explozii, sunete, tremurat, contur colorat, echilibrare.

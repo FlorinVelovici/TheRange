@@ -1,4 +1,6 @@
 #include <QApplication>
+#include <cstdio>
+#include "art/Art.h"
 #include "core/Game.h"
 
 int main(int argc, char *argv[])
@@ -6,6 +8,16 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setApplicationName("TheRange");
     app.setOrganizationName("TheRange");
+
+    // --dump-art <dir>: write the placeholder art as PNGs and exit.
+    const QStringList args = app.arguments();
+    const int dump = args.indexOf("--dump-art");
+    if (dump >= 0) {
+        const QString dir = dump + 1 < args.size() ? args[dump + 1] : QStringLiteral("art-preview");
+        const bool ok = Art::dumpPlaceholders(dir);
+        std::printf("%s %s\n", ok ? "Wrote placeholders to" : "Failed writing to", qPrintable(dir));
+        return ok ? 0 : 1;
+    }
 
     Game game;
     if (app.arguments().contains("--windowed"))

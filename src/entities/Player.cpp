@@ -1,5 +1,6 @@
 #include "entities/Player.h"
 #include <QtMath>
+#include "art/Art.h"
 #include "core/Balance.h"
 #include "core/Input.h"
 
@@ -18,7 +19,7 @@ void Player::setShip(ShipType t)
     m_ship = t;
     const auto stats = Balance::ship(t);
     setSprite(stats.sprite, stats.size);
-    setShadow(stats.shadow);
+    setShadow(!Art::get(stats.sprite).hasShadow);
     if (placed) {
         m_pos = f - QPointF(m_size.width() / 2, m_size.height());
         clampToArea();
@@ -52,7 +53,7 @@ void Player::update(double dt, const Input &input)
 
     m_anim.update(dt, m_velocity, speed);
     m_pose = m_anim.pose();
-    if (Balance::ship(m_ship).facesLeft)
+    if (Art::get(Balance::ship(m_ship).sprite).facesLeft)
         m_pose.scaleX = -m_pose.scaleX;   // image drawn facing left: mirror it
 }
 
