@@ -1,6 +1,7 @@
 #include "ui/Hud.h"
 #include <QBrush>
 #include <QFont>
+#include <QGraphicsItemGroup>
 #include <QGraphicsPixmapItem>
 #include <QGraphicsRectItem>
 #include <QGraphicsScene>
@@ -40,43 +41,56 @@ QGraphicsSimpleTextItem *text(QGraphicsScene *scene, int px, bool bold, QPointF 
 }
 } // namespace
 
+template <typename T>
+T *Hud::own(T *item)
+{
+    m_root->addToGroup(item);
+    return item;
+}
+
 Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
 {
-    m_score = text(scene, 44, true, {32, 20});
-    m_mode = text(scene, 22, true, {34, 104});
+    // One group for everything: hiding it hides the HUD, and items hidden
+    // on their own (boss bar, banners) stay hidden when it comes back.
+    m_root = new QGraphicsItemGroup;
+    m_root->setZValue(kZ);
+    scene->addItem(m_root);
+
+    m_score = own(text(scene, 44, true, {32, 20}));
+    m_mode = own(text(scene, 22, true, {34, 104}));
 
     // Character card, bottom-left.
-    m_card = scene->addRect(24, 960, 380, 96, QPen(Qt::NoPen));
+    m_card = own(scene->addRect(24, 960, 380, 96, QPen(Qt::NoPen)));
     m_card->setZValue(kZ - 1);
-    m_ship = text(scene, 34, true, {44, 972});
-    m_target = text(scene, 24, false, {44, 1014});
-    m_targetIcon = scene->addPixmap({});
+    m_ship = own(text(scene, 34, true, {44, 972}));
+    m_target = own(text(scene, 24, false, {44, 1014}));
+    m_targetIcon = own(scene->addPixmap({}));
     m_targetIcon->setPos(320, 972);
     m_targetIcon->setZValue(kZ);
 
     // Boss bar, top centre.
-    m_bossName = text(scene, 30, true, {0, 14});
+    m_bossName = own(text(scene, 30, true, {0, 14}));
     m_bossName->setText("NEMESIS");
     m_bossName->setBrush(QColor(255, 120, 140));
     m_bossName->setPos(960 - m_bossName->boundingRect().width() / 2, 14);
-    m_bossFrame = scene->addRect(560, 56, 800, 30, QPen(QColor(20, 10, 30), 4), QColor(40, 10, 30, 200));
+    m_bossFrame = own(scene->addRect(560, 56, 800, 30, QPen(QColor(20, 10, 30), 4), QColor(40, 10, 30, 200)));
     m_bossFrame->setZValue(kZ);
-    m_descentBack = scene->addRect(560, 92, 800, 8, QPen(Qt::NoPen), QColor(40, 10, 30, 160));
+    m_descentBack = own(scene->addRect(560, 92, 800, 8, QPen(Qt::NoPen), QColor(40, 10, 30, 160)));
     m_descentBack->setZValue(kZ);
-    m_descent = scene->addRect(560, 92, 0, 8, QPen(Qt::NoPen), QColor(255, 200, 80));
+    m_descent = own(scene->addRect(560, 92, 0, 8, QPen(Qt::NoPen), QColor(255, 200, 80)));
     m_descent->setZValue(kZ);
 
     // Nuke card, next to the character card.
-    m_nukeCard = scene->addRect(420, 960, 330, 96, QPen(QColor(255, 120, 50), 4), QColor(70, 20, 10, 190));
+    m_nukeCard = own(scene->addRect(420, 960, 330, 96, QPen(QColor(255, 120, 50), 4), QColor(70, 20, 10, 190)));
     m_nukeCard->setZValue(kZ - 1);
-    m_nukeText = text(scene, 30, true, {440, 972});
-    m_nukeBarBack = scene->addRect(440, 1020, 290, 18, QPen(QColor(20, 10, 30), 3), QColor(40, 20, 20, 200));
+    m_nukeText = own(text(scene, 30, true, {440, 972}));
+    m_nukeBarBack = own(scene->addRect(440, 1020, 290, 18, QPen(QColor(20, 10, 30), 3), QColor(40, 20, 20, 200)));
     m_nukeBarBack->setZValue(kZ);
-    m_nukeBar = scene->addRect(440, 1020, 0, 18, QPen(Qt::NoPen), QColor(255, 150, 50));
+    m_nukeBar = own(scene->addRect(440, 1020, 0, 18, QPen(Qt::NoPen), QColor(255, 150, 50)));
     m_nukeBar->setZValue(kZ);
 
-    m_bannerTitle = text(scene, 120, true, {});
-    m_bannerSub = text(scene, 40, true, {});
+    m_bannerTitle = own(text(scene, 120, true, {}));
+    m_bannerSub = own(text(scene, 40, true, {}));
     m_bannerTitle->setPen(QPen(QColor(20, 10, 30), 4));
 
     updateBoss(0, 0, 0);
@@ -94,7 +108,7 @@ void Hud::updateBoss(int hp, int maxHp, double descent01)
         m_bossSegments.clear();
         const double gap = 6, w = maxHp > 0 ? (800 - gap * (maxHp + 1)) / maxHp : 0;
         for (int i = 0; i < maxHp; ++i) {
-            auto *seg = m_scene->addRect(560 + gap + i * (w + gap), 61, w, 20, QPen(Qt::NoPen));
+            auto *seg = own(m_scene->addRect(560 + gap + i * (w + gap), 61, w, 20, QPen(Qt::NoPen)));
             seg->setZValue(kZ);
             m_bossSegments << seg;
         }
@@ -133,12 +147,17 @@ void Hud::reset(int maxHealth, const QString &modeName)
     qDeleteAll(m_pips);
     m_pips.clear();
     for (int i = 0; i < maxHealth; ++i) {
-        auto *pip = m_scene->addRect(32 + i * 40, 82, 30, 14, QPen(QColor(20, 10, 30), 3));
+        auto *pip = own(m_scene->addRect(32 + i * 40, 82, 30, 14, QPen(QColor(20, 10, 30), 3)));
         pip->setZValue(kZ);
         m_pips << pip;
     }
-    m_mode->setText(modeName.toUpper() + "   1 / 2 / 3 to change");
+    m_mode->setText(modeName.toUpper() + "   Esc: pause");
     m_shownShip = -1;
+}
+
+void Hud::setVisible(bool on)
+{
+    m_root->setVisible(on);
 }
 
 void Hud::update(const Player &player, const Score &score)

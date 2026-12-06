@@ -44,7 +44,7 @@ Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pent
                        └────────────────────────────────────────┘
 
   Sisteme (rulează în update):  Spawner · BossFight · Collision · Score · Fx
-  UI (deasupra scenei):         MenuScreen · Hud · EndScreen · Instructions
+  UI (în scenă):                 Overlay + MenuModel (meniu, pauză, final) · Hud
   Persistență:                  QSettings (highscore, ultimul joc)
 ```
 
@@ -99,9 +99,14 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 - **Fx** — explozii (particule), tremurat de ecran, flash la lovitură, sunete (`QSoundEffect`, necesită `qt6-multimedia`).
 
 ### `ui/`
-- **MenuScreen** — Play, Instructions, Last game / Highscore, Exit (funcțional).
+- **Ecrane** — `Game` are o stare `Screen`: Menu, Instructions, Records, Playing, Paused, Ended. Doar Playing rulează jocul; celelalte sunt meniuri desenate de **Overlay**, în scenă, ca să se scaleze cu jocul și să meargă la fel în browser.
+- **MenuModel** — lista de opțiuni și selecția, ca logică pură (testată). Se navighează cu `W`/`S` sau săgeți, `Enter`/`Space` alege, `Esc` înapoi; merge și cu mouse-ul.
+- **Meniul principal** — Play, Mode (`A`/`D`, săgeți sau `1`/`2`/`3`), Instructions, Records, Exit, plus legenda „personaj → inamicul pe care îl omoară”.
+- **Instructions** — textul e generat din aceleași key-binding-uri pe care le folosește jocul.
+- **Pauză** — `Esc` sau `P`, și automat când fereastra pierde focusul: Resume, Restart, Main menu.
 - **Hud** — scor, vieți, nava curentă și **ce tip de inamic omoară**, viața boss-ului ca bară pe segmente (unul pe nuke), cu o bară subțire pentru cât a coborât, contorul de nuke și bannerele („BOSS INCOMING”, „VICTORY”, „GAME OVER”).
-- **EndScreen** — Game Over / Victory cu statistici și Restart.
+- **Ecranul de final** — Game Over / Victory cu scor, highscore-ul modului („NEW HIGH SCORE!”), kill-uri, ricoșeuri, inamici scăpați și timp; Play again sau Main menu.
+- **Records** (`systems/`) — highscore pe fiecare mod și ultimul joc, salvate cu `QSettings`. Rundele cu `--boss` nu intră în recorduri.
 - Fiecare inamic are un **contur colorat** după nava care îl omoară (aceeași culoare ca nava în HUD), ca jucătorul să știe pe loc pe ce navă să schimbe.
 
 ## Structura de foldere
@@ -118,7 +123,7 @@ TheRange/
 │   ├── entities/      # Entity, Player, Enemy, Boss, Nuke, EnemyShot, Projectile
 │   ├── movement/      # MovementPattern + implementări
 │   ├── systems/       # Collision, Spawner, BossFight, Score, Fx
-│   └── ui/            # MenuScreen, Hud, EndScreen
+│   └── ui/            # Hud, Overlay, MenuModel
 └── tests/             # QtTest: canDamage, mișcări, spawner
 ```
 
@@ -141,7 +146,7 @@ Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **De
 | Boss care se dublează | `BossFight` trece o singură dată din valuri în luptă |
 | Nuke nelimitat, fără cooldown | Nuke-uri încărcate din kill-uri, maxim 2 păstrate |
 | Nuke-ul omora și inamicii normali | Nuke-ul trece prin minioni; contează doar pe boss |
-| LastGameInfo mereu 0 | `Score` + `QSettings` |
+| LastGameInfo mereu 0 | `Records` + `QSettings` |
 | Instrucțiuni inversate | Text generat din aceleași key-binding-uri pe care le folosește jocul |
 | 1920×1080 hardcodat | Scenă logică + `fitInView` |
 | `rand()` neinițializat | `QRandomGenerator` |

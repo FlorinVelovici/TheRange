@@ -120,8 +120,8 @@ constexpr double kBossAttackP2    = 3.0;     // seconds between attacks
 constexpr double kBossAttackP3    = 2.4;
 constexpr double kNukeSpeed       = 640.0;
 constexpr int    kMaxNukes        = 2;       // stored at once
-constexpr double kVictoryTime     = 5.0;     // seconds on the victory banner
-constexpr double kGameOverTime    = 2.5;
+constexpr double kVictoryTime     = 3.0;     // seconds of explosion before the end screen
+constexpr double kGameOverTime    = 1.5;
 
 // Dust puffs kicked up on each step.
 constexpr double kDustLifetime = 0.45;   // seconds

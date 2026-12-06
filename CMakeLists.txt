@@ -34,6 +34,9 @@ add_library(therange_core STATIC
     src/entities/Boss.h     src/entities/Boss.cpp
     src/entities/Nuke.h     src/entities/Nuke.cpp
     src/entities/EnemyShot.h src/entities/EnemyShot.cpp
+    src/systems/Records.h   src/systems/Records.cpp
+    src/ui/MenuModel.h
+    src/ui/Overlay.h        src/ui/Overlay.cpp
 )
 target_include_directories(therange_core PUBLIC src)
 target_link_libraries(therange_core PUBLIC Qt6::Widgets)
@@ -56,7 +59,7 @@ if(THERANGE_ORIGINAL_ART AND ORIGINAL_ART)
 endif()
 
 enable_testing()
-foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss)
+foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu)
     qt_add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE therange_core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})

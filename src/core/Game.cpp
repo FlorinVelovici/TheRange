@@ -18,6 +18,9 @@
 #include "entities/Projectile.h"
 #include "fx/Dust.h"
 #include "ui/Hud.h"
+#include "ui/Overlay.h"
+#include <QMouseEvent>
+#include <QStringList>
 #include <QRandomGenerator>
 #include <QSettings>
 
@@ -46,6 +49,8 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_debug->setVisible(false);
 
     m_hud = std::make_unique<Hud>(&m_scene);
+    m_overlay = std::make_unique<Overlay>(&m_scene);
+    viewport()->setMouseTracking(true);
 
     m_flashItem = m_scene.addRect(m_scene.sceneRect(), QPen(Qt::NoPen), Qt::white);
     m_flashItem->setZValue(950);
@@ -64,6 +69,16 @@ Game::~Game()
 
 void Game::start()
 {
+    m_clock.start();
+    m_timer.start();
+    if (m_skipToBoss)
+        startRun();
+    else
+        showMenu();
+}
+
+void Game::startRun()
+{
     m_world.clear();
     const DifficultySettings mode = settingsFor(m_difficulty);
     m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth, mode.invulnTime), 10);
@@ -80,39 +95,43 @@ void Game::start()
     m_endTimer = 0;
     m_shake = 0;
     m_flash = 0;
+    m_runTime = 0;
+    m_overlay->hide();
+    m_hud->setVisible(true);
     m_hud->reset(mode.playerHealth, mode.name);
     m_hud->banner({});
     m_input.clear();
-    m_clock.start();
-    m_timer.start();
+    m_screen = Screen::Playing;
 }
 
 void Game::tick()
 {
     const double dt = qMin(m_clock.restart() / 1000.0, Balance::kMaxFrameDt);
+    m_time += dt;
+    if (m_screen == Screen::Playing)
+        tickPlaying(dt);
+    else
+        tickMenu();
+    updateDebugText(dt);
+    m_input.endFrame();
+}
 
-    if (m_input.pressed(Action::Quit)) {
-        close();
+void Game::tickPlaying(double dt)
+{
+    if (m_input.pressed(Action::Pause)) {
+        pause();
         return;
     }
 
-    for (auto [action, mode] : {std::pair{Action::ModeEasy, Difficulty::Easy},
-                                std::pair{Action::ModeNormal, Difficulty::Normal},
-                                std::pair{Action::ModeHard, Difficulty::Hard}}) {
-        if (m_input.pressed(action)) {
-            setDifficulty(mode);
-            return;
-        }
-    }
-
-    m_time += dt;
     const auto stage = m_fight->stage();
     if (stage == BossFight::Stage::Won || stage == BossFight::Stage::Lost) {
         m_endTimer -= dt;
         if (m_endTimer <= 0) {
-            start();   // end screens come in stage 4; for now restart the run
+            showEnd();
             return;
         }
+    } else {
+        m_runTime += dt;
     }
 
     // Game over freezes the action; victory lets the explosion play out.
@@ -141,15 +160,187 @@ void Game::tick()
 
     m_hud->update(*m_player, m_score);
     updateOverlay(dt);
-    updateDebugText(dt);
-    m_input.endFrame();
+}
+
+// ---- Menus ------------------------------------------------------------------
+
+QString Game::modeLabel() const
+{
+    return QString("Mode:   <  %1  >").arg(QString(settingsFor(m_difficulty).name).toUpper());
+}
+
+void Game::tickMenu()
+{
+    if (m_input.pressed(Action::Up))
+        m_menu.move(-1);
+    if (m_input.pressed(Action::Down))
+        m_menu.move(1);
+
+    if (m_screen == Screen::Menu) {
+        int step = 0;
+        if (m_menu.selectedId() == OptMode)
+            step = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
+        if (step != 0)
+            setDifficulty(Difficulty((int(m_difficulty) + step + kDifficultyCount) % kDifficultyCount));
+        for (auto [action, mode] : {std::pair{Action::ModeEasy, Difficulty::Easy},
+                                    std::pair{Action::ModeNormal, Difficulty::Normal},
+                                    std::pair{Action::ModeHard, Difficulty::Hard}})
+            if (m_input.pressed(action))
+                setDifficulty(mode);
+        m_menu.setLabel(OptMode, modeLabel());
+    }
+    m_overlay->refresh(m_menu);
+
+    if (m_input.pressed(Action::Confirm)) {
+        activate(m_menu.selectedId());
+    } else if (m_input.pressed(Action::Back)) {
+        switch (m_screen) {
+        case Screen::Paused:       activate(OptResume); break;
+        case Screen::Instructions:
+        case Screen::Records:      activate(OptBack); break;
+        case Screen::Ended:        activate(OptMainMenu); break;
+        case Screen::Menu:
+        case Screen::Playing:      break;
+        }
+    }
+}
+
+void Game::activate(int option)
+{
+    m_input.clear();   // the key that chose this must not also act on the next screen
+    switch (option) {
+    case OptPlay:
+    case OptRestart:      startRun(); break;
+    case OptMode:         setDifficulty(Difficulty((int(m_difficulty) + 1) % kDifficultyCount));
+                          m_menu.setLabel(OptMode, modeLabel());
+                          m_overlay->refresh(m_menu);
+                          break;
+    case OptInstructions: showInstructions(); break;
+    case OptRecords:      showRecords(); break;
+    case OptExit:         close(); break;
+    case OptResume:       resume(); break;
+    case OptMainMenu:     showMenu(); break;
+    case OptBack: {
+        const int from = m_screen == Screen::Records ? OptRecords : OptInstructions;
+        showMenu();
+        m_menu.selectId(from);
+        m_overlay->refresh(m_menu);
+        break;
+    }
+    }
+}
+
+void Game::showMenu()
+{
+    m_screen = Screen::Menu;
+    m_world.clear();
+    m_player = nullptr;
+    m_boss = nullptr;
+    m_shake = 0;
+    m_flash = 0;
+    m_flashItem->setOpacity(0);
+    setSceneRect(m_scene.sceneRect());
+    fitInView(sceneRect(), Qt::KeepAspectRatio);
+    m_hud->setVisible(false);
+    m_menu = MenuModel({{OptPlay, "Play"}, {OptMode, modeLabel()}, {OptInstructions, "Instructions"},
+                        {OptRecords, "Records"}, {OptExit, "Exit"}});
+    m_overlay->show("THERANGE", QColor(255, 200, 90),
+                    {}, m_menu, true);
+}
+
+void Game::showInstructions()
+{
+    m_screen = Screen::Instructions;
+    // Built from the real bindings: the 2019 text had Fire and Switch swapped.
+    auto first = [this](Action a) { return m_input.keysFor(a).section(" / ", 0, 0); };
+    auto line = [this](const char *what, Action a) {
+        return QString("%1%2").arg(QString(what), -20).arg(m_input.keysFor(a));
+    };
+    const QString body =
+        QString("Each character destroys one kind of enemy,\n"
+                "the one wearing its colour. Wrong shots bounce off.\n"
+                "After enough kills the boss comes: only the NUKE hurts it.\n"
+                "Charge nukes by killing its minions with the right character.\n\n")
+        + QStringList{QString("Move").leftJustified(20) + first(Action::Up) + " " + first(Action::Left) + " "
+                          + first(Action::Down) + " " + first(Action::Right) + " / arrow keys",
+                      line("Fire", Action::Fire), line("Switch character", Action::SwitchShip),
+                      line("Nuke (boss)", Action::Nuke), line("Pause", Action::Pause)}
+              .join("\n");
+    m_menu = MenuModel({{OptBack, "Back"}});
+    m_overlay->show("HOW TO PLAY", QColor(120, 220, 255), body, m_menu);
+}
+
+void Game::showRecords()
+{
+    m_screen = Screen::Records;
+    QSettings settings;
+    Records records(settings);
+    QStringList lines;
+    lines << "High scores";
+    for (int i = 0; i < kDifficultyCount; ++i)
+        lines << QString("  %1%2").arg(QString(settingsFor(Difficulty(i)).name), -10).arg(records.best(Difficulty(i)), 7);
+    lines << "";
+    if (records.hasLast()) {
+        const RunResult r = records.last();
+        lines << QString("Last game  (%1, %2)").arg(settingsFor(r.mode).name, r.won ? "victory" : "defeat")
+              << QString("Score %1    Kills %2    Time %3").arg(r.points).arg(r.kills).arg(formatTime(r.time))
+              << QString("Ricochets %1    Escaped %2").arg(r.ricochets).arg(r.escaped);
+    } else {
+        lines << "No game played yet.";
+    }
+    m_menu = MenuModel({{OptBack, "Back"}});
+    m_overlay->show("RECORDS", QColor(255, 200, 90), lines.join("\n"), m_menu);
+}
+
+void Game::pause()
+{
+    m_screen = Screen::Paused;
+    m_menu = MenuModel({{OptResume, "Resume"}, {OptRestart, "Restart"}, {OptMainMenu, "Main menu"}});
+    m_overlay->show("PAUSED", Qt::white, {}, m_menu);
+}
+
+void Game::resume()
+{
+    m_overlay->hide();
+    m_input.clear();
+    m_clock.restart();   // no jump for the time spent paused
+    m_screen = Screen::Playing;
+}
+
+void Game::showEnd()
+{
+    m_screen = Screen::Ended;
+    const bool won = m_fight->stage() == BossFight::Stage::Won;
+    RunResult run;
+    run.mode = m_difficulty;
+    run.won = won;
+    run.points = m_score.points;
+    run.kills = m_score.kills;
+    run.ricochets = m_score.ricochets;
+    run.escaped = m_score.escaped;
+    run.time = m_runTime;
+    QSettings settings;
+    Records records(settings);
+    const int previous = records.best(m_difficulty);
+    const bool record = !m_skipToBoss && records.submit(run);   // --boss runs are tests, not records
+
+    m_hud->banner({});
+    QStringList lines;
+    lines << QString("Score  %1").arg(run.points);
+    lines << (record ? QString("NEW HIGH SCORE!  (was %1)").arg(previous)
+                     : QString("High score (%1)  %2").arg(settingsFor(m_difficulty).name).arg(records.best(m_difficulty)));
+    lines << "";
+    lines << QString("Kills %1    Ricochets %2    Escaped %3").arg(run.kills).arg(run.ricochets).arg(run.escaped);
+    lines << QString("Time %1").arg(formatTime(run.time));
+    m_menu = MenuModel({{OptRestart, "Play again"}, {OptMainMenu, "Main menu"}});
+    m_overlay->show(won ? "VICTORY" : "GAME OVER", won ? QColor(255, 220, 90) : QColor(255, 80, 100),
+                    lines.join("\n"), m_menu);
 }
 
 void Game::setDifficulty(Difficulty d)
 {
     m_difficulty = d;
     QSettings().setValue("difficulty", difficultyKey(d));
-    start();
 }
 
 void Game::fire()
@@ -305,7 +496,7 @@ void Game::updateDebugText(double dt)
         m_debug->setText(QString("FPS %1\nentities %2\nspawn every %3 s\nkills %4  ricochets %5  escaped %6")
                              .arg(m_fps)
                              .arg(m_world.entities().size())
-                             .arg(m_spawner->interval(), 0, 'f', 2)
+                             .arg(m_spawner ? m_spawner->interval() : 0.0, 0, 'f', 2)
                              .arg(m_score.kills).arg(m_score.ricochets).arg(m_score.escaped));
 }
 
@@ -324,9 +515,31 @@ void Game::keyReleaseEvent(QKeyEvent *event)
         m_input.keyUp(event->key());
 }
 
+void Game::mouseMoveEvent(QMouseEvent *event)
+{
+    const int i = m_overlay->optionAt(mapToScene(event->position().toPoint()));
+    if (i >= 0 && i != m_menu.selectedIndex()) {
+        m_menu.select(i);
+        m_overlay->refresh(m_menu);
+    }
+}
+
+void Game::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() != Qt::LeftButton)
+        return;
+    const int i = m_overlay->optionAt(mapToScene(event->position().toPoint()));
+    if (i >= 0) {
+        m_menu.select(i);
+        activate(m_menu.selectedId());
+    }
+}
+
 void Game::focusOutEvent(QFocusEvent *event)
 {
     m_input.clear();   // otherwise a key released elsewhere stays "held"
+    if (m_screen == Screen::Playing)
+        pause();       // don't keep playing while you are in another window
     QGraphicsView::focusOutEvent(event);
 }
 

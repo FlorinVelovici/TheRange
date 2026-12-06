@@ -8,12 +8,15 @@
 #include "core/World.h"
 #include "systems/BossFight.h"
 #include "systems/Combat.h"
+#include "systems/Records.h"
+#include "ui/MenuModel.h"
 #include "systems/Spawner.h"
 
 class Boss;
 class Player;
 class QGraphicsRectItem;
 class Hud;
+class Overlay;
 class QGraphicsSimpleTextItem;
 
 // The window and the game loop: one timer drives everything at ~60 FPS,
@@ -25,20 +28,38 @@ public:
     explicit Game(QWidget *parent = nullptr);
     ~Game() override;
 
-    void start();
-    void setDifficulty(Difficulty d);   // remembered, and restarts the run
+    void start();                       // opens the main menu (or the boss with --boss)
+    void setDifficulty(Difficulty d);   // remembered between runs
     void setSkipToBoss(bool on) { m_skipToBoss = on; }   // --boss: for testing
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void drawBackground(QPainter *painter, const QRectF &rect) override;
     void drawForeground(QPainter *painter, const QRectF &rect) override;
 
 private:
+    // What is on screen. Only Playing runs the game; the others are menus.
+    enum class Screen { Menu, Instructions, Records, Playing, Paused, Ended };
+    enum Option { OptPlay, OptMode, OptInstructions, OptRecords, OptExit,
+                  OptResume, OptRestart, OptMainMenu, OptBack };
+
     void tick();
+    void tickPlaying(double dt);
+    void tickMenu();
+    void activate(int option);
+    void startRun();
+    void showMenu();
+    void showInstructions();
+    void showRecords();
+    void pause();
+    void resume();
+    void showEnd();
+    QString modeLabel() const;
     void spawnEnemies(double dt);
     void spawnBoss();
     void runBoss();
@@ -63,6 +84,10 @@ private:
     Score m_score;
     Difficulty m_difficulty = Difficulty::Normal;
     std::unique_ptr<Hud> m_hud;
+    std::unique_ptr<Overlay> m_overlay;
+    Screen m_screen = Screen::Menu;
+    MenuModel m_menu;
+    double m_runTime = 0;
 
     std::unique_ptr<BossFight> m_fight;
     Boss *m_boss = nullptr;

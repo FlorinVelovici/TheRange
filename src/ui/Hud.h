@@ -8,6 +8,8 @@ class QGraphicsScene;
 class QGraphicsSimpleTextItem;
 class QGraphicsPixmapItem;
 class QGraphicsRectItem;
+class QGraphicsItem;
+class QGraphicsItemGroup;
 class Player;
 struct Score;
 
@@ -18,6 +20,7 @@ public:
     explicit Hud(QGraphicsScene *scene);
 
     void reset(int maxHealth, const QString &modeName);   // at the start of a run
+    void setVisible(bool on);                             // hidden in the menus
 
     void update(const Player &player, const Score &score);
 
@@ -30,7 +33,11 @@ public:
     void banner(const QString &title, const QString &subtitle = {}, const QColor &color = Qt::white);
 
 private:
+    template <typename T>
+    T *own(T *item);   // puts a scene item in the HUD group
+
     QGraphicsScene *m_scene;
+    QGraphicsItemGroup *m_root;
     QGraphicsSimpleTextItem *m_score;
     QGraphicsSimpleTextItem *m_mode;
     QList<QGraphicsRectItem *> m_pips;
