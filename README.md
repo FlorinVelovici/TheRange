@@ -52,3 +52,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) (Romanian) for the design.
 ## Art
 
 All art in this repository is drawn in code (`src/art/Placeholders.cpp`). The 2019 version used third-party images, which are not included. If you have local art, put PNGs with the same names in `assets/original/` (ignored by git) and they replace the placeholders.
+
+## License
+
+[MIT](LICENSE). This covers the code and the art drawn in code; it does not cover any local files you put in `assets/original/`.
