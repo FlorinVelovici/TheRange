@@ -1,4 +1,5 @@
 #include "core/Game.h"
+#include <QDateTime>
 #include <QApplication>
 #include <QFont>
 #include <QGraphicsRectItem>
@@ -104,11 +105,11 @@ void Game::startRun()
     m_level = m_startLevel;
     m_endless = false;
     m_endlessTime = 0;
-    const quint32 seed = m_seed ? m_seed : QRandomGenerator::global()->generate();
+    const quint32 seed = m_daily ? levelSeed() : m_seed ? m_seed : QRandomGenerator::global()->generate();
     startLevel(seed, ShipType::Speeder);
     // The first run (or one chosen from the menu) starts with the tutorial.
     const bool firstTime = !QSettings().value("tutorialDone", false).toBool();
-    m_tutorial = Tutorial(!m_bot && !m_skipToBoss && (m_forceTutorial || firstTime));
+    m_tutorial = Tutorial(!m_bot && !m_skipToBoss && !m_daily && (m_forceTutorial || firstTime));
     m_forceTutorial = false;
     m_combat->setEscapesHurt(!m_tutorial.active());   // learning is free
 }
@@ -162,7 +163,7 @@ void Game::startLevel(quint32 seed, ShipType ship)
     resetCachedContent();   // the background is cached by the view
     m_overlay->hide();
     m_hud->setVisible(true);
-    m_hud->reset(mode.playerHealth, mode.name, m_touchMode);
+    m_hud->reset(mode.playerHealth, m_daily ? QString("Daily") : QString(mode.name), m_touchMode);
     m_hud->setBossName(level.bossName);
     m_hud->banner({});
     m_hud->tip({});
@@ -177,7 +178,30 @@ void Game::startNextLevel()
 {
     const ShipType ship = m_player->ship();
     ++m_level;
-    startLevel(QRandomGenerator::global()->generate(), ship);
+    startLevel(m_daily ? levelSeed() : QRandomGenerator::global()->generate(), ship);
+}
+
+quint32 Game::levelSeed() const
+{
+    return dailySeed(m_dailyDay) ^ (quint32(m_level) * 0x9e3779b9u);
+}
+
+void Game::startDaily()
+{
+    if (!m_daily)
+        m_dailySavedMode = m_difficulty;
+    m_daily = true;
+    m_dailyDay = QDateTime::currentDateTimeUtc().date();
+    m_difficulty = Difficulty::Normal;   // the same for everyone (not saved as your mode)
+    startRun();
+}
+
+void Game::leaveDaily()
+{
+    if (!m_daily)
+        return;
+    m_daily = false;
+    m_difficulty = m_dailySavedMode;
 }
 
 void Game::tick()

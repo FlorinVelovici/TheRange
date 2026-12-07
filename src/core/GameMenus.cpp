@@ -1,4 +1,5 @@
 #include "core/Game.h"
+#include <QDateTime>
 #include <QApplication>
 #include <QFont>
 #include <QGraphicsRectItem>
@@ -107,9 +108,10 @@ void Game::activate(int option)
     Sound::play(Sfx::MenuSelect);
     m_input.clear();   // the key that chose this must not also act on the next screen
     switch (option) {
-    case OptPlay:
-    case OptRestart:      startRun(); break;
-    case OptTutorial:     m_forceTutorial = true; startRun(); break;
+    case OptPlay:         leaveDaily(); startRun(); break;
+    case OptRestart:      startRun(); break;   // a daily run restarts as the daily
+    case OptDaily:        startDaily(); break;
+    case OptTutorial:     leaveDaily(); m_forceTutorial = true; startRun(); break;
     case OptEndless:      startEndless(); break;
     case OptNextLevel:    startNextLevel(); break;
     case OptMode:         setDifficulty(Difficulty((int(m_difficulty) + 1) % kDifficultyCount));
@@ -177,7 +179,13 @@ void Game::showMenu()
     fitInView(sceneRect(), Qt::KeepAspectRatio);
     m_hud->setVisible(false);
     Sound::playMusic(Music::Main);
-    std::vector<MenuModel::Option> options{{OptPlay, "Play"}, {OptTutorial, "Tutorial"}, {OptMode, modeLabel()},
+    leaveDaily();
+    QSettings settings;
+    const int today = Records(settings).dailyBest(QDateTime::currentDateTimeUtc().date());
+    std::vector<MenuModel::Option> options{{OptPlay, "Play"},
+                                           {OptDaily, today > 0 ? QString("Daily challenge  (best today %1)").arg(today)
+                                                                : QString("Daily challenge")},
+                                           {OptTutorial, "Tutorial"}, {OptMode, modeLabel()},
                                            {OptInstructions, "Instructions"}, {OptRecords, "Records"},
                                            {OptSettings, "Settings"}};
 #ifndef Q_OS_WASM
@@ -334,14 +342,22 @@ void Game::showEnd()
     run.bestCombo = m_score.combo.best();
     QSettings settings;
     Records records(settings);
-    const int previous = records.best(m_difficulty);
-    const bool record = !m_skipToBoss && !m_bot && records.submit(run);   // test runs are not records
-
-    m_hud->banner({});
+    const bool counts = !m_skipToBoss && !m_bot;   // test runs are not records
     QStringList lines;
     lines << QString("Score  %1").arg(run.points);
-    lines << (record ? QString("NEW HIGH SCORE!  (was %1)").arg(previous)
-                     : QString("High score (%1)  %2").arg(settingsFor(m_difficulty).name).arg(records.best(m_difficulty)));
+    if (m_daily) {
+        const int previous = records.dailyBest(m_dailyDay);
+        const bool record = counts && records.submitDaily(m_dailyDay, run.points);
+        lines << (record ? QString("BEST TODAY!  (was %1)").arg(previous)
+                         : QString("Daily %1  best today %2").arg(m_dailyDay.toString("yyyy-MM-dd"))
+                               .arg(records.dailyBest(m_dailyDay)));
+    } else {
+        const int previous = records.best(m_difficulty);
+        const bool record = counts && records.submit(run);
+        lines << (record ? QString("NEW HIGH SCORE!  (was %1)").arg(previous)
+                         : QString("High score (%1)  %2").arg(settingsFor(m_difficulty).name).arg(records.best(m_difficulty)));
+    }
+    m_hud->banner({});
     lines << "";
     lines << QString("Kills %1    Ricochets %2    Escaped %3").arg(run.kills).arg(run.ricochets).arg(run.escaped);
     lines << QString("Best combo %1    Time %2").arg(run.bestCombo).arg(formatTime(run.time));

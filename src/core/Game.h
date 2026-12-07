@@ -11,6 +11,7 @@
 #include "systems/TouchControls.h"
 #include "ui/TouchOverlay.h"
 #include <QSet>
+#include <QDate>
 #include "core/World.h"
 #include "systems/BossFight.h"
 #include "systems/Combat.h"
@@ -74,7 +75,7 @@ private:
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
-                  OptKeyNext, OptResetKeys, OptNextLevel };
+                  OptKeyNext, OptResetKeys, OptNextLevel, OptDaily };
 
     void tick();
     void tickPlaying(double dt);
@@ -168,6 +169,13 @@ private:
     void releaseTouch();
     QString pressText(ShipType ship) const;   // "press 1" or "tap the cyan button"
     std::optional<Action> m_waitingKey;   // Settings: the action being remapped
+    // Daily challenge: fixed seed of the day, Normal mode, its own best score.
+    bool m_daily = false;
+    QDate m_dailyDay;
+    Difficulty m_dailySavedMode = Difficulty::Normal;
+    void startDaily();
+    void leaveDaily();
+    quint32 levelSeed() const;   // the daily seed for the current level
     int m_level = 1;
     int m_startLevel = 1;
     double m_levelTime = 0;

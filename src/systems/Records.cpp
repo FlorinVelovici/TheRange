@@ -1,4 +1,5 @@
 #include "systems/Records.h"
+#include <QDate>
 #include <QSettings>
 
 namespace {
@@ -53,4 +54,32 @@ QString formatTime(double seconds)
 {
     const int s = qMax(0, int(seconds));
     return QString("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QChar('0'));
+}
+
+namespace {
+QString dailyKey(const QDate &day) { return "daily/" + day.toString("yyyyMMdd"); }
+} // namespace
+
+quint32 dailySeed(const QDate &day)
+{
+    // FNV-1a of the date, so the seed does not depend on Qt's hashing.
+    quint32 h = 2166136261u;
+    for (const QChar c : day.toString("yyyyMMdd")) {
+        h ^= c.unicode();
+        h *= 16777619u;
+    }
+    return h ? h : 1;   // 0 means "random" to the Game
+}
+
+bool Records::submitDaily(const QDate &day, int points)
+{
+    if (points <= dailyBest(day))
+        return false;
+    m_settings.setValue(dailyKey(day), points);
+    return true;
+}
+
+int Records::dailyBest(const QDate &day) const
+{
+    return m_settings.value(dailyKey(day), 0).toInt();
 }

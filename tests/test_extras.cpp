@@ -14,6 +14,10 @@
 #include "systems/Combat.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
+#include "systems/Records.h"
+#include <QDate>
+#include <QSettings>
+#include <QTemporaryDir>
 #include "systems/TouchControls.h"
 #include "entities/Boss.h"
 #include "core/Level.h"
@@ -264,6 +268,27 @@ private slots:
         t.begin(3, {1200, 300});
         QVERIFY(t.held().isEmpty());
         QVERIFY(!t.stickActive());
+    }
+
+    void dailySeedIsFixedPerDay()
+    {
+        const QDate d(2026, 12, 8);
+        QCOMPARE(dailySeed(d), dailySeed(QDate(2026, 12, 8)));
+        QVERIFY(dailySeed(d) != dailySeed(d.addDays(1)));
+        QVERIFY(dailySeed(d) != 0);
+    }
+
+    void dailyBestIsPerDay()
+    {
+        QTemporaryDir dir;
+        QSettings settings(dir.filePath("t.ini"), QSettings::IniFormat);
+        Records r(settings);
+        const QDate d(2026, 12, 8);
+        QVERIFY(r.submitDaily(d, 500));
+        QVERIFY(!r.submitDaily(d, 400));
+        QCOMPARE(r.dailyBest(d), 500);
+        QCOMPARE(r.dailyBest(d.addDays(1)), 0);
+        QCOMPARE(r.best(Difficulty::Normal), 0);   // separate from the normal records
     }
 
     void levelTwoIsHarder()

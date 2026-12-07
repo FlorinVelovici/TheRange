@@ -1,8 +1,13 @@
 #pragma once
 #include <QString>
+#include <QtGlobal>
 #include "core/Difficulty.h"
 
 class QSettings;
+class QDate;
+
+// The daily challenge: the same waves for everyone on the same (UTC) day.
+quint32 dailySeed(const QDate &day);
 
 // How a run ended. Kept as the "last game" and compared with the high score.
 struct RunResult
@@ -28,6 +33,10 @@ public:
     bool submit(const RunResult &run);
 
     int best(Difficulty mode) const;
+
+    // Daily challenge: a separate best score for each day.
+    bool submitDaily(const QDate &day, int points);   // true if a new best for the day
+    int dailyBest(const QDate &day) const;
     bool hasLast() const;
     RunResult last() const;
 
