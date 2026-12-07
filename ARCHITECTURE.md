@@ -93,16 +93,18 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
   // Destroyer → Big, Bomber → Medium, Speeder → Small
   ```
   Glonț potrivit → `hp--` (și moare la 0). Glonț nepotrivit → **ricoșează** cu o scânteie și nu face nimic.
-- **BossFight** — fluxul în jurul boss-ului, ca logică pură: valuri → avertisment „BOSS INCOMING” (2 s, fără valuri noi) → luptă → victorie sau înfrângere. Boss-ul apare **o singură dată**. Tot aici se încarcă nuke-ul: începi lupta cu unul, apoi fiecare 2 / 3 / 2 minioni omorâți cu personajul potrivit (Easy / Normal / Hard) dau încă unul (maxim 2 păstrate).
+- **BossFight** — fluxul în jurul boss-ului, ca logică pură: valuri → avertisment „BOSS INCOMING” (2 s, fără valuri noi) → luptă → victorie sau înfrângere. Boss-ul apare **o singură dată**. După victorie poți continua în **endless**: viața se reface, valurile revin, iar spawn-ul și viteza inamicilor cresc timp de 150 s, până pierzi. Tot aici se încarcă nuke-ul: începi lupta cu unul, apoi fiecare 2 / 3 / 2 minioni omorâți cu personajul potrivit (Easy / Normal / Hard) dau încă unul (maxim 2 păstrate).
 - **Spawner** — valuri definite ca date (ce, câți, unde, ce mișcare), dificultate crescătoare, boss **o singură dată** când se atinge pragul.
 - **Score** — puncte, kill-uri, ricoșeuri, inamici scăpați și, pentru echilibrare, ce anume te-a lovit.
 - **Combo** — kill-uri rapide (sub 3 s între ele) cu personajul potrivit cresc multiplicatorul: x2 după 4, până la x4. Un ricoșeu sau o lovitură îl rup, deci combo-ul răsplătește exact ideea jocului: schimbat repede și corect.
+- **Tutorial** — la primul joc (sau din meniu): câte un singur tip de inamic, cu personajul care îl omoară, până faci 2 kill-uri (sau trec 30 s), apoi „Now they come mixed”. Cât ține, inamicii scăpați nu costă viață, iar kill-urile nu se numără pentru boss. Se ține minte în `QSettings` („tutorialDone”).
+- **Ajutor la ricoșeu** — un glonț ricoșat spune cine l-ar fi omorât: deasupra inamicului apare „BOMBER [2]”, iar deasupra cardului personajului apare „Wrong character! Use the BOMBER: press 2”, până schimbi.
 - **Bot** — un jucător simplu: vede ce vede un om (poziții, viteze) și apasă aceleași taste. Alege ținta cea mai aproape de jos, schimbă personajul, se ferește alegând poziția cea mai sigură din apropiere și ține nuke-ul pentru boss. Folosit pentru `--autoplay` și pentru `therange_balance`.
 
 ### `fx/` — „juice”
 - **Particle** — puncte luminoase pentru explozii și **unde de șoc** (inele desenate la mărimea finală, ca linia să rămână subțire).
 - **FloatingText** — „+25 x2” care urcă din locul unde a murit inamicul.
-- **Synth** — toate cele 19 sunete, generate din oscilatoare și zgomot, fără fișiere de la terți; logică pură, testată. `--dump-sounds <dir>` le scrie ca `.wav`.
+- **Synth** — toate cele 19 sunete și cele două bucle de muzică (meniu și valuri în La minor, boss în Re minor), generate din oscilatoare și zgomot, fără fișiere de la terți; logică pură, testată. Bucla se închide perfect: ce sună după ultima măsură se adună la început. `--dump-sounds <dir>` le scrie ca `.wav`.
 - **Sound** — le cântă cu `QSoundEffect` (câte 4 instanțe, ca să se poată suprapune). Merge doar dacă Qt Multimedia există la build (`THERANGE_SOUND`); altfel jocul e identic, dar mut. `M` pornește sau oprește sunetul; `--mute` îl oprește doar pentru o rulare.
 - În `Game`: tremurat de ecran, flash, **hit-stop** (câteva cadre de pauză la lovituri mari), flash la țeavă la fiecare foc, contur colorat pe fiecare inamic (`Art::outlined`).
 
@@ -131,12 +133,12 @@ TheRange/
 │   ├── entities/      # Entity, Player, Enemy, Boss, Nuke, EnemyShot, Projectile
 │   ├── movement/      # MovementPattern + implementări
 │   ├── fx/            # Particle, FloatingText, Synth, Sound, Dust, ProceduralAnim
-│   ├── systems/       # Rules, Combat, Combo, Spawner, BossFight, Records, Bot
+│   ├── systems/       # Rules, Combat, Combo, Spawner, BossFight, Records, Bot, Tutorial
 │   └── ui/            # Hud, Overlay, MenuModel
 ├── tools/balance.cpp  # therange_balance: simulare fără fereastră, cu botul
 ├── docs/screenshots/  # capturi cu arta desenată în cod
 ├── .github/workflows/ # CI (build + teste) și Pages (WebAssembly)
-└── tests/             # QtTest: reguli, mișcări, spawner, combat, boss, meniu, juice
+└── tests/             # QtTest: reguli, mișcări, spawner, combat, boss, meniu, juice, extras
 ```
 
 ## Artă
@@ -144,7 +146,8 @@ TheRange/
 Toate imaginile trec prin `Art::get("nume")`:
 
 - dacă la build există `assets/original/<nume>.png`, se folosește aceea (arta din 2019, păstrată doar local);
-- altfel se folosește un placeholder original, desenat în cod (`src/art/Placeholders.cpp`).
+- altfel se folosește arta noastră, **pixel-art desenat în cod** (`src/art/Placeholders.cpp`): fiecare sprite se pictează pe o grilă mică (64×64 pentru personaje, 32×32 pentru inamici, 96×96 pentru boss), fără antialiasing, primește automat un contur de un pixel și se mărește cu muchii tari. Fundalul e desenat neted, micșorat la un sfert, cu culorile în trepte și stele de un pixel, apoi mărit la loc.
+- Personajele au 4 cadre de mers („speeder@0” … „speeder@3”), alese de `ProceduralAnim` după pas; cu arta din 2019, care nu are cadre, rămâne animația procedurală.
 
 Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **Destroyer = portocaliu**, iar fiecare inamic poartă culoarea navei care îl poate distruge. `TheRange --dump-art <folder>` exportă placeholder-ele ca PNG.
 
@@ -171,6 +174,8 @@ Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **De
 4. **Flux** — meniu, Game Over / Victory, restart, highscore.
 5. **Juice** — explozii, sunete, tremurat, contur colorat, echilibrare.
 6. **Comparație** — original vs. remake, pus unul lângă altul (`COMPARISON.md`).
+7. **Browser** — Qt for WebAssembly, publicat pe GitHub Pages.
+8. **După playtest** — totul pixel-art, cadre de mers, tutorial, ajutor la personajul greșit, muzică, endless, controale noi (Space / Q / E / Shift).
 
 ## Echilibrare
 
@@ -186,4 +191,4 @@ Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compar
 
 ## Browser
 
-`.github/workflows/pages.yml` construiește jocul cu Qt for WebAssembly (single-thread, fără sunet) și îl publică pe GitHub Pages. În browser nu se construiesc testele și tool-ul, iar „Exit” lipsește din meniu.
+`.github/workflows/pages.yml` construiește jocul cu Qt for WebAssembly 6.8 (single-thread, Emscripten 3.1.56, fără sunet) și îl publică pe GitHub Pages. În browser nu se construiesc testele și tool-ul, iar „Exit” lipsește din meniu. Build-ul a fost verificat local: jocul pornește și se joacă în Chrome. `qt-cmake` se rulează prin `bash`, fiindcă după instalare poate să nu fie executabil.

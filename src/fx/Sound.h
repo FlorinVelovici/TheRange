@@ -9,6 +9,7 @@ namespace Sound {
 
 void init();                 // call once from main(); without it play() is silent
 void play(Sfx sfx);
+void playMusic(Music track);   // loops until another track (or None)
 void setMuted(bool muted);   // remembered between runs
 void forceMute();            // --mute: silent for this run only, nothing saved
 bool dump(const QString &dir);   // writes every effect as a .wav

@@ -12,6 +12,9 @@ enum class Sfx {
 };
 constexpr int kSfxCount = int(Sfx::Combo) + 1;
 
+// Background music: short loops, also made in code.
+enum class Music { None, Main, Boss };
+
 namespace Synth {
 
 constexpr int kRate = 22050;
@@ -19,5 +22,8 @@ constexpr int kRate = 22050;
 std::vector<qint16> render(Sfx sfx);              // mono samples at kRate
 QByteArray wav(const std::vector<qint16> &pcm);   // a complete .wav file
 const char *name(Sfx sfx);
+
+std::vector<qint16> music(Music track);           // one seamless loop
+const char *name(Music track);
 
 } // namespace Synth

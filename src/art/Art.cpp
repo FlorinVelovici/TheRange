@@ -40,6 +40,7 @@ const Sprite &get(const QString &name)
         const auto info = originalInfo(name);
         s.facesLeft = info.facesLeft;
         s.hasShadow = info.hasShadow;
+        s.original = true;
     } else {
         s.pixmap = Placeholders::draw(name);
     }

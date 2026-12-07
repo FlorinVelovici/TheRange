@@ -7,7 +7,7 @@
 class BossFight
 {
 public:
-    enum class Stage { Waves, Warning, Fight, Won, Lost };
+    enum class Stage { Waves, Warning, Fight, Won, Lost, Endless };
 
     explicit BossFight(const DifficultySettings &mode) : m_mode(mode) {}
 
@@ -15,7 +15,7 @@ public:
     bool update(double dt, int totalKills);
 
     Stage stage() const { return m_stage; }
-    bool spawnsWaves() const { return m_stage == Stage::Waves; }
+    bool spawnsWaves() const { return m_stage == Stage::Waves || m_stage == Stage::Endless; }
     double warningLeft() const { return m_warning; }
 
     // Minions killed by the right character during the fight.
@@ -25,6 +25,8 @@ public:
     double charge() const;          // 0..1 towards the next nuke
 
     void win() { m_stage = Stage::Won; }
+    // After a victory: waves that keep getting harder, until you fall.
+    void startEndless() { if (m_stage == Stage::Won) m_stage = Stage::Endless; }
     void lose() { m_stage = Stage::Lost; }
 
 private:

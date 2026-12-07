@@ -1,5 +1,6 @@
 #pragma once
 #include <QPointF>
+#include <QtMath>
 
 // How a sprite is drawn this frame, on top of its position. Applied around
 // the sprite's feet (bottom centre) so it rocks and squashes like it stands.
@@ -38,6 +39,8 @@ public:
     Pose pose() const { return m_pose; }
     bool steppedThisFrame() const { return m_stepped; }   // a foot just landed
     int facing() const { return m_facing; }               // +1 right, -1 left
+    // Which of 4 walk frames to show (two per step), or -1 when standing.
+    int walkFrame() const { return m_walkBlend > 0.5 ? int(qFloor(m_walkPhase * 2)) % 4 : -1; }
 
 private:
     Params m_p;

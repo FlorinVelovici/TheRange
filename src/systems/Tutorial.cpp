@@ -1,0 +1,45 @@
+#include "systems/Tutorial.h"
+#include "systems/Rules.h"
+
+void Tutorial::update(double dt)
+{
+    m_finished = false;
+    if (!showing())
+        return;
+    m_time += dt;
+    if (active() ? m_time >= kStepTimeout : m_time >= kOutroTime)
+        advance();
+}
+
+void Tutorial::kill()
+{
+    if (active() && ++m_kills >= kKillsPerStep)
+        advance();
+}
+
+void Tutorial::advance()
+{
+    ++m_step;
+    m_kills = 0;
+    m_time = 0;
+    if (m_step == kSteps)
+        m_finished = true;   // the outro starts; waves are mixed from now on
+}
+
+QString Tutorial::title() const
+{
+    if (!active())
+        return "Now they come mixed. Good luck!";
+    const ShipType s = counterOf(kind());
+    return QString("%1 enemies: only the %2 can destroy them")
+        .arg(QString(enemyName(kind())).toUpper(), QString(shipName(s)).toUpper());
+}
+
+QString Tutorial::subtitle() const
+{
+    if (!active())
+        return "an enemy that reaches the ground costs a life";
+    const ShipType s = counterOf(kind());
+    return QString("press %1 (or Q / E) for the %2, hold SPACE to fire   %3/%4")
+        .arg(int(s) + 1).arg(shipName(s)).arg(m_kills).arg(kKillsPerStep);
+}

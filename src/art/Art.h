@@ -13,6 +13,7 @@ struct Sprite
     QPixmap pixmap;
     bool facesLeft = false;   // which way the image looks
     bool hasShadow = false;   // a ground shadow is already drawn in
+    bool original = false;    // the local 2019 image (which has no walk frames)
 };
 
 const Sprite &get(const QString &name);

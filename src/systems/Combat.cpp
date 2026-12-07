@@ -88,6 +88,7 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
                 burst(world, p->center(), QColor(230, 230, 240), 5, 300, 10);
                 ++score.ricochets;
                 ++ev.ricochets;
+                ev.wrongShots.push_back({e->center(), counterOf(e->kind())});
                 score.combo.reset();   // wrong character: the combo is gone
             }
             break;

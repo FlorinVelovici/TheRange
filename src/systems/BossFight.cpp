@@ -21,6 +21,7 @@ bool BossFight::update(double dt, int totalKills)
         }
         return false;
     case Stage::Fight:
+    case Stage::Endless:
     case Stage::Won:
     case Stage::Lost:
         return false;

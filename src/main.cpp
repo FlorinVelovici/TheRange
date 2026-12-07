@@ -36,6 +36,7 @@ int main(int argc, char *argv[])
     Sound::init();
     Game game;
     game.setSkipToBoss(args.contains("--boss"));   // straight to the boss, for testing
+    game.setStartWithTutorial(args.contains("--tutorial"));
     if (args.contains("--autoplay"))                // a bot plays: for demos and testing
         game.setAutoplay(0.85, 1234);
     const int diff = args.indexOf("--difficulty");

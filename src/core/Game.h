@@ -12,6 +12,7 @@
 #include "systems/Records.h"
 #include "ui/MenuModel.h"
 #include "systems/Spawner.h"
+#include "systems/Tutorial.h"
 
 class Boss;
 class Player;
@@ -32,6 +33,7 @@ public:
     void start();                       // opens the main menu (or the boss with --boss)
     void setDifficulty(Difficulty d);   // remembered between runs
     void setSkipToBoss(bool on) { m_skipToBoss = on; }   // --boss: for testing
+    void setStartWithTutorial(bool on) { m_forceTutorial = m_tutorialAtStart = on; }   // --tutorial
     // --autoplay: a Bot plays (skill 0..1). Runs with a bot are not recorded.
     void setAutoplay(double skill, quint32 seed);
 
@@ -59,8 +61,8 @@ protected:
 private:
     // What is on screen. Only Playing runs the game; the others are menus.
     enum class Screen { Menu, Instructions, Records, Playing, Paused, Ended };
-    enum Option { OptPlay, OptMode, OptInstructions, OptRecords, OptExit,
-                  OptResume, OptRestart, OptMainMenu, OptBack };
+    enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
+                  OptResume, OptRestart, OptMainMenu, OptBack, OptEndless };
 
     void tick();
     void tickPlaying(double dt);
@@ -73,6 +75,7 @@ private:
     void pause();
     void resume();
     void showEnd();
+    void startEndless();
     QString modeLabel() const;
     void driveBot(double dt);
     void spawnEnemies(double dt);
@@ -118,10 +121,21 @@ private:
     double m_shake = 0;       // screen shake amplitude, px
     double m_flash = 0;       // white flash, seconds left
     double m_hitStop = 0;     // seconds the action stays frozen after a big hit
+    bool m_nukeRequested = false;
     double m_time = 0;
     QGraphicsRectItem *m_flashItem = nullptr;
     QGraphicsRectItem *m_escapeItem = nullptr;
     double m_escapeFlash = 0;
+
+    Tutorial m_tutorial;
+    bool m_forceTutorial = false;   // chosen from the menu
+    bool m_tutorialAtStart = false;
+    int m_tutorialKills = 0;        // don't count towards the boss
+    double m_hintTime = 0;          // "wrong character" help still shown
+    ShipType m_hintShip = ShipType::Speeder;
+    double m_wrongPopupCooldown = 0;
+    bool m_endless = false;         // after a victory: waves until you fall
+    double m_endlessTime = 0;
 
     QGraphicsSimpleTextItem *m_debug = nullptr;   // F3: FPS and counters
     double m_fpsAccum = 0;

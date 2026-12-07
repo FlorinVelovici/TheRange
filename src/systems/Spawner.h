@@ -22,6 +22,7 @@ public:
 
     double elapsed() const { return m_elapsed; }
     double interval() const;   // current seconds between spawns
+    void setPace(double p) { m_pace = p; }   // endless: < 1 spawns faster
 
 private:
     EnemyKind pickKind();
@@ -30,4 +31,5 @@ private:
     DifficultySettings m_mode;
     double m_elapsed = 0;
     double m_timer;
+    double m_pace = 1.0;
 };

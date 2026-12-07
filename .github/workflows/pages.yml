@@ -41,7 +41,9 @@ jobs:
 
       - name: Configure
         run: |
-          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DTHERANGE_SOUND=OFF
+          # qt-cmake is a shell script that may not be executable after install.
+          bash "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release \
+            -DTHERANGE_SOUND=OFF -DTHERANGE_ORIGINAL_ART=OFF -DQT_HOST_PATH="$QT_ROOT_DIR/../gcc_64"
 
       - name: Build
         run: cmake --build build-wasm -j

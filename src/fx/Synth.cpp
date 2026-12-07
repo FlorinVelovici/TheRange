@@ -59,6 +59,15 @@ public:
         }
     }
 
+    // For loops: whatever rings past the end is added back to the start.
+    void foldTo(int samples)
+    {
+        m_buf.resize(qMax(int(m_buf.size()), samples), 0.0);
+        for (size_t i = samples; i < m_buf.size(); ++i)
+            m_buf[i % samples] += m_buf[i];
+        m_buf.resize(samples);
+    }
+
     std::vector<qint16> done() const
     {
         std::vector<qint16> out(m_buf.size());
@@ -202,6 +211,107 @@ QByteArray wav(const std::vector<qint16> &pcm)
     for (qint16 s : pcm)
         u16(quint16(s));
     return out;
+}
+
+const char *name(Music track)
+{
+    switch (track) {
+    case Music::None: return "none";
+    case Music::Main: return "music_main";
+    case Music::Boss: return "music_boss";
+    }
+    return "";
+}
+
+namespace {
+
+double midi(double m) { return 440.0 * qPow(2.0, (m - 69) / 12.0); }
+
+struct Note { double beat; int pitch; double beats; };
+
+struct Song
+{
+    double bpm;
+    std::vector<int> roots;                // bass root per bar (MIDI)
+    std::vector<bool> minor;               // chord quality per bar
+    std::vector<Note> lead;
+    Wave bass;
+    int bassPerBeat;                       // 2 = eighths, 4 = sixteenths
+    bool kickEveryBeat;
+};
+
+std::vector<qint16> renderSong(const Song &s)
+{
+    Mixer m;
+    const double beat = 60.0 / s.bpm;
+    const int bars = int(s.roots.size());
+    for (int bar = 0; bar < bars; ++bar) {
+        const double t0 = bar * 4 * beat;
+        const int root = s.roots[bar];
+        const int third = s.minor[bar] ? 3 : 4;
+        const int chord[] = {0, third, 7, 12};
+        // bass
+        const double step = beat / s.bassPerBeat;
+        for (int i = 0; i < 4 * s.bassPerBeat; ++i) {
+            const int n = root + ((i % 4 == 2) ? 12 : 0);
+            m.add(v(s.bass, midi(n), midi(n), step * 0.9, s.bass == Wave::Saw ? 0.16 : 0.34, 1.5, t0 + i * step));
+        }
+        // arpeggio, two octaves up, sixteenths
+        for (int i = 0; i < 16; ++i) {
+            const int n = root + 24 + chord[i % 4];
+            m.add(v(Wave::Square, midi(n), midi(n), beat / 4 * 0.8, 0.05, 3.0, t0 + i * beat / 4));
+        }
+        // drums
+        for (int b = 0; b < 4; ++b) {
+            const double t = t0 + b * beat;
+            if (s.kickEveryBeat || b % 2 == 0)
+                m.add(v(Wave::Sine, 150, 45, 0.18, 0.55, 2.0, t));
+            if (b % 2 == 1)
+                m.add(v(Wave::Noise, 5000, 2500, 0.12, 0.16, 2.5, t));
+            m.add(v(Wave::Noise, 9000, 9000, 0.03, 0.05, 3.0, t + beat / 2));
+        }
+    }
+    for (const Note &n : s.lead) {
+        Voice x = v(Wave::Square, midi(n.pitch), midi(n.pitch), n.beats * beat * 0.95, 0.09, 1.2, n.beat * beat);
+        x.vibrato = 5;
+        x.attack = 0.01;
+        m.add(x);
+    }
+    m.foldTo(int(bars * 4 * beat * Synth::kRate));
+    return m.done();
+}
+
+} // namespace
+
+std::vector<qint16> music(Music track)
+{
+    switch (track) {
+    case Music::None:
+        return {};
+    case Music::Main:   // A minor, easy-going
+        return renderSong({112,
+                           {45, 41, 48, 43, 45, 41, 43, 40},
+                           {true, false, false, false, true, false, false, false},
+                           {{0, 76, 1.5}, {1.5, 74, 0.5}, {2, 72, 1}, {3, 69, 1},
+                            {4, 72, 1.5}, {5.5, 74, 0.5}, {6, 72, 1}, {7, 69, 1},
+                            {8, 67, 1}, {9, 72, 1}, {10, 76, 1.5}, {11.5, 74, 0.5},
+                            {12, 74, 2}, {14, 67, 2},
+                            {16, 69, 0.5}, {16.5, 72, 0.5}, {17, 76, 1}, {18, 81, 1.5}, {19.5, 79, 0.5},
+                            {20, 77, 1}, {21, 76, 1}, {22, 72, 2},
+                            {24, 74, 1}, {25, 76, 0.5}, {25.5, 74, 0.5}, {26, 71, 2},
+                            {28, 68, 2}, {30, 71, 1}, {31, 76, 1}},
+                           Wave::Triangle, 2, false});
+    case Music::Boss:   // D minor, driving
+        return renderSong({144,
+                           {38, 38, 34, 34, 31, 31, 33, 33},
+                           {true, true, false, false, true, true, false, false},
+                           {{0, 74, 1}, {1, 77, 1}, {2, 81, 1}, {3, 77, 1}, {4, 76, 2}, {6, 74, 2},
+                            {8, 74, 1}, {9, 77, 1}, {10, 82, 1}, {11, 77, 1}, {12, 81, 2}, {14, 77, 2},
+                            {16, 79, 1}, {17, 82, 1}, {18, 86, 1}, {19, 82, 1}, {20, 81, 2}, {22, 79, 2},
+                            {24, 76, 1}, {25, 81, 1}, {26, 85, 1}, {27, 81, 1}, {28, 76, 2}, {30, 73, 2}},
+                           Wave::Saw, 4, true});
+    }
+    return {};
 }
 
 } // namespace Synth

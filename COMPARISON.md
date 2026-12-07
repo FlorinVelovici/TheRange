@@ -22,9 +22,11 @@ The 2019 code is kept unchanged at the tag [`original-2019`](../../tree/original
 | Scoring | +4 per kill | Points per enemy, combo up to x4 for quick right-character kills, high score per mode |
 | End of the game | The window closed | Game Over / Victory screen with statistics, Play again |
 | Pause | None | `Esc` / `P`, and automatically when the window loses focus |
+| Learning the game | Nothing | A short tutorial on the first run; a wrong shot says which character would have worked |
+| After the boss | The window closed, same as on a loss | Victory screen with statistics, then an optional endless mode |
 | Instructions | Swapped keys (said `K` fires and `L` switches; the game did the opposite) | Generated from the key bindings the game uses |
 | "Last game info" | Always 0 (read a new, empty scoreboard) | Last game and high score per mode, saved |
-| Sound | None | 19 effects, synthesised in code |
+| Sound | None | 19 effects and two music loops, synthesised in code |
 | Effects | None | Particles, shockwaves, screen shake, hit-stop, flashes, floating score |
 
 ![Boss fight](docs/screenshots/boss.png)
@@ -43,8 +45,8 @@ The 2019 code is kept unchanged at the tag [`original-2019`](../../tree/original
 | Logic vs. graphics | Mixed: enemies were `QGraphicsPixmapItem`s with timers | Logic separate from sprites, so it is unit-tested |
 | Tests | None | 11 QtTest suites, 70+ test functions |
 | Balancing | None | `therange_balance`: plays runs headless with a bot and reports win rate, time to boss and why runs are lost |
-| Art | Third-party images | Drawn in code (`src/art/Placeholders.cpp`); local art can still be dropped in |
-| Runs in the browser | No | Qt for WebAssembly workflow (`.github/workflows/pages.yml`) |
+| Art | Third-party pixel-art images | Original pixel art drawn in code (`src/art/Placeholders.cpp`), with walk frames; local art can still be dropped in |
+| Runs in the browser | No | Yes: Qt for WebAssembly, published on GitHub Pages |
 
 ## How the difficulty was tuned
 

@@ -31,6 +31,10 @@ public:
     void updateNuke(bool visible, int nukes, double charge01);
     // Big centred text ("BOSS INCOMING", "VICTORY", ...). Empty hides it.
     void banner(const QString &title, const QString &subtitle = {}, const QColor &color = Qt::white);
+    // Smaller text at the top (tutorial). Empty hides it.
+    void tip(const QString &title, const QString &subtitle = {}, const QColor &color = Qt::white);
+    // A line just above the character card ("wrong character" help). Empty hides it.
+    void hint(const QString &text, const QColor &color = Qt::white);
 
 private:
     template <typename T>
@@ -61,4 +65,9 @@ private:
     QGraphicsRectItem *m_nukeBar;
     QGraphicsSimpleTextItem *m_bannerTitle;
     QGraphicsSimpleTextItem *m_bannerSub;
+    QGraphicsRectItem *m_tipBack;
+    QGraphicsSimpleTextItem *m_tipTitle;
+    QGraphicsSimpleTextItem *m_tipSub;
+    QGraphicsRectItem *m_hintBack;
+    QGraphicsSimpleTextItem *m_hint;
 };

@@ -1,0 +1,139 @@
+#include <QtTest>
+#include "art/Placeholders.h"
+#include "core/Balance.h"
+#include "core/Difficulty.h"
+#include "core/World.h"
+#include "entities/Enemy.h"
+#include "entities/Player.h"
+#include "entities/Projectile.h"
+#include "fx/ProceduralAnim.h"
+#include "fx/Synth.h"
+#include "movement/MovementPattern.h"
+#include "systems/BossFight.h"
+#include "systems/Combat.h"
+#include "systems/Spawner.h"
+#include "systems/Tutorial.h"
+
+// Tutorial, wrong-character help, endless, walk frames, music.
+class TestExtras : public QObject
+{
+    Q_OBJECT
+private slots:
+    void tutorialTeachesOneKindAtATime()
+    {
+        Tutorial t(true);
+        QVERIFY(t.active());
+        for (EnemyKind k : {EnemyKind::Small, EnemyKind::Medium, EnemyKind::Big}) {
+            QCOMPARE(t.kind(), k);
+            QVERIFY(t.title().contains(enemyName(k), Qt::CaseInsensitive));
+            for (int i = 0; i < Tutorial::kKillsPerStep; ++i) {
+                t.update(0.016);
+                t.kill();
+            }
+        }
+        QVERIFY(!t.active());
+        QVERIFY(t.showing());   // the "now mixed" outro
+        t.update(Tutorial::kOutroTime + 0.1);
+        QVERIFY(!t.showing());
+    }
+
+    void tutorialNeverGetsStuck()
+    {
+        Tutorial t(true);
+        t.update(Tutorial::kStepTimeout + 0.1);
+        QCOMPARE(t.kind(), EnemyKind::Medium);
+        QVERIFY(!Tutorial(false).showing());
+    }
+
+    void tutorialFinishesOnce()
+    {
+        Tutorial t(true);
+        int finished = 0;
+        for (int i = 0; i < 3 * Tutorial::kKillsPerStep; ++i) {
+            t.kill();
+            t.update(0.01);
+            finished += t.finishedThisFrame();
+        }
+        for (int i = 0; i < 400; ++i) {
+            t.update(0.016);
+            finished += t.finishedThisFrame();
+        }
+        QVERIFY(finished <= 1);
+        QVERIFY(!t.showing());
+    }
+
+    void wrongShotSaysWhoWouldHaveWorked()
+    {
+        World world;
+        Player *player = world.add(std::make_unique<Player>(Balance::playerArea()));
+        Combat combat(1, settingsFor(Difficulty::Normal));
+        Score score;
+        world.add(std::make_unique<Enemy>(EnemyKind::Medium, QPointF(500, 300), std::make_unique<StraightDown>(0)));
+        world.add(std::make_unique<Projectile>(ShipType::Speeder, QPointF(500, 300)));
+        const CombatEvents ev = combat.resolve(world, *player, score);
+        QCOMPARE(int(ev.wrongShots.size()), 1);
+        QCOMPARE(ev.wrongShots.front().needed, ShipType::Bomber);
+    }
+
+    void endlessOnlyAfterVictory()
+    {
+        BossFight f(settingsFor(Difficulty::Normal));
+        f.startEndless();
+        QCOMPARE(f.stage(), BossFight::Stage::Waves);   // not before beating the boss
+        f.win();
+        QVERIFY(!f.spawnsWaves());
+        f.startEndless();
+        QCOMPARE(f.stage(), BossFight::Stage::Endless);
+        QVERIFY(f.spawnsWaves());
+        QVERIFY(!f.update(1.0, 1000));                  // never another boss
+        f.lose();
+        QCOMPARE(f.stage(), BossFight::Stage::Lost);
+    }
+
+    void paceSpeedsUpSpawning()
+    {
+        Spawner s(3, settingsFor(Difficulty::Normal));
+        const double normal = s.interval();
+        s.setPace(Balance::kEndlessMinPace);
+        QCOMPARE(s.interval(), normal * Balance::kEndlessMinPace);
+    }
+
+    void walkFramesCycleWhileMoving()
+    {
+        ProceduralAnim a;
+        QCOMPARE(a.walkFrame(), -1);
+        QSet<int> seen;
+        for (int i = 0; i < 120; ++i) {
+            a.update(1.0 / 60, {500, 0}, 500);
+            seen.insert(a.walkFrame());
+        }
+        QVERIFY(seen.contains(0) && seen.contains(1) && seen.contains(2) && seen.contains(3));
+        for (int i = 0; i < 60; ++i)
+            a.update(1.0 / 60, {}, 500);
+        QCOMPARE(a.walkFrame(), -1);
+    }
+
+    void everyCharacterHasWalkFrames()
+    {
+        for (const char *c : {"speeder", "bomber", "destroyer"})
+            for (int f = 0; f < 4; ++f)
+                QVERIFY(!Placeholders::draw(QString("%1@%2").arg(c).arg(f)).isNull());
+        QVERIFY(Placeholders::draw("speeder@9").isNull());
+    }
+
+    void musicLoopsAreWholeBarsAndAudible()
+    {
+        for (Music m : {Music::Main, Music::Boss}) {
+            const auto pcm = Synth::music(m);
+            QVERIFY(pcm.size() > size_t(Synth::kRate * 8));   // more than a few seconds
+            int peak = 0;
+            for (qint16 s : pcm)
+                peak = qMax(peak, qAbs(int(s)));
+            QVERIFY(peak > 8000);
+        }
+        QVERIFY(Synth::music(Music::None).empty());
+    }
+};
+
+QTEST_MAIN(TestExtras)
+#include "test_extras.moc"

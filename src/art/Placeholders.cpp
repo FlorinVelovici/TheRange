@@ -15,17 +15,7 @@ const QColor kBomber(224, 76, 255);
 const QColor kDestroyer(255, 154, 46);
 const QColor kBoss(230, 40, 70);
 const QColor kInk(26, 16, 32);       // outlines
-const QColor kVisor(20, 24, 40);
 
-QPen inkPen(double w = 6) { return QPen(kInk, w, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin); }
-
-QBrush shaded(const QColor &c, QRectF r)
-{
-    QLinearGradient g(r.topLeft(), r.bottomRight());
-    g.setColorAt(0, c.lighter(135));
-    g.setColorAt(1, c.darker(140));
-    return g;
-}
 
 QPixmap canvas(int w, int h, const std::function<void(QPainter &)> &paint)
 {
@@ -49,20 +39,12 @@ void glow(QPainter &p, QPointF c, double r, const QColor &col)
     p.drawEllipse(c, r, r);
 }
 
-void part(QPainter &p, QRectF r, double radius, const QColor &c)
-{
-    p.setPen(inkPen());
-    p.setBrush(shaded(c, r));
-    p.drawRoundedRect(r, radius, radius);
-}
-
 // ---- Player characters: pixel art, 64x64 drawn at 4x, facing right -----
 // Painted at low resolution without antialiasing, outlined one pixel wide,
 // then scaled up with hard edges: the look of the 2019 sprites, with art of our own.
 
-QPixmap pixelArt(const std::function<void(QPainter &)> &paint)
+QPixmap pixelArt(int n, int scale, const std::function<void(QPainter &)> &paint)
 {
-    constexpr int n = 64, scale = 4;
     QImage img(n, n, QImage::Format_ARGB32);
     img.fill(Qt::transparent);
     {
@@ -84,6 +66,8 @@ QPixmap pixelArt(const std::function<void(QPainter &)> &paint)
     return QPixmap::fromImage(out.scaled(n * scale, n * scale, Qt::IgnoreAspectRatio, Qt::FastTransformation));
 }
 
+QPixmap pixelArt(const std::function<void(QPainter &)> &paint) { return pixelArt(64, 4, paint); }
+
 // Filled rectangle in pixel coordinates (inclusive corners, easier to read off a grid).
 void px(QPainter &p, int x0, int y0, int x1, int y1, const QColor &c)
 {
@@ -96,21 +80,49 @@ void poly(QPainter &p, std::initializer_list<QPoint> pts, const QColor &c)
     p.drawPolygon(QPolygon(QList<QPoint>(pts)));
 }
 
+void oval(QPainter &p, int x, int y, int w, int h, const QColor &c)
+{
+    p.setBrush(c);
+    p.drawEllipse(QRect(x, y, w, h));
+}
+
 const QColor kSkin(238, 186, 146), kSkinDark(196, 136, 104);
 const QColor kMetal(150, 156, 172), kMetalDark(84, 88, 108), kGun(58, 60, 78);
+const QColor kBone(244, 230, 206), kBoneDark(196, 176, 150);
+
+// Walk frames: -1 is standing still, 0..3 one cycle of two steps.
+enum class Leg { Back, Mid, Fwd };
 
 // A courier: white hair, goggles, a cyan scarf streaming behind, a light pistol.
-QPixmap speeder()
+QPixmap speeder(int frame = -1)
 {
-    return pixelArt([](QPainter &p) {
+    return pixelArt([frame](QPainter &p) {
         const QColor suit(44, 50, 84), suitLit(70, 80, 126), cyan = kSpeeder, cyanDk = kSpeeder.darker(150);
-        // scarf, trailing
-        px(p, 20, 18, 28, 20, cyan);  px(p, 12, 20, 21, 22, cyan);  px(p, 6, 22, 13, 23, cyan);
-        px(p, 20, 20, 28, 20, cyanDk); px(p, 12, 22, 21, 22, cyanDk);
-        px(p, 2, 23, 7, 24, cyanDk);
-        // back leg, pushing off
-        px(p, 26, 36, 31, 44, suit);  px(p, 22, 44, 27, 51, suit);  px(p, 15, 50, 24, 54, kMetal);
-        px(p, 15, 53, 24, 54, cyanDk);
+        auto leg = [&](Leg pose, int dx, const QColor &c) {
+            switch (pose) {
+            case Leg::Back:
+                px(p, 26 + dx, 36, 31 + dx, 44, c); px(p, 22 + dx, 44, 27 + dx, 51, c);
+                px(p, 15 + dx, 50, 24 + dx, 54, kMetal); px(p, 15 + dx, 53, 24 + dx, 54, cyanDk);
+                break;
+            case Leg::Mid:
+                px(p, 28 + dx, 36, 32 + dx, 53, c);
+                px(p, 27 + dx, 54, 36 + dx, 58, kMetal); px(p, 27 + dx, 57, 36 + dx, 58, cyanDk);
+                break;
+            case Leg::Fwd:
+                px(p, 32 + dx, 37, 37 + dx, 45, c); px(p, 36 + dx, 45, 41 + dx, 53, c);
+                px(p, 36 + dx, 54, 46 + dx, 58, kMetal); px(p, 36 + dx, 57, 46 + dx, 58, cyanDk);
+                break;
+            }
+        };
+        const bool b = frame == 2;
+        const bool mid = frame == -1 || frame == 1 || frame == 3;
+        // scarf, trailing (it flutters with the stride)
+        const int f = frame == 1 || frame == 3 ? 1 : 0;
+        px(p, 20, 18, 28, 20, cyan);  px(p, 12, 20 - f, 21, 22 - f, cyan);  px(p, 6, 22 + f, 13, 23 + f, cyan);
+        px(p, 20, 20, 28, 20, cyanDk); px(p, 12, 22 - f, 21, 22 - f, cyanDk);
+        px(p, 2, 23 - f, 7, 24 - f, cyanDk);
+        // back leg
+        leg(mid ? Leg::Mid : b ? Leg::Fwd : Leg::Back, mid ? -3 : 0, suit);
         // back arm
         px(p, 24, 21, 27, 31, suit);  px(p, 24, 31, 27, 33, kSkinDark);
         // torso
@@ -118,9 +130,8 @@ QPixmap speeder()
         px(p, 26, 19, 28, 35, suit);
         poly(p, {{29, 19}, {33, 19}, {38, 30}, {38, 34}}, cyan);           // diagonal stripe
         px(p, 26, 34, 38, 36, kGun);  px(p, 31, 34, 33, 36, kMetal);       // belt
-        // front leg, striding forward
-        px(p, 32, 37, 37, 45, suitLit); px(p, 36, 45, 41, 53, suitLit); px(p, 36, 45, 37, 53, suit);
-        px(p, 36, 54, 46, 58, kMetal); px(p, 36, 57, 46, 58, cyanDk); px(p, 43, 54, 46, 55, cyan);
+        // front leg
+        leg(mid ? Leg::Mid : b ? Leg::Back : Leg::Fwd, mid ? 2 : 0, suitLit);
         // head
         px(p, 29, 6, 39, 17, kSkin);  px(p, 29, 14, 32, 17, kSkinDark);
         px(p, 37, 15, 39, 15, kSkinDark);                                  // mouth line
@@ -141,36 +152,40 @@ QPixmap speeder()
 }
 
 // An alchemist in a magenta hood: eyes glowing in the dark, a lit bomb in hand.
-QPixmap bomber()
+QPixmap bomber(int frame = -1)
 {
-    return pixelArt([](QPainter &p) {
+    return pixelArt([frame](QPainter &p) {
         const QColor robe = kBomber.darker(125), robeLit = kBomber, robeDk = kBomber.darker(190);
         const QColor leather(120, 76, 50), leatherDk(84, 52, 36), gold(250, 200, 70);
         // satchel of bombs on the back
         px(p, 12, 26, 22, 40, leather);  px(p, 12, 36, 22, 40, leatherDk);
-        p.setBrush(kGun); p.drawEllipse(QRect(13, 20, 8, 8));  px(p, 15, 21, 16, 22, kMetal);
-        // robe, flaring out
-        poly(p, {{24, 20}, {40, 20}, {47, 56}, {17, 56}}, robe);
-        poly(p, {{32, 20}, {40, 20}, {47, 56}, {36, 56}}, robeLit);
-        poly(p, {{24, 20}, {27, 20}, {22, 56}, {17, 56}}, robeDk);
-        px(p, 17, 54, 47, 56, robeDk);                                     // hem
-        px(p, 22, 57, 29, 60, kGun);  px(p, 35, 57, 43, 60, kGun);         // boots
+        oval(p, 13, 20, 8, 8, kGun);  px(p, 15, 21, 16, 22, kMetal);
+        // boots under the robe: one lifts and swings with each step
+        const int backLift = frame == 0 ? 3 : 0, frontLift = frame == 2 ? 3 : 0;
+        px(p, 22 - backLift, 57 - backLift, 29 - backLift, 60 - backLift, kGun);
+        px(p, 35 + frontLift, 57 - frontLift, 43 + frontLift, 60 - frontLift, kGun);
+        // robe, flaring out; the hem sways
+        const int sway = frame == 0 ? -1 : frame == 2 ? 1 : 0;
+        poly(p, {{24, 20}, {40, 20}, {47 + sway, 56}, {17 + sway, 56}}, robe);
+        poly(p, {{32, 20}, {40, 20}, {47 + sway, 56}, {36 + sway, 56}}, robeLit);
+        poly(p, {{24, 20}, {27, 20}, {22 + sway, 56}, {17 + sway, 56}}, robeDk);
+        px(p, 17 + sway, 54, 47 + sway, 56, robeDk);                       // hem
         // belt with buckle, bandolier of vials
         px(p, 21, 37, 44, 39, leatherDk); px(p, 31, 37, 34, 39, gold);
         poly(p, {{26, 21}, {29, 21}, {42, 36}, {39, 36}}, leather);
         px(p, 29, 24, 30, 26, QColor(120, 240, 140)); px(p, 33, 28, 34, 30, QColor(255, 220, 90));
         px(p, 37, 32, 38, 34, QColor(120, 220, 255));
         // hood, with its tip falling back
-        p.setBrush(robe); p.drawEllipse(QRect(22, 3, 21, 21));
+        oval(p, 22, 3, 21, 21, robe);
         poly(p, {{24, 6}, {14, 12}, {16, 14}, {26, 12}}, robe);
-        p.setBrush(robeLit); p.drawEllipse(QRect(30, 4, 12, 10));
-        p.setBrush(QColor(22, 12, 30)); p.drawEllipse(QRect(30, 9, 12, 12)); // face in shadow
+        oval(p, 30, 4, 12, 10, robeLit);
+        oval(p, 30, 9, 12, 12, QColor(22, 12, 30));                        // face in shadow
         px(p, 33, 13, 34, 14, gold);  px(p, 38, 13, 39, 14, gold);          // eyes
         px(p, 33, 13, 33, 13, Qt::white); px(p, 38, 13, 38, 13, Qt::white);
         // front sleeve and hand holding the bomb
         poly(p, {{36, 23}, {46, 27}, {46, 32}, {35, 30}}, robeLit);
         px(p, 45, 28, 47, 31, kSkinDark);
-        p.setBrush(kGun); p.drawEllipse(QRect(46, 24, 13, 13));
+        oval(p, 46, 24, 13, 13, kGun);
         px(p, 49, 26, 51, 27, kMetal);                                     // shine
         px(p, 52, 21, 53, 24, leather);                                    // fuse
         px(p, 53, 18, 55, 20, QColor(255, 170, 40)); px(p, 54, 17, 54, 17, QColor(255, 250, 180));
@@ -179,12 +194,15 @@ QPixmap bomber()
 }
 
 // A heavy walker mech: missile pod on the shoulder, a cannon for an arm.
-QPixmap destroyer()
+QPixmap destroyer(int frame = -1)
 {
-    return pixelArt([](QPainter &p) {
+    return pixelArt([frame](QPainter &p) {
         const QColor o = kDestroyer, oLit = kDestroyer.lighter(125), oDk = kDestroyer.darker(150);
+        // It stomps: one foot lifts at a time.
+        const int b = frame == 0 ? 3 : 0, f = frame == 2 ? 3 : 0;
         // back leg
-        px(p, 18, 40, 26, 48, oDk);   px(p, 17, 48, 27, 55, kMetalDark);  px(p, 13, 55, 29, 60, kGun);
+        px(p, 18, 40 - b, 26, 48 - b, oDk);   px(p, 17, 48 - b, 27, 55 - b, kMetalDark);
+        px(p, 13, 55 - b, 29, 60 - b, kGun);
         // missile pod
         px(p, 7, 10, 21, 26, kMetal);  px(p, 7, 22, 21, 26, kMetalDark);
         for (int i = 0; i < 3; ++i) { px(p, 9 + i * 4, 13, 11 + i * 4, 15, kGun); px(p, 9 + i * 4, 17, 11 + i * 4, 19, kGun); }
@@ -200,9 +218,9 @@ QPixmap destroyer()
         px(p, 31, 10, 41, 13, kGun);  px(p, 34, 11, 40, 12, QColor(255, 80, 60)); px(p, 38, 11, 39, 11, QColor(255, 220, 200));
         px(p, 28, 2, 29, 7, kMetalDark); px(p, 27, 1, 30, 2, QColor(255, 80, 60));   // antenna
         // front leg
-        px(p, 32, 42, 41, 49, o);     px(p, 32, 42, 33, 49, oDk);
-        px(p, 31, 49, 42, 55, kMetal); px(p, 31, 49, 42, 49, Qt::white);
-        px(p, 30, 55, 48, 60, kGun);  px(p, 44, 55, 48, 57, kMetalDark);
+        px(p, 32, 42 - f, 41, 49 - f, o);     px(p, 32, 42 - f, 33, 49 - f, oDk);
+        px(p, 31, 49 - f, 42, 55 - f, kMetal); px(p, 31, 49 - f, 42, 49 - f, Qt::white);
+        px(p, 30, 55 - f, 48, 60 - f, kGun);  px(p, 44, 55 - f, 48, 57 - f, kMetalDark);
         // cannon arm
         px(p, 40, 22, 48, 32, oDk);   px(p, 41, 22, 47, 24, o);
         px(p, 44, 25, 61, 35, kGun);  px(p, 44, 25, 61, 26, kMetalDark);
@@ -211,132 +229,107 @@ QPixmap destroyer()
     });
 }
 
-// ---- Enemies, facing down/at the player ---------------------------------
+// ---- Enemies: pixel art too, 32x32 at 8x --------------------------------
 
+// A spiky little eye, fast and twitchy.
 QPixmap smallEnemy()
 {
-    return canvas(256, 256, [](QPainter &p) {
-        const QPointF c(128, 128);
-        const QColor col = kSpeeder.darker(115);
-        QPainterPath spikes;
+    return pixelArt(32, 8, [](QPainter &p) {
+        const QColor c = kSpeeder.darker(115), lit = kSpeeder, dk = kSpeeder.darker(170);
+        QPolygon spikes;
         for (int i = 0; i < 16; ++i) {
-            const double a = i * M_PI / 8;
-            const double r = (i % 2 == 0) ? 118 : 74;
-            const QPointF pt = c + QPointF(qCos(a) * r, qSin(a) * r);
-            i == 0 ? spikes.moveTo(pt) : spikes.lineTo(pt);
+            const double a = i * M_PI / 8 + M_PI / 16;
+            const double r = (i % 2 == 0) ? 14.5 : 9.0;
+            spikes << QPoint(qRound(16 + qCos(a) * r), qRound(16 + qSin(a) * r));
         }
-        spikes.closeSubpath();
-        p.setPen(inkPen());
-        p.setBrush(shaded(col, {10, 10, 236, 236}));
-        p.drawPath(spikes);
-        p.setBrush(shaded(col.lighter(120), {58, 58, 140, 140}));
-        p.drawEllipse(c, 70, 70);
-        // eye
-        p.setBrush(Qt::white);
-        p.drawEllipse(c + QPointF(0, 10), 34, 34);
-        p.setBrush(kInk);
-        p.drawEllipse(c + QPointF(0, 22), 16, 16);
+        p.setBrush(dk);
+        p.drawPolygon(spikes);
+        oval(p, 6, 6, 20, 20, c);
+        oval(p, 7, 6, 15, 13, lit);                 // light from the top left
+        oval(p, 10, 10, 13, 13, Qt::white);         // eye
+        oval(p, 13, 14, 7, 7, kInk);                // pupil, looking down at you
+        px(p, 14, 15, 15, 16, Qt::white);
+        px(p, 9, 8, 11, 9, QColor(220, 250, 255));  // shine on the skin
     });
 }
 
+// A little pilot in a magenta saucer.
 QPixmap mediumEnemy()
 {
-    return canvas(256, 256, [](QPainter &p) {
-        const QColor col = kBomber.darker(110);
-        // dome
-        p.setPen(inkPen());
-        p.setBrush(QColor(200, 240, 255, 200));
-        p.drawEllipse(QRectF(78, 40, 100, 96));
-        // little pilot
-        p.setBrush(col.darker(130));
-        p.drawEllipse(QRectF(108, 66, 40, 40));
-        p.setBrush(Qt::white);
-        p.drawEllipse(QPointF(128, 90), 9, 9);
-        // saucer body
-        p.setBrush(shaded(col, {10, 100, 236, 90}));
-        p.drawEllipse(QRectF(10, 100, 236, 90));
-        p.setBrush(shaded(col.darker(130), {40, 150, 176, 50}));
-        p.drawEllipse(QRectF(40, 156, 176, 44));
-        // lights
+    return pixelArt(32, 8, [](QPainter &p) {
+        const QColor c = kBomber.darker(110), lit = kBomber.lighter(115), dk = kBomber.darker(170);
+        oval(p, 9, 4, 14, 13, QColor(190, 236, 255));        // glass dome
+        oval(p, 12, 7, 8, 8, QColor(110, 200, 120));         // the pilot
+        px(p, 14, 9, 15, 10, Qt::white); px(p, 17, 9, 18, 10, Qt::white);
+        px(p, 15, 10, 15, 10, kInk); px(p, 18, 10, 18, 10, kInk);
+        px(p, 11, 5, 13, 6, Qt::white);                       // glint on the glass
+        oval(p, 1, 13, 30, 10, c);                            // saucer
+        oval(p, 3, 13, 26, 5, lit);
+        oval(p, 7, 19, 18, 7, dk);                            // underside
         for (int i = 0; i < 5; ++i)
-            glow(p, {48.0 + i * 40, 146}, 12, QColor(255, 230, 120));
-        // tractor beam hint
-        p.setPen(Qt::NoPen);
-        QLinearGradient g(128, 196, 128, 256);
-        g.setColorAt(0, QColor(col.red(), col.green(), col.blue(), 120));
-        g.setColorAt(1, QColor(col.red(), col.green(), col.blue(), 0));
-        p.setBrush(g);
-        QPainterPath beam;
-        beam.moveTo(104, 196); beam.lineTo(152, 196); beam.lineTo(176, 256); beam.lineTo(80, 256);
-        p.drawPath(beam);
+            px(p, 5 + i * 5, 18, 6 + i * 5, 19, QColor(255, 226, 110));   // lights
+        px(p, 14, 26, 17, 27, QColor(255, 140, 220));         // engine glow
     });
 }
 
+// An armoured horned beetle: slow, three hits.
 QPixmap bigEnemy()
 {
-    return canvas(256, 256, [](QPainter &p) {
-        const QColor col = kDestroyer.darker(105);
-        // legs
-        for (int i = 0; i < 3; ++i) {
-            part(p, {14.0 + i * 12, 150.0 + i * 26, 50, 18}, 9, col.darker(150));
-            part(p, {192.0 - i * 12, 150.0 + i * 26, 50, 18}, 9, col.darker(150));
+    return pixelArt(32, 8, [](QPainter &p) {
+        const QColor c = kDestroyer.darker(105), lit = kDestroyer.lighter(120), dk = kDestroyer.darker(160);
+        for (int i = 0; i < 3; ++i) {                          // legs
+            px(p, 1 + i, 13 + i * 5, 6 + i, 14 + i * 5, dk);
+            px(p, 25 - i, 13 + i * 5, 30 - i, 14 + i * 5, dk);
         }
-        // armoured shell
-        p.setPen(inkPen(7));
-        p.setBrush(shaded(col, {36, 40, 184, 196}));
-        p.drawRoundedRect(QRectF(36, 40, 184, 196), 70, 70);
-        p.setPen(QPen(kInk, 5));
-        p.drawLine(128, 48, 128, 226);
-        p.drawArc(QRectF(56, 70, 144, 120), 200 * 16, 140 * 16);
-        // horns
-        p.setPen(inkPen());
-        p.setBrush(QColor(240, 230, 210));
-        QPainterPath horns;
-        horns.moveTo(70, 70); horns.lineTo(40, 6); horns.lineTo(96, 52);
-        horns.moveTo(186, 70); horns.lineTo(216, 6); horns.lineTo(160, 52);
-        p.drawPath(horns);
-        // angry eyes
-        glow(p, {96, 196}, 22, QColor(255, 60, 40));
-        glow(p, {160, 196}, 22, QColor(255, 60, 40));
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 230, 160));
-        p.drawEllipse(QPointF(96, 196), 9, 9);
-        p.drawEllipse(QPointF(160, 196), 9, 9);
+        poly(p, {{8, 7}, {4, 0}, {11, 5}}, kBone);             // horns
+        poly(p, {{23, 7}, {27, 0}, {20, 5}}, kBone);
+        px(p, 5, 1, 5, 2, kBoneDark); px(p, 26, 1, 26, 2, kBoneDark);
+        p.setBrush(c);
+        p.drawRoundedRect(QRect(5, 5, 22, 25), 9, 9);          // shell
+        p.setBrush(lit);
+        p.drawRoundedRect(QRect(7, 6, 8, 16), 4, 4);           // left wing case lit
+        px(p, 15, 6, 16, 28, dk);                              // split of the shell
+        px(p, 9, 9, 10, 11, QColor(255, 236, 200));            // shine
+        px(p, 8, 23, 23, 29, dk);                              // head
+        px(p, 10, 25, 12, 26, QColor(255, 70, 50)); px(p, 19, 25, 21, 26, QColor(255, 70, 50));   // eyes
+        px(p, 11, 25, 11, 25, QColor(255, 230, 160)); px(p, 20, 25, 20, 25, QColor(255, 230, 160));
+        px(p, 13, 28, 13, 30, kBone); px(p, 18, 28, 18, 30, kBone);                                 // mandibles
     });
 }
 
+// Nemesis: a winged crowned skull, 96x96 at 4x.
 QPixmap bossEnemy()
 {
-    return canvas(384, 384, [](QPainter &p) {
-        // wings
-        p.setPen(inkPen(7));
-        p.setBrush(shaded(kBoss.darker(150), {0, 60, 384, 220}));
-        QPainterPath wings;
-        wings.moveTo(192, 120);
-        wings.lineTo(10, 60); wings.lineTo(40, 200); wings.lineTo(0, 280); wings.lineTo(150, 240);
-        wings.lineTo(234, 240); wings.lineTo(384, 280); wings.lineTo(344, 200); wings.lineTo(374, 60);
-        wings.closeSubpath();
-        p.drawPath(wings);
-        // skull core
-        p.setBrush(shaded(kBoss, {92, 50, 200, 250}));
-        p.drawRoundedRect(QRectF(92, 50, 200, 250), 90, 90);
-        // crown spikes
-        p.setBrush(QColor(250, 230, 200));
-        QPainterPath crown;
-        for (int i = 0; i < 5; ++i) {
-            const double x = 118 + i * 37;
-            crown.moveTo(x - 14, 72); crown.lineTo(x, i % 2 ? 18 : 30); crown.lineTo(x + 14, 72);
+    return pixelArt(96, 4, [](QPainter &p) {
+        const QColor wing = kBoss.darker(170), wingLit = kBoss.darker(125), c = kBoss, lit = kBoss.lighter(130);
+        const QColor dk = kBoss.darker(160), eye(255, 220, 60);
+        poly(p, {{48, 30}, {3, 14}, {10, 50}, {1, 71}, {37, 60}, {59, 60}, {95, 71}, {86, 50}, {93, 14}}, wing);
+        poly(p, {{48, 32}, {8, 20}, {16, 46}, {40, 56}}, wingLit);       // membranes
+        poly(p, {{48, 32}, {88, 20}, {80, 46}, {56, 56}}, wingLit);
+        for (int i = 0; i < 3; ++i) {                                    // wing bones
+            poly(p, {{46, 33}, {8 + i * 4, 18 + i * 16}, {9 + i * 4, 20 + i * 16}}, kBoneDark);
+            poly(p, {{50, 33}, {88 - i * 4, 18 + i * 16}, {87 - i * 4, 20 + i * 16}}, kBoneDark);
         }
-        p.drawPath(crown);
-        // eyes and jaw
-        glow(p, {150, 180}, 40, QColor(255, 220, 60));
-        glow(p, {234, 180}, 40, QColor(255, 220, 60));
-        p.setPen(inkPen());
-        p.setBrush(kInk);
-        p.drawRoundedRect(QRectF(140, 236, 104, 46), 16, 16);
-        p.setPen(QPen(QColor(250, 230, 200), 6));
+        p.setBrush(c);
+        p.drawRoundedRect(QRect(23, 12, 50, 63), 20, 20);               // skull
+        p.setBrush(lit);
+        p.drawRoundedRect(QRect(27, 14, 26, 24), 10, 10);
+        px(p, 30, 17, 33, 19, QColor(255, 200, 200));                   // shine
+        for (int i = 0; i < 5; ++i) {                                    // crown
+            const int x = 30 + i * 9, top = i % 2 ? 2 : 6;
+            poly(p, {{x - 4, 18}, {x, top}, {x + 4, 18}}, kBone);
+            px(p, x, top + 2, x, 16, kBoneDark);
+        }
+        px(p, 25, 15, 71, 18, kBoneDark);                                // crown band
+        oval(p, 30, 38, 15, 12, dk);  oval(p, 51, 38, 15, 12, dk);      // eye sockets
+        oval(p, 33, 40, 9, 8, eye);   oval(p, 54, 40, 9, 8, eye);
+        px(p, 36, 42, 38, 44, Qt::white); px(p, 57, 42, 59, 44, Qt::white);
+        poly(p, {{48, 52}, {45, 57}, {51, 57}}, dk);                     // nose
+        px(p, 35, 60, 61, 71, kInk);                                     // jaw
+        for (int i = 0; i < 5; ++i)
+            px(p, 37 + i * 5, 60, 39 + i * 5, 64, kBone);                // teeth
         for (int i = 0; i < 4; ++i)
-            p.drawLine(QPointF(160 + i * 22, 240), QPointF(160 + i * 22, 278));
+            px(p, 39 + i * 5, 68, 41 + i * 5, 71, kBone);
     });
 }
 
@@ -365,14 +358,11 @@ QPixmap nuke()
 
 QPixmap bossOrb()
 {
-    return canvas(64, 64, [](QPainter &p) {
-        glow(p, {32, 32}, 31, kBoss);
-        p.setPen(QPen(QColor(255, 220, 60), 4));
-        p.setBrush(QColor(120, 10, 40));
-        p.drawEllipse(QPointF(32, 32), 13, 13);
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 240, 200));
-        p.drawEllipse(QPointF(28, 28), 4, 4);
+    return pixelArt(16, 4, [](QPainter &p) {
+        oval(p, 1, 1, 14, 14, QColor(255, 210, 60));
+        oval(p, 3, 3, 10, 10, QColor(150, 16, 48));
+        oval(p, 5, 5, 6, 6, kBoss);
+        px(p, 5, 5, 6, 6, QColor(255, 240, 200));
     });
 }
 
@@ -384,7 +374,7 @@ double ridge(double x, double seed, double base, double amp)
                          + 0.15 * qSin(x * 0.031 + seed * 3.7));
 }
 
-QPixmap background()
+QPixmap smoothBackground()
 {
     return canvas(1920, 1080, [](QPainter &p) {
         QLinearGradient sky(0, 0, 0, 760);
@@ -393,14 +383,9 @@ QPixmap background()
         sky.setColorAt(1, QColor(150, 98, 130));
         p.fillRect(0, 0, 1920, 760, sky);
 
-        // stars (deterministic)
         quint32 s = 1234567;
         auto rnd = [&s] { s = s * 1664525u + 1013904223u; return (s >> 8) / double(1 << 24); };
         p.setPen(Qt::NoPen);
-        for (int i = 0; i < 180; ++i) {
-            p.setBrush(QColor(255, 240, 255, int(80 + rnd() * 150)));
-            p.drawEllipse(QPointF(rnd() * 1920, rnd() * 460), 1.2 + rnd() * 1.6, 1.2 + rnd() * 1.6);
-        }
 
         // two moons
         p.setBrush(QColor(236, 210, 220));
@@ -438,18 +423,60 @@ QPixmap background()
     });
 }
 
+// The same landscape as pixel art: drawn smooth, shrunk to a quarter, its
+// colours stepped (banding, like a limited palette), stars added as single
+// pixels, then blown up with hard edges.
+QPixmap background()
+{
+    constexpr int k = 4, w = 1920 / k, h = 1080 / k;
+    QImage img = smoothBackground().toImage().scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                     .convertToFormat(QImage::Format_RGB32);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const QRgb c = img.pixel(x, y);
+            auto step = [](int v) { return qMin(255, (v + 5) / 10 * 10); };
+            img.setPixel(x, y, qRgb(step(qRed(c)), step(qGreen(c)), step(qBlue(c))));
+        }
+    quint32 s = 1234567;
+    auto rnd = [&s] { s = s * 1664525u + 1013904223u; return (s >> 8) / double(1 << 24); };
+    for (int i = 0; i < 160; ++i) {
+        const int x = int(rnd() * w), y = int(rnd() * h * 0.42);
+        const int a = int(120 + rnd() * 135);
+        const QColor sky = img.pixelColor(x, y);
+        img.setPixelColor(x, y, QColor((sky.red() * (255 - a) + 255 * a) / 255, (sky.green() * (255 - a) + 240 * a) / 255,
+                                       (sky.blue() * (255 - a) + 255 * a) / 255));
+        if (rnd() < 0.12 && x > 0 && x < w - 1 && y > 0 && y < h - 1)   // a few bright ones twinkle as crosses
+            for (QPoint d : {QPoint(-1, 0), QPoint(1, 0), QPoint(0, -1), QPoint(0, 1)})
+                img.setPixelColor(x + d.x(), y + d.y(), img.pixelColor(x + d.x(), y + d.y()).lighter(150));
+    }
+    return QPixmap::fromImage(img.scaled(1920, 1080, Qt::IgnoreAspectRatio, Qt::FastTransformation));
+}
+
 } // namespace
 
 namespace Placeholders {
 
 QStringList names()
 {
-    return {"speeder", "bomber", "destroyer", "small", "medium", "big", "nemesis",
+    return {"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
+            "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
+            "small", "medium", "big", "nemesis",
             "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "background"};
 }
 
 QPixmap draw(const QString &name)
 {
+    // Walk frames: "speeder@0" .. "speeder@3".
+    if (name.size() > 2 && name[name.size() - 2] == '@') {
+        const int f = name.back().digitValue();
+        const QString base = name.chopped(2);
+        if (f >= 0 && f <= 3) {
+            if (base == "speeder")   return speeder(f);
+            if (base == "bomber")    return bomber(f);
+            if (base == "destroyer") return destroyer(f);
+        }
+        return {};
+    }
     if (name == "speeder")         return speeder();
     if (name == "bomber")          return bomber();
     if (name == "destroyer")       return destroyer();

@@ -127,6 +127,10 @@ constexpr double kBossAttackP3    = 2.4;
 constexpr double kNukeSpeed       = 820.0;
 constexpr int    kMaxNukes        = 2;       // stored at once
 constexpr double kVictoryTime     = 3.0;     // seconds of explosion before the end screen
+constexpr double kWrongHintTime   = 2.0;    // s the "use the X" help stays up
+constexpr double kEndlessRampTime = 150.0;  // s for endless to reach its hardest
+constexpr double kEndlessMinPace  = 0.4;    // spawn interval x this at the hardest
+constexpr double kEndlessMaxSpeedUp = 0.6;  // enemies up to 60% faster
 constexpr double kEndInputLock = 1.0;   // s the end screen ignores Confirm
 constexpr double kGameOverTime    = 1.5;
 

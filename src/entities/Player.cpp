@@ -21,6 +21,7 @@ void Player::setShip(ShipType t)
     m_ship = t;
     const auto stats = Balance::ship(t);
     setSprite(stats.sprite, stats.size);
+    m_frame = stats.sprite;
     setShadow(!Art::get(stats.sprite).hasShadow);
     if (placed) {
         m_pos = f - QPointF(m_size.width() / 2, m_size.height());
@@ -95,6 +96,17 @@ void Player::update(double dt, const Frame &frame)
 
     m_anim.update(dt, m_velocity, speed);
     m_pose = m_anim.pose();
+    // Drawn walk frames when the art has them; the bob stays, but smaller.
+    const QString base = Balance::ship(m_ship).sprite;
+    if (!Art::get(base).original) {
+        const int f = m_anim.walkFrame();
+        const QString name = f < 0 ? base : QString("%1@%2").arg(base).arg(f);
+        if (name != m_frame) {
+            setSprite(name, size());
+            m_frame = name;
+        }
+        m_pose.offsetY *= 0.5;
+    }
     if (Art::get(Balance::ship(m_ship).sprite).facesLeft)
         m_pose.scaleX = -m_pose.scaleX;   // image drawn facing left: mirror it
 

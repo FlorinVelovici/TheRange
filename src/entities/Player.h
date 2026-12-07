@@ -29,11 +29,13 @@ public:
     bool isInvulnerable() const { return m_invuln > 0; }
     void hurt();            // loses 1 health and blinks for a moment
     void loseHealth();      // loses 1 health without invulnerability (escaped enemy)
+    void restoreHealth() { m_health = m_maxHealth; }
 
 private:
     void clampToArea();
 
     QRectF m_area;
+    QString m_frame;   // sprite shown now (walk frame)
     ShipType m_ship = ShipType::Speeder;
     QPointF m_velocity;
     ProceduralAnim m_anim;

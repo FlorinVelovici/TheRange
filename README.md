@@ -1,6 +1,8 @@
 # TheRange
 
-A 2D shooter in C++ and Qt 6, remade from my 2019 bachelor's project.
+A 2D pixel-art shooter in C++ and Qt 6, remade from my 2019 bachelor's project.
+
+**[Play it in the browser](https://florinvelovici.github.io/TheRange/)** (keyboard needed; no sound in the browser version).
 
 ![Waves](docs/screenshots/waves.png)
 
@@ -12,9 +14,13 @@ You switch between three characters, and each one is the only one that can destr
 | Bomber | magenta | medium enemies |
 | Destroyer | orange | big enemies |
 
-Every enemy is outlined in the colour of the character that can kill it; shots from the wrong character ricochet off. Small enemies zig-zag, medium ones wave and then dive at you (they stop and shake first, so you can react), big ones are slow but take three hits. An enemy that reaches the ground costs you a life (and your combo). Quick kills with the right character build a combo (up to x4); a ricochet or a hit breaks it.
+Every enemy is outlined in the colour of the character that can kill it; shots from the wrong character ricochet off. Small enemies zig-zag, medium ones wave and then dive at you (they stop and shake first, so you can react), big ones are slow but take three hits. An enemy that reaches the ground costs you a life (and your combo). Quick kills with the right character build a combo (up to x4); a ricochet or a hit breaks it. Shoot with the wrong character and the game tells you which one would have worked.
 
-After enough kills (10 / 15 / 16 by mode) the boss, Nemesis, arrives. Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first, and after it the boss stands still for a moment: that is the time to fire the nuke. It also sinks slowly, a bit faster for every minion that gets past you; if it reaches the line, you lose.
+Your first game starts with a short tutorial: one kind of enemy at a time, with the character that kills it. You can replay it from the main menu.
+
+![Tutorial](docs/screenshots/tutorial.png)
+
+After enough kills (10 / 15 / 16 by mode) the boss, Nemesis, arrives. Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first, and after it the boss stands still for a moment: that is the time to fire the nuke. It also sinks slowly, a bit faster for every minion that gets past you; if it reaches the line, you lose. Beat it and you can keep going in **endless** mode: health restored, and waves that keep getting faster until you fall.
 
 ![Boss](docs/screenshots/boss.png)
 
@@ -33,7 +39,7 @@ The original 2019 version is kept at the tag [`original-2019`](../../tree/origin
 | Pause | `Esc` / `P` |
 | Menus | `W` / `S` or arrows, `Enter` / `Space`, `Esc` back; mouse works too |
 | Difficulty (main menu) | `A` / `D`, or `1` / `2` / `3` |
-| Sound on / off | `M` |
+| Sound and music on / off | `M` |
 | Debug overlay (FPS) | `F3` |
 
 ## Build
@@ -49,6 +55,14 @@ cmake --build build -j
 ctest --test-dir build      # unit tests
 ```
 
+Browser build (Qt for WebAssembly, single-threaded, with Emscripten active):
+
+```sh
+qt-cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DTHERANGE_SOUND=OFF -DTHERANGE_ORIGINAL_ART=OFF
+cmake --build build-wasm -j
+python3 -m http.server -d build-wasm   # then open http://localhost:8000/TheRange.html
+```
+
 Other options:
 
 | Option | What it does |
@@ -57,7 +71,8 @@ Other options:
 | `--autoplay` | a bot plays (demo) |
 | `--mute` | no sound for this run |
 | `--boss` | straight to the boss fight (testing) |
-| `--dump-art <dir>` / `--dump-sounds <dir>` | write the art / sound effects to files |
+| `--tutorial` | start with the tutorial |
+| `--dump-art <dir>` / `--dump-sounds <dir>` | write the art / sound effects and music to files |
 | `--shot <file> --shot-at <s>` | save a screenshot after some seconds and exit |
 
 `therange_balance [runs]` plays many runs headless with the bot and prints, per mode, how often it wins and why it loses. It is how the difficulty was tuned:
@@ -76,14 +91,15 @@ Other options:
 3. ~~Boss: three phases, nuke charged by kills, health bar, victory~~
 4. ~~Menu, pause, game over / victory screens, restart, high score per mode~~
 5. ~~Effects, sound, combo, colour outlines, balance (with a bot and a simulation tool)~~
-6. Play in the browser (WebAssembly): workflow ready in `.github/workflows/pages.yml`
+6. ~~Play in the browser (Qt for WebAssembly, published by `.github/workflows/pages.yml`)~~
 7. ~~Side-by-side comparison with the 2019 version ([COMPARISON.md](COMPARISON.md))~~
+8. ~~Pixel art for everything, walk frames, tutorial, wrong-character help, music, endless mode~~
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) (Romanian) for the design.
 
 ## Art
 
-All art in this repository is drawn in code (`src/art/Placeholders.cpp`), and all sounds are synthesised in code (`src/fx/Synth.cpp`). The 2019 version used third-party images, which are not included. If you have local art, put PNGs with the same names in `assets/original/` (ignored by git) and they replace the placeholders.
+All art in this repository is pixel art drawn in code (`src/art/Placeholders.cpp`), and all sounds and music are synthesised in code (`src/fx/Synth.cpp`). The 2019 version used third-party images, which are not included. If you have local art, put PNGs with the same names in `assets/original/` (ignored by git) and they replace the placeholders.
 
 ## License
 

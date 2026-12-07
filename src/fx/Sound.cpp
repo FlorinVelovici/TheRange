@@ -15,6 +15,10 @@ bool Sound::dump(const QString &dir)
         QFile f(QDir(dir).filePath(QString("%1.wav").arg(Synth::name(Sfx(i)))));
         ok &= f.open(QIODevice::WriteOnly) && f.write(Synth::wav(Synth::render(Sfx(i)))) > 0;
     }
+    for (Music m : {Music::Main, Music::Boss}) {
+        QFile f(QDir(dir).filePath(QString("%1.wav").arg(Synth::name(m))));
+        ok &= f.open(QIODevice::WriteOnly) && f.write(Synth::wav(Synth::music(m))) > 0;
+    }
     return ok;
 }
 
@@ -39,6 +43,8 @@ struct Bank
     QTemporaryDir dir;
     std::array<std::vector<std::unique_ptr<QSoundEffect>>, kSfxCount> effects;
     std::array<int, kSfxCount> next{};
+    std::array<std::unique_ptr<QSoundEffect>, 3> music;   // by Music
+    Music track = Music::None;
     bool muted = false;
 };
 std::unique_ptr<Bank> g_bank;
@@ -71,6 +77,37 @@ void init()
             g_bank->effects[i].push_back(std::move(e));
         }
     }
+    for (Music m : {Music::Main, Music::Boss}) {
+        const QString path = QDir(g_bank->dir.path()).filePath(QString("%1.wav").arg(Synth::name(m)));
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly))
+            continue;
+        f.write(Synth::wav(Synth::music(m)));
+        f.close();
+        auto e = std::make_unique<QSoundEffect>();
+        e->setSource(QUrl::fromLocalFile(path));
+        e->setLoopCount(QSoundEffect::Infinite);
+        e->setVolume(0.28f);
+        g_bank->music[int(m)] = std::move(e);
+    }
+}
+
+void playMusic(Music track)
+{
+    if (!g_bank)
+        return;
+    const bool same = track == g_bank->track;
+    g_bank->track = track;
+    for (int i = 0; i < 3; ++i) {
+        auto &e = g_bank->music[i];
+        if (!e)
+            continue;
+        const bool want = Music(i) == track && !g_bank->muted;
+        if (!want)
+            e->stop();
+        else if (!same || !e->isPlaying())
+            e->play();
+    }
 }
 
 void play(Sfx sfx)
@@ -87,8 +124,10 @@ void play(Sfx sfx)
 
 void setMuted(bool on)
 {
-    if (g_bank)
+    if (g_bank) {
         g_bank->muted = on;
+        playMusic(g_bank->track);   // stops or restarts the music
+    }
     QSettings().setValue("muted", on);
 }
 
@@ -102,6 +141,7 @@ bool available() { return true; }
 namespace Sound {
 void init() {}
 void play(Sfx) {}
+void playMusic(Music) {}
 void setMuted(bool on) { QSettings().setValue("muted", on); }
 bool muted() { return QSettings().value("muted", false).toBool(); }
 bool available() { return false; }

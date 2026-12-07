@@ -5,6 +5,7 @@
 #include <QString>
 #include <vector>
 #include "core/Difficulty.h"
+#include "core/Types.h"
 #include "systems/Combo.h"
 
 class World;
@@ -37,6 +38,8 @@ struct CombatEvents
     int orbsDestroyed = 0;
     int escaped = 0;
     std::vector<QPointF> escapedAt;   // where they left the screen
+    struct WrongShot { QPointF at; ShipType needed; };
+    std::vector<WrongShot> wrongShots;   // ricochets off an enemy: who would have killed it
     struct Popup { QPointF at; QString text; QColor color; };
     std::vector<Popup> popups;
 };

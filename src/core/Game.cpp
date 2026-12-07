@@ -10,6 +10,7 @@
 #include "art/Art.h"
 #include "core/Balance.h"
 #include "core/Frame.h"
+#include "systems/Rules.h"
 #include "entities/Boss.h"
 #include "entities/Enemy.h"
 #include "entities/EnemyShot.h"
@@ -81,7 +82,7 @@ void Game::start()
 {
     m_clock.start();
     m_timer.start();
-    if (m_skipToBoss || m_bot)
+    if (m_skipToBoss || m_bot || m_tutorialAtStart)
         startRun();   // tests and the autoplay demo skip the menu
     else
         showMenu();
@@ -107,14 +108,28 @@ void Game::startRun()
     m_flash = 0;
     m_escapeFlash = 0;
     m_hitStop = 0;
+    m_nukeRequested = false;
     m_runTime = 0;
     m_lastMultiplier = 1;
     m_lastShip = m_player->ship();
     m_bossAt = -1;
+    // The first run (or one chosen from the menu) starts with the tutorial.
+    const bool firstTime = !QSettings().value("tutorialDone", false).toBool();
+    m_tutorial = Tutorial(!m_bot && !m_skipToBoss && (m_forceTutorial || firstTime));
+    m_forceTutorial = false;
+    m_tutorialKills = 0;
+    m_combat->setEscapesHurt(!m_tutorial.active());   // learning is free
+    m_hintTime = 0;
+    m_wrongPopupCooldown = 0;
+    m_endless = false;
+    m_endlessTime = 0;
     m_overlay->hide();
     m_hud->setVisible(true);
     m_hud->reset(mode.playerHealth, mode.name);
     m_hud->banner({});
+    m_hud->tip({});
+    m_hud->hint({});
+    Sound::playMusic(Music::Main);
     m_input.clear();
     m_screen = Screen::Playing;
 }
@@ -150,6 +165,9 @@ void Game::tickPlaying(double dt)
     }
 
     driveBot(dt);
+    // Remembered across hit-stop frames, so a press in the freeze isn't lost.
+    if (m_input.pressed(Action::Nuke))
+        m_nukeRequested = true;
     if (m_input.pressed(Action::Mute))
         Sound::setMuted(!Sound::muted());
     if (m_player->ship() != m_lastShip) {
@@ -165,6 +183,13 @@ void Game::tickPlaying(double dt)
         return;
     }
     m_score.combo.update(dt);
+    m_tutorial.update(dt);
+    if (m_tutorial.finishedThisFrame()) {
+        if (!m_bot)
+            QSettings().setValue("tutorialDone", true);
+        if (!m_boss)
+            m_combat->setEscapesHurt(true);
+    }
 
     // Game over freezes the action; victory lets the explosion play out.
     if (stage != BossFight::Stage::Lost) {
@@ -172,10 +197,17 @@ void Game::tickPlaying(double dt)
         fire();
         fireNuke();
         const bool waves = m_fight->stage() == BossFight::Stage::Waves;
-        if (m_fight->update(dt, m_score.kills))
+        if (m_fight->update(dt, m_score.kills - m_tutorialKills))
             spawnBoss();
-        if (waves && m_fight->stage() == BossFight::Stage::Warning)
+        if (waves && m_fight->stage() == BossFight::Stage::Warning) {
             Sound::play(Sfx::BossWarning);
+            Sound::playMusic(Music::Boss);
+        }
+        if (m_fight->stage() == BossFight::Stage::Endless) {
+            // Endless: more enemies, and faster, the longer you last.
+            m_endlessTime += dt;
+            m_spawner->setPace(qMax(Balance::kEndlessMinPace, 1.0 - m_endlessTime / Balance::kEndlessRampTime));
+        }
         if (m_fight->spawnsWaves())
             spawnEnemies(dt);
         runBoss();
@@ -263,6 +295,8 @@ void Game::activate(int option)
     switch (option) {
     case OptPlay:
     case OptRestart:      startRun(); break;
+    case OptTutorial:     m_forceTutorial = true; startRun(); break;
+    case OptEndless:      startEndless(); break;
     case OptMode:         setDifficulty(Difficulty((int(m_difficulty) + 1) % kDifficultyCount));
                           m_menu.setLabel(OptMode, modeLabel());
                           m_overlay->refresh(m_menu);
@@ -295,7 +329,8 @@ void Game::showMenu()
     setSceneRect(m_scene.sceneRect());
     fitInView(sceneRect(), Qt::KeepAspectRatio);
     m_hud->setVisible(false);
-    std::vector<MenuModel::Option> options{{OptPlay, "Play"}, {OptMode, modeLabel()},
+    Sound::playMusic(Music::Main);
+    std::vector<MenuModel::Option> options{{OptPlay, "Play"}, {OptTutorial, "Tutorial"}, {OptMode, modeLabel()},
                                            {OptInstructions, "Instructions"}, {OptRecords, "Records"}};
 #ifndef Q_OS_WASM
     options.push_back({OptExit, "Exit"});   // a web page can't close itself
@@ -372,7 +407,7 @@ void Game::showEnd()
     const bool won = m_fight->stage() == BossFight::Stage::Won;
     RunResult run;
     run.mode = m_difficulty;
-    run.won = won;
+    run.won = won || m_endless;   // endless comes after beating the boss
     run.points = m_score.points;
     run.kills = m_score.kills;
     run.ricochets = m_score.ricochets;
@@ -392,9 +427,31 @@ void Game::showEnd()
     lines << "";
     lines << QString("Kills %1    Ricochets %2    Escaped %3").arg(run.kills).arg(run.ricochets).arg(run.escaped);
     lines << QString("Best combo %1    Time %2").arg(run.bestCombo).arg(formatTime(run.time));
-    m_menu = MenuModel({{OptRestart, "Play again"}, {OptMainMenu, "Main menu"}});
-    m_overlay->show(won ? "VICTORY" : "GAME OVER", won ? QColor(255, 220, 90) : QColor(255, 80, 100),
-                    lines.join("\n"), m_menu);
+    if (m_endless)
+        lines << QString("Lasted %1 in endless").arg(formatTime(m_endlessTime));
+    std::vector<MenuModel::Option> options;
+    if (won)
+        options.push_back({OptEndless, "Keep going: endless"});
+    options.push_back({OptRestart, "Play again"});
+    options.push_back({OptMainMenu, "Main menu"});
+    m_menu = MenuModel(std::move(options));
+    const QString title = m_endless ? "ENDLESS OVER" : won ? "VICTORY" : "GAME OVER";
+    m_overlay->show(title, won || m_endless ? QColor(255, 220, 90) : QColor(255, 80, 100), lines.join("\n"), m_menu);
+}
+
+void Game::startEndless()
+{
+    m_fight->startEndless();
+    m_endless = true;
+    m_endlessTime = 0;
+    m_player->restoreHealth();   // a reward for beating the boss
+    m_combat->setEscapesHurt(true);
+    m_overlay->hide();
+    m_hud->banner({});
+    m_input.clear();
+    m_clock.restart();
+    m_screen = Screen::Playing;
+    Sound::playMusic(Music::Boss);
 }
 
 void Game::setDifficulty(Difficulty d)
@@ -421,11 +478,21 @@ void Game::fire()
 
 void Game::spawnEnemies(double dt)
 {
-    for (const auto &s : m_spawner->update(dt)) {
+    double speed = settingsFor(m_difficulty).enemySpeed;
+    if (m_endless)
+        speed *= 1.0 + qMin(Balance::kEndlessMaxSpeedUp, m_endlessTime / Balance::kEndlessRampTime);
+    for (auto s : m_spawner->update(dt)) {
+        if (m_tutorial.active()) {
+            // One kind at a time, and only a couple on screen.
+            s.kind = m_tutorial.kind();
+            int alive = 0;
+            for (Enemy *e : m_world.all<Enemy>())
+                alive += e->kind() == s.kind;
+            if (alive >= 2)
+                continue;
+        }
         const double half = Balance::enemy(s.kind).size.height() / 2;
-        m_world.add(std::make_unique<Enemy>(s.kind, QPointF(s.x, -half),
-                                            makePattern(s.kind, s.random01, settingsFor(m_difficulty).enemySpeed)),
-                    8);
+        m_world.add(std::make_unique<Enemy>(s.kind, QPointF(s.x, -half), makePattern(s.kind, s.random01, speed)), 8);
     }
 }
 
@@ -512,7 +579,9 @@ void Game::driveBot(double dt)
 
 void Game::fireNuke()
 {
-    if (m_input.pressed(Action::Nuke) && m_fight->useNuke()) {
+    const bool requested = m_nukeRequested;
+    m_nukeRequested = false;
+    if (requested && m_fight->useNuke()) {
         m_world.add(std::make_unique<Nuke>(m_player->muzzle()), 9);
         ++m_score.nukesFired;
         Sound::play(Sfx::NukeLaunch);
@@ -555,6 +624,24 @@ void Game::react(const CombatEvents &ev)
     }
     for (const auto &p : ev.popups)
         m_world.add(std::make_unique<FloatingText>(p.at, p.text, p.color), 13);
+    if (m_tutorial.active()) {
+        for (int i = 0; i < ev.kills; ++i)
+            m_tutorial.kill();
+        m_tutorialKills += ev.kills;
+    }
+    // Wrong character: say which one would have worked, right where it happened.
+    if (!ev.wrongShots.empty()) {
+        const auto &w = ev.wrongShots.front();
+        m_hintShip = w.needed;
+        m_hintTime = Balance::kWrongHintTime;
+        if (m_wrongPopupCooldown <= 0) {
+            m_wrongPopupCooldown = 0.7;
+            m_world.add(std::make_unique<FloatingText>(w.at - QPointF(0, 40),
+                                                       QString("%1 [%2]").arg(QString(shipName(w.needed)).toUpper())
+                                                           .arg(int(w.needed) + 1),
+                                                       shipColor(w.needed), 40), 13);
+        }
+    }
     if (ev.bigKills > 0)
         m_shake = qMax(m_shake, 5.0);
     if (ev.nukeHits > 0) {
@@ -583,6 +670,7 @@ void Game::react(const CombatEvents &ev)
 
 void Game::endRun(bool won)
 {
+    Sound::playMusic(Music::None);
     Sound::play(won ? Sfx::Victory : Sfx::GameOver);
     if (won) {
         m_fight->win();
@@ -607,16 +695,32 @@ void Game::updateOverlay(double dt)
         const bool on = qFloor(m_time * 4) % 2 == 0;
         m_hud->banner(on ? "BOSS INCOMING" : "", "get ready", QColor(255, 80, 100));
     } else if (stage == BossFight::Stage::Fight && m_boss && m_boss->entering()) {
-        m_hud->banner({}, "kill minions with the right character to charge the NUKE (SPACE)");
+        m_hud->banner({}, "kill minions with the right character to charge the NUKE (SHIFT)");
     } else if (stage == BossFight::Stage::Won) {
         m_hud->banner("VICTORY", QString("score %1").arg(m_score.points), QColor(255, 220, 90));
     } else if (stage == BossFight::Stage::Lost) {
         const bool line = m_player->health() > 0;
         m_hud->banner("GAME OVER", line ? "the boss reached the line" : QString("score %1").arg(m_score.points),
                       QColor(255, 80, 100));
+    } else if (stage == BossFight::Stage::Endless && m_endlessTime < 2.5) {
+        m_hud->banner("ENDLESS", "health restored - how long can you last?", QColor(255, 220, 90));
     } else {
         m_hud->banner({});
     }
+
+    if (m_tutorial.showing() && stage == BossFight::Stage::Waves)
+        m_hud->tip(m_tutorial.title(), m_tutorial.subtitle(),
+                   m_tutorial.active() ? shipColor(counterOf(m_tutorial.kind())).lighter(115) : QColor(255, 220, 90));
+    else
+        m_hud->tip({});
+    m_wrongPopupCooldown = qMax(0.0, m_wrongPopupCooldown - dt);
+    m_hintTime = qMax(0.0, m_hintTime - dt);
+    if (m_hintTime > 0 && m_player && m_player->ship() != m_hintShip)
+        m_hud->hint(QString("Wrong character! Use the %1: press %2")
+                        .arg(QString(shipName(m_hintShip)).toUpper()).arg(int(m_hintShip) + 1),
+                    shipColor(m_hintShip).lighter(120));
+    else
+        m_hud->hint({});
 
     // Flash and screen shake.
     m_flash = qMax(0.0, m_flash - dt);

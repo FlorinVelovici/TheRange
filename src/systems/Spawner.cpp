@@ -11,7 +11,7 @@ Spawner::Spawner(quint32 seed, const DifficultySettings &mode)
 double Spawner::interval() const
 {
     const double t = qMin(1.0, m_elapsed / kSpawnRampTime);
-    return (kSpawnStart + (kSpawnMin - kSpawnStart) * t) * m_mode.spawnInterval;
+    return (kSpawnStart + (kSpawnMin - kSpawnStart) * t) * m_mode.spawnInterval * m_pace;
 }
 
 EnemyKind Spawner::pickKind()

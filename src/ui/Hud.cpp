@@ -95,9 +95,19 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
     m_bannerSub = own(text(scene, 40, true, {}));
     m_bannerTitle->setPen(QPen(QColor(20, 10, 30), 4));
 
+    m_tipBack = own(scene->addRect(0, 0, 0, 0, QPen(Qt::NoPen), QColor(20, 10, 30, 190)));
+    m_tipBack->setZValue(kZ - 1);
+    m_tipTitle = own(text(scene, 44, true, {}));
+    m_tipSub = own(text(scene, 28, false, {}));
+    m_hintBack = own(scene->addRect(0, 0, 0, 0, QPen(Qt::NoPen), QColor(20, 10, 30, 200)));
+    m_hintBack->setZValue(kZ - 1);
+    m_hint = own(text(scene, 30, true, {44, 906}));
+
     updateBoss(0, 0, 0);
     updateNuke(false, 0, 0);
     banner({});
+    tip({});
+    hint({});
 }
 
 void Hud::updateBoss(int hp, int maxHp, double descent01)
@@ -128,7 +138,7 @@ void Hud::updateNuke(bool visible, int nukes, double charge01)
         item->setVisible(visible);
     if (!visible)
         return;
-    m_nukeText->setText(nukes > 0 ? QString("NUKE x%1   SPACE").arg(nukes) : QString("NUKE charging"));
+    m_nukeText->setText(nukes > 0 ? QString("NUKE x%1   SHIFT").arg(nukes) : QString("NUKE charging"));
     m_nukeText->setBrush(nukes > 0 ? QColor(255, 210, 120) : QColor(200, 170, 160));
     m_nukeBar->setRect(440, 1020, 290 * qBound(0.0, charge01, 1.0), 18);
 }
@@ -156,6 +166,30 @@ void Hud::reset(int maxHealth, const QString &modeName)
     m_mode->setText(modeName.toUpper() + "   Esc: pause");
     m_shownShip = -1;
     m_shownCombo = -1;
+}
+
+void Hud::tip(const QString &title, const QString &subtitle, const QColor &color)
+{
+    m_tipTitle->setText(title);
+    m_tipTitle->setBrush(color);
+    m_tipTitle->setPos(960 - m_tipTitle->boundingRect().width() / 2, 150);
+    m_tipSub->setText(subtitle);
+    m_tipSub->setBrush(QColor(240, 230, 250));
+    m_tipSub->setPos(960 - m_tipSub->boundingRect().width() / 2, 212);
+    const double w = qMax(m_tipTitle->boundingRect().width(), m_tipSub->boundingRect().width()) + 60;
+    m_tipBack->setRect(960 - w / 2, 136, w, subtitle.isEmpty() ? 84 : 126);
+    m_tipTitle->setVisible(!title.isEmpty());
+    m_tipSub->setVisible(!title.isEmpty() && !subtitle.isEmpty());
+    m_tipBack->setVisible(!title.isEmpty());
+}
+
+void Hud::hint(const QString &text, const QColor &color)
+{
+    m_hint->setText(text);
+    m_hint->setBrush(color);
+    m_hintBack->setRect(24, 898, m_hint->boundingRect().width() + 40, 52);
+    m_hint->setVisible(!text.isEmpty());
+    m_hintBack->setVisible(!text.isEmpty());
 }
 
 void Hud::setVisible(bool on)
