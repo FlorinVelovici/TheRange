@@ -1,10 +1,12 @@
 # TheRange
 
+[![CI](https://github.com/FlorinVelovici/TheRange/actions/workflows/ci.yml/badge.svg)](https://github.com/FlorinVelovici/TheRange/actions/workflows/ci.yml)
+
 A 2D pixel-art shooter in C++ and Qt 6, remade from my 2019 bachelor's project.
 
 **[Play it in the browser](https://florinvelovici.github.io/TheRange/)** (keyboard needed; no sound in the browser version).
 
-![Waves](docs/screenshots/waves.png)
+![A bot playing the first level](docs/demo.gif)
 
 You switch between three characters, and each one is the only one that can destroy one kind of enemy:
 
@@ -14,13 +16,13 @@ You switch between three characters, and each one is the only one that can destr
 | Bomber | magenta | medium enemies |
 | Destroyer | orange | big enemies |
 
-Every enemy is outlined in the colour of the character that can kill it; shots from the wrong character ricochet off. Small enemies zig-zag, medium ones wave and then dive at you (they stop and shake first, so you can react), big ones are slow but take three hits. An enemy that reaches the ground costs you a life (and your combo). Quick kills with the right character build a combo (up to x4); a ricochet or a hit breaks it. Shoot with the wrong character and the game tells you which one would have worked.
+Every enemy is outlined in the colour of the character that can kill it; shots from the wrong character ricochet off. Small enemies zig-zag, medium ones wave and then dive at you (they stop and shake first, so you can react), big ones are slow but take three hits. An enemy that reaches the ground costs you a life (and your combo). Quick kills with the right character build a combo (up to x4); a ricochet or a hit breaks it. Shoot with the wrong character and the game tells you which one would have worked. Every 15 kills in one combo drop a power-up: a shield that takes the next hit, rapid fire, an extra life, or a nuke charge during the boss fight.
 
 Your first game starts with a short tutorial: one kind of enemy at a time, with the character that kills it. You can replay it from the main menu.
 
 ![Tutorial](docs/screenshots/tutorial.png)
 
-After enough kills (10 / 15 / 16 by mode) the boss, Nemesis, arrives. Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first, and after it the boss stands still for a moment: that is the time to fire the nuke. It also sinks slowly, a bit faster for every minion that gets past you; if it reaches the line, you lose. Beat it and you can keep going in **endless** mode: health restored, and waves that keep getting faster until you fall.
+After enough kills (10 / 15 / 16 by mode) the boss, Nemesis, arrives. Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first, and after it the boss stands still for a moment: that is the time to fire the nuke. It also sinks slowly, a bit faster for every minion that gets past you; if it reaches the line, you lose. Beat it and the **second level** opens: the Frozen Wastes, with faster enemies and the Warden, a boss that fires rings of orbs with a gap aimed at you. After a victory you can also keep going in **endless** mode: health restored, and waves that keep getting faster until you fall.
 
 ![Boss](docs/screenshots/boss.png)
 
@@ -40,6 +42,7 @@ The original 2019 version is kept at the tag [`original-2019`](../../tree/origin
 | Menus | `W` / `S` or arrows, `Enter` / `Space`, `Esc` back; mouse works too |
 | Difficulty (main menu) | `A` / `D`, or `1` / `2` / `3` |
 | Sound and music on / off | `M` |
+| Volume, remap fire / nuke / switch | main menu → Settings |
 | Debug overlay (FPS) | `F3` |
 
 ## Build
@@ -72,16 +75,18 @@ Other options:
 | `--mute` | no sound for this run |
 | `--boss` | straight to the boss fight (testing) |
 | `--tutorial` | start with the tutorial |
+| `--level 2` | start on the second level (testing) |
+| `--record <dir> --record-seconds <s>` | save frames at 20 FPS (for the animation above) |
 | `--dump-art <dir>` / `--dump-sounds <dir>` | write the art / sound effects and music to files |
 | `--shot <file> --shot-at <s>` | save a screenshot after some seconds and exit |
 
-`therange_balance [runs]` plays many runs headless with the bot and prints, per mode, how often it wins and why it loses. It is how the difficulty was tuned:
+`therange_balance [runs] [skill] [level]` plays many runs headless with the bot and prints, per mode, how often it wins and why it loses. It is how the difficulty was tuned (bot skill 0.85):
 
-| Mode | Bot wins | Reaches the boss | Boss fight |
-|---|---|---|---|
-| Easy | 90% | 100% | ~70 s |
-| Normal | 31% | 100% | ~55 s |
-| Hard | 5% | 48% | ~30 s |
+| Mode | Level 1: bot wins | Level 2: bot wins |
+|---|---|---|
+| Easy | 92% | 98% |
+| Normal | 31% | 23% |
+| Hard | 11% | 1% |
 
 
 ## Roadmap
@@ -94,6 +99,7 @@ Other options:
 6. ~~Play in the browser (Qt for WebAssembly, published by `.github/workflows/pages.yml`)~~
 7. ~~Side-by-side comparison with the 2019 version ([COMPARISON.md](COMPARISON.md))~~
 8. ~~Pixel art for everything, walk frames, tutorial, wrong-character help, music, endless mode~~
+9. ~~Power-ups, settings (volume, remapping), a second level and boss, polish~~
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) (Romanian) for the design.
 

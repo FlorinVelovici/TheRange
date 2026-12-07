@@ -99,6 +99,9 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 - **Combo** — kill-uri rapide (sub 3 s între ele) cu personajul potrivit cresc multiplicatorul: x2 după 4, până la x4. Un ricoșeu sau o lovitură îl rup, deci combo-ul răsplătește exact ideea jocului: schimbat repede și corect.
 - **Tutorial** — la primul joc (sau din meniu): câte un singur tip de inamic, cu personajul care îl omoară, până faci 2 kill-uri (sau trec 30 s), apoi „Now they come mixed”. Cât ține, inamicii scăpați nu costă viață, iar kill-urile nu se numără pentru boss. Se ține minte în `QSettings` („tutorialDone”).
 - **Ajutor la ricoșeu** — un glonț ricoșat spune cine l-ar fi omorât: deasupra inamicului apare „BOMBER [2]”, iar deasupra cardului personajului apare „Wrong character! Use the BOMBER: press 2”, până schimbi.
+- **PowerUps** — la fiecare 15 kill-uri dintr-un combo neîntrerupt cade un power-up din ultimul inamic: scut (ia următoarea lovitură, nu și inamicii scăpați), foc rapid 8 s, +1 viață (doar dacă lipsește ceva), +1 nuke (doar în lupta cu boss-ul). Cad încet; le iei atingându-le.
+- **Niveluri** (`core/Level.h`) — nivelul 1, „The Range”, cu Nemesis; nivelul 2, „Frozen Wastes”: fundal înghețat cu auroră, inamici cu 15% mai rapizi, spawn mai des și **The Warden**, care trage inele de 14 globuri cu o deschidere spre tine (te ferești intrând în ea) și amestecă minionii din faza 2. Scorul trece dintr-un nivel în altul, viața se reface.
+- **Setări** — volum 0–10 pentru muzică și efecte; Fire, Nuke, personajul anterior/următor se pot remapa (`Input::rebind`): o tastă luată de altă acțiune remapabilă face schimb, una fixă (mișcare, 1/2/3, M) e refuzată. Totul se salvează în `QSettings`, iar orice text care numește o tastă o ia din binding-uri.
 - **Bot** — un jucător simplu: vede ce vede un om (poziții, viteze) și apasă aceleași taste. Alege ținta cea mai aproape de jos, schimbă personajul, se ferește alegând poziția cea mai sigură din apropiere și ține nuke-ul pentru boss. Folosit pentru `--autoplay` și pentru `therange_balance`.
 
 ### `fx/` — „juice”
@@ -176,16 +179,17 @@ Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **De
 6. **Comparație** — original vs. remake, pus unul lângă altul (`COMPARISON.md`).
 7. **Browser** — Qt for WebAssembly, publicat pe GitHub Pages.
 8. **După playtest** — totul pixel-art, cadre de mers, tutorial, ajutor la personajul greșit, muzică, endless, controale noi (Space / Q / E / Shift).
+9. **Conținut și finisaje** — power-up-uri, setări, nivelul 2 cu Warden, flash alb la lovitură, inel la schimbarea personajului, explozia jucătorului, GIF în README.
 
 ## Echilibrare
 
 Numerele din `Balance.h` și `Difficulty.h` au fost reglate cu `therange_balance`: botul joacă zeci de runde pe fiecare mod, fără fereastră și cu seed fix, iar tool-ul raportează cât de des câștigă, când ajunge la boss, cât durează lupta, câți inamici scapă și ce l-a lovit. Ținta: un jucător decent câștigă aproape mereu pe Easy, cam o dată din trei pe Normal și rar pe Hard.
 
-| Mod | Botul câștigă | Ajunge la boss |
+| Mod (nivelul 1) | Botul câștigă | Ajunge la boss |
 |---|---|---|
-| Easy | 90% | 100% |
+| Easy | 92% | 100% |
 | Normal | 31% | 100% |
-| Hard | 5% | 48% |
+| Hard | 11% | 58% |
 
 Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compari modurile între ele și să vezi efectul unei schimbări; un playtest real rămâne ultimul cuvânt.
 

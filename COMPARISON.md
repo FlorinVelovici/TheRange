@@ -23,7 +23,9 @@ The 2019 code is kept unchanged at the tag [`original-2019`](../../tree/original
 | End of the game | The window closed | Game Over / Victory screen with statistics, Play again |
 | Pause | None | `Esc` / `P`, and automatically when the window loses focus |
 | Learning the game | Nothing | A short tutorial on the first run; a wrong shot says which character would have worked |
-| After the boss | The window closed, same as on a loss | Victory screen with statistics, then an optional endless mode |
+| After the boss | The window closed, same as on a loss | Victory screen with statistics, a second level with its own boss, then an optional endless mode |
+| Rewards | None | Combo multiplier; long combos drop power-ups (shield, rapid fire, life, nuke) |
+| Settings | None | Music and effects volume, remappable controls |
 | Instructions | Swapped keys (said `K` fires and `L` switches; the game did the opposite) | Generated from the key bindings the game uses |
 | "Last game info" | Always 0 (read a new, empty scoreboard) | Last game and high score per mode, saved |
 | Sound | None | 19 effects and two music loops, synthesised in code |
@@ -58,10 +60,10 @@ A bot (`src/systems/Bot.cpp`) plays the real game: it sees what a player sees an
 - In the boss fight the nuke was almost impossible to aim at a boss that turns often. The boss now stands still for a moment after each attack.
 - Minions that got past you in the boss fight cost lives, on top of everything else. Now they push the boss closer to the line instead.
 
-With a bot at the same skill on every mode, after tuning:
+With a bot at the same skill on every mode, after tuning (level 1):
 
 | Mode | Bot wins | Reaches the boss |
 |---|---|---|
-| Easy | 90% | 100% |
+| Easy | 92% | 100% |
 | Normal | 31% | 100% |
-| Hard | 5% | 48% |
+| Hard | 11% | 58% |

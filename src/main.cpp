@@ -1,5 +1,7 @@
 #include <QApplication>
 #include <QTimer>
+#include <QDir>
+#include <memory>
 #include <cstdio>
 #include "art/Art.h"
 #include "core/Difficulty.h"
@@ -63,6 +65,24 @@ int main(int argc, char *argv[])
             std::printf("%s %s\n", ok ? "Saved" : "Failed saving", qPrintable(file));
             QApplication::quit();
         });
+    }
+
+    // --record <dir> [--record-seconds <s>]: save frames at 20 FPS and exit
+    // (turned into the README animation with ffmpeg).
+    const int rec = args.indexOf("--record");
+    if (rec >= 0 && rec + 1 < args.size()) {
+        const int len = args.indexOf("--record-seconds");
+        const double seconds = len >= 0 && len + 1 < args.size() ? args[len + 1].toDouble() : 8.0;
+        const QString dir = args[rec + 1];
+        QDir().mkpath(dir);
+        auto *timer = new QTimer(&app);
+        auto frame = std::make_shared<int>(0);
+        QObject::connect(timer, &QTimer::timeout, &app, [&game, dir, frame, seconds] {
+            game.grab().save(QString("%1/frame_%2.png").arg(dir).arg(*frame, 4, 10, QChar('0')));
+            if (++*frame >= seconds * 20)
+                QApplication::quit();
+        });
+        timer->start(50);
     }
 
     return app.exec();
