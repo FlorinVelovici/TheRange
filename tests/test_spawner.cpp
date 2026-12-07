@@ -32,7 +32,7 @@ private slots:
         const double early = s.interval();
         s.update(Balance::kSpawnRampTime);
         QVERIFY(s.interval() < early);
-        QCOMPARE(s.interval(), Balance::kSpawnMin);
+        QCOMPARE(s.interval(), Balance::kSpawnMin * settingsFor(Difficulty::Normal).spawnInterval);
     }
 
     void harderModesSpawnMore()

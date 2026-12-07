@@ -1,6 +1,8 @@
 #include "art/Art.h"
 #include <QDir>
 #include <QFile>
+#include <QPainter>
+#include <QtMath>
 #include <QHash>
 #include "art/Placeholders.h"
 
@@ -42,6 +44,41 @@ const Sprite &get(const QString &name)
         s.pixmap = Placeholders::draw(name);
     }
     return *cache.insert(name, s);
+}
+
+QPixmap outlined(const QString &name, const QColor &color, QSize size)
+{
+    static QHash<QString, QPixmap> cache;
+    const QString key = QString("%1|%2|%3x%4").arg(name).arg(color.rgba()).arg(size.width()).arg(size.height());
+    if (auto it = cache.find(key); it != cache.end())
+        return *it;
+
+    const int pad = qMax(4, size.width() / 18);   // outline thickness
+    const QPixmap sprite = get(name).pixmap.scaled(size - QSize(2 * pad, 2 * pad), Qt::KeepAspectRatio,
+                                                   Qt::SmoothTransformation);
+    // The sprite's shape, filled with the colour.
+    QPixmap shape(sprite.size());
+    shape.fill(Qt::transparent);
+    {
+        QPainter p(&shape);
+        p.drawPixmap(0, 0, sprite);
+        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        p.fillRect(shape.rect(), color);
+    }
+    QPixmap out(size);
+    out.fill(Qt::transparent);
+    {
+        QPainter p(&out);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        // Same placement Entity uses: centred, standing on the bottom edge.
+        const QPointF at((size.width() - sprite.width()) / 2.0, size.height() - pad - sprite.height());
+        for (int i = 0; i < 16; ++i) {
+            const double a = i * M_PI / 8;
+            p.drawPixmap(at + QPointF(qCos(a) * pad, qSin(a) * pad), shape);
+        }
+        p.drawPixmap(at, sprite);
+    }
+    return *cache.insert(key, out);
 }
 
 bool dumpPlaceholders(const QString &dir)

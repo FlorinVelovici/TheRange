@@ -15,6 +15,10 @@ public:
 
     // Visual tilt in degrees (e.g. leaning into a zig-zag).
     virtual double tilt() const { return 0; }
+
+    // An enemy that leaves the screen while attacking (a dive you dodged)
+    // has not "got through": it costs no health.
+    virtual bool isAttacking() const { return false; }
 };
 
 // Straight down at a constant speed. Big enemies.
@@ -54,12 +58,15 @@ public:
     void step(double dt, QPointF &center, QPointF playerCenter) override;
     double tilt() const override { return m_tilt; }
     bool isDiving() const { return m_diving; }
+    bool isWarning() const { return m_warn > 0; }
+    bool isAttacking() const override { return m_diving; }
 
 private:
     double m_down, m_amp, m_hz, m_diveSpeed, m_diveAfter, m_minX, m_maxX;
     bool m_started = false;
     bool m_diving = false;
     double m_x0 = 0, m_t = 0, m_tilt = 0;
+    double m_warn = 0;   // counting down before the dive
     QPointF m_diveDir;
 };
 

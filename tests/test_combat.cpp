@@ -18,7 +18,7 @@ class TestCombat : public QObject
         Player *player;
         Combat combat{1, settingsFor(Difficulty::Normal)};
         Score score;
-        Setup() { player = world.add(std::make_unique<Player>(Balance::playerArea())); }
+        Setup() { player = world.add(std::make_unique<Player>(Balance::playerArea(), settingsFor(Difficulty::Normal).playerHealth)); }
 
         Enemy *enemy(EnemyKind k, QPointF c)
         {
@@ -120,14 +120,47 @@ private slots:
         combat.resolve(world, *player, score);
         QCOMPARE(score.points, qRound(Balance::enemy(EnemyKind::Big).score * 0.5));
         QCOMPARE(score.escaped, 1);
-        QCOMPARE(player->health(), 7);   // on Easy, escapes don't hurt
+        QCOMPARE(player->health(), 6);   // a monster on the ground costs health on every mode
+    }
+
+    void escapeBreaksTheComboAndSaysWhere()
+    {
+        Setup s;
+        s.score.combo.kill();
+        s.score.combo.kill();
+        s.enemy(EnemyKind::Small, {321, Balance::kSceneHeight + 100});
+        const CombatEvents ev = s.combat.resolve(s.world, *s.player, s.score);
+        QCOMPARE(s.score.combo.chain(), 0);
+        QCOMPARE(int(ev.escapedAt.size()), 1);
+        QCOMPARE(ev.escapedAt.front().x(), 321.0);
+    }
+
+    void switchingGoesBothWays()
+    {
+        Player p(Balance::playerArea());
+        Input in;
+        auto tap = [&](int key) {
+            in.keyDown(key);
+            p.update(1.0 / 60, Frame{in, {}});
+            in.endFrame();
+            in.keyUp(key);
+        };
+        QCOMPARE(p.ship(), ShipType::Speeder);
+        tap(Qt::Key_Q);   // back wraps around
+        QCOMPARE(p.ship(), ShipType::Destroyer);
+        tap(Qt::Key_E);
+        QCOMPARE(p.ship(), ShipType::Speeder);
+        tap(Qt::Key_E);
+        QCOMPARE(p.ship(), ShipType::Bomber);
+        tap(Qt::Key_Q);
+        QCOMPARE(p.ship(), ShipType::Speeder);
     }
 
     void holdingFireRespectsCooldown()
     {
         Player p(Balance::playerArea());
         Input in;
-        in.keyDown(Qt::Key_L);
+        in.keyDown(Qt::Key_Space);
         int shots = 0;
         for (int i = 0; i < 60; ++i) {   // 1 s
             p.update(1.0 / 60, Frame{in, {}});

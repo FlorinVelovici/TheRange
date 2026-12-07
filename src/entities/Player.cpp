@@ -28,6 +28,11 @@ void Player::setShip(ShipType t)
     }
 }
 
+void Player::prevShip()
+{
+    setShip(static_cast<ShipType>((static_cast<int>(m_ship) + kShipTypeCount - 1) % kShipTypeCount));
+}
+
 void Player::nextShip()
 {
     setShip(static_cast<ShipType>((static_cast<int>(m_ship) + 1) % kShipTypeCount));
@@ -56,6 +61,14 @@ void Player::update(double dt, const Frame &frame)
     const Input &input = frame.input;
     if (input.pressed(Action::SwitchShip))
         nextShip();
+    else if (input.pressed(Action::PrevShip))
+        prevShip();
+    else if (input.pressed(Action::Speeder) && m_ship != ShipType::Speeder)
+        setShip(ShipType::Speeder);
+    else if (input.pressed(Action::Bomber) && m_ship != ShipType::Bomber)
+        setShip(ShipType::Bomber);
+    else if (input.pressed(Action::Destroyer) && m_ship != ShipType::Destroyer)
+        setShip(ShipType::Destroyer);
 
     QPointF dir((input.held(Action::Right) ? 1 : 0) - (input.held(Action::Left) ? 1 : 0),
                 (input.held(Action::Down) ? 1 : 0) - (input.held(Action::Up) ? 1 : 0));

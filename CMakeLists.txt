@@ -5,7 +5,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
+if(EMSCRIPTEN)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+else()
+    find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
+endif()
 qt_standard_project_setup()
 
 # Game logic + rendering, shared by the game and the tests.
@@ -22,6 +26,11 @@ add_library(therange_core STATIC
     src/fx/ProceduralAnim.h src/fx/ProceduralAnim.cpp
     src/fx/Dust.h           src/fx/Dust.cpp
     src/fx/Particle.h       src/fx/Particle.cpp
+    src/fx/FloatingText.h   src/fx/FloatingText.cpp
+    src/fx/Synth.h          src/fx/Synth.cpp
+    src/fx/Sound.h          src/fx/Sound.cpp
+    src/systems/Combo.h
+    src/systems/Bot.h       src/systems/Bot.cpp
     src/core/Frame.h
     src/entities/Enemy.h    src/entities/Enemy.cpp
     src/entities/Projectile.h src/entities/Projectile.cpp
@@ -40,6 +49,19 @@ add_library(therange_core STATIC
 )
 target_include_directories(therange_core PUBLIC src)
 target_link_libraries(therange_core PUBLIC Qt6::Widgets)
+
+# Sound needs Qt Multimedia; without it the game is silent but otherwise the same.
+option(THERANGE_SOUND "Play sound effects (needs Qt Multimedia)" ON)
+if(THERANGE_SOUND)
+    find_package(Qt6 QUIET COMPONENTS Multimedia)
+endif()
+if(THERANGE_SOUND AND Qt6Multimedia_FOUND)
+    target_link_libraries(therange_core PUBLIC Qt6::Multimedia)
+    target_compile_definitions(therange_core PRIVATE THERANGE_SOUND)
+    message(STATUS "Sound: on")
+else()
+    message(STATUS "Sound: off (Qt Multimedia not found or THERANGE_SOUND=OFF)")
+endif()
 target_compile_options(therange_core PRIVATE -Wall -Wextra -Wimplicit-fallthrough)
 
 qt_add_executable(TheRange src/main.cpp)
@@ -58,8 +80,17 @@ if(THERANGE_ORIGINAL_ART AND ORIGINAL_ART)
     )
 endif()
 
+# In the browser (Qt for WebAssembly) only the game itself is built.
+if(EMSCRIPTEN)
+    return()
+endif()
+
+# Balance tool: plays many runs headless with the Bot (not installed).
+qt_add_executable(therange_balance tools/balance.cpp)
+target_link_libraries(therange_balance PRIVATE therange_core)
+
 enable_testing()
-foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu)
+foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu test_juice)
     qt_add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE therange_core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})

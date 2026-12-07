@@ -15,6 +15,7 @@ bool Records::submit(const RunResult &run)
     m_settings.setValue("ricochets", run.ricochets);
     m_settings.setValue("escaped", run.escaped);
     m_settings.setValue("time", run.time);
+    m_settings.setValue("bestCombo", run.bestCombo);
     m_settings.endGroup();
 
     const bool record = run.points > best(run.mode);
@@ -44,6 +45,7 @@ RunResult Records::last() const
     r.ricochets = m_settings.value("last/ricochets").toInt();
     r.escaped = m_settings.value("last/escaped").toInt();
     r.time = m_settings.value("last/time").toDouble();
+    r.bestCombo = m_settings.value("last/bestCombo").toInt();
     return r;
 }
 

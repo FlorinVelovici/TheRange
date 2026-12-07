@@ -2,6 +2,7 @@
 #include <QApplication>
 #include <QFont>
 #include <QGraphicsRectItem>
+#include <QLinearGradient>
 #include <QGraphicsSimpleTextItem>
 #include <QtMath>
 #include <QKeyEvent>
@@ -13,6 +14,8 @@
 #include "entities/Enemy.h"
 #include "entities/EnemyShot.h"
 #include "entities/Nuke.h"
+#include "fx/FloatingText.h"
+#include "fx/Sound.h"
 #include "fx/Particle.h"
 #include "entities/Player.h"
 #include "entities/Projectile.h"
@@ -55,6 +58,13 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_flashItem = m_scene.addRect(m_scene.sceneRect(), QPen(Qt::NoPen), Qt::white);
     m_flashItem->setZValue(950);
     m_flashItem->setOpacity(0);
+    // Red glow along the bottom when an enemy gets through.
+    QLinearGradient red(0, Balance::kSceneHeight - 220, 0, Balance::kSceneHeight);
+    red.setColorAt(0, QColor(255, 40, 60, 0));
+    red.setColorAt(1, QColor(255, 40, 60, 170));
+    m_escapeItem = m_scene.addRect(0, Balance::kSceneHeight - 220, Balance::kSceneWidth, 220, QPen(Qt::NoPen), red);
+    m_escapeItem->setZValue(940);
+    m_escapeItem->setOpacity(0);
     m_difficulty = difficultyFromKey(QSettings().value("difficulty").toString());
 
     m_timer.setTimerType(Qt::PreciseTimer);
@@ -71,8 +81,8 @@ void Game::start()
 {
     m_clock.start();
     m_timer.start();
-    if (m_skipToBoss)
-        startRun();
+    if (m_skipToBoss || m_bot)
+        startRun();   // tests and the autoplay demo skip the menu
     else
         showMenu();
 }
@@ -82,7 +92,7 @@ void Game::startRun()
     m_world.clear();
     const DifficultySettings mode = settingsFor(m_difficulty);
     m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth, mode.invulnTime), 10);
-    const quint32 seed = QRandomGenerator::global()->generate();
+    const quint32 seed = m_seed ? m_seed : QRandomGenerator::global()->generate();
     m_spawner = std::make_unique<Spawner>(seed, mode);
     m_combat = std::make_unique<Combat>(seed ^ 0x9e3779b9u, mode);
     m_score = {};
@@ -95,7 +105,12 @@ void Game::startRun()
     m_endTimer = 0;
     m_shake = 0;
     m_flash = 0;
+    m_escapeFlash = 0;
+    m_hitStop = 0;
     m_runTime = 0;
+    m_lastMultiplier = 1;
+    m_lastShip = m_player->ship();
+    m_bossAt = -1;
     m_overlay->hide();
     m_hud->setVisible(true);
     m_hud->reset(mode.playerHealth, mode.name);
@@ -134,13 +149,33 @@ void Game::tickPlaying(double dt)
         m_runTime += dt;
     }
 
+    driveBot(dt);
+    if (m_input.pressed(Action::Mute))
+        Sound::setMuted(!Sound::muted());
+    if (m_player->ship() != m_lastShip) {
+        if (m_runTime > 0)
+            Sound::play(Sfx::Switch);
+        m_lastShip = m_player->ship();
+    }
+
+    // Hit-stop: a few frames of freeze sell the weight of a big hit.
+    if (m_hitStop > 0) {
+        m_hitStop -= dt;
+        updateOverlay(dt);
+        return;
+    }
+    m_score.combo.update(dt);
+
     // Game over freezes the action; victory lets the explosion play out.
     if (stage != BossFight::Stage::Lost) {
         m_world.update(dt, Frame{m_input, m_player->center()});
         fire();
         fireNuke();
+        const bool waves = m_fight->stage() == BossFight::Stage::Waves;
         if (m_fight->update(dt, m_score.kills))
             spawnBoss();
+        if (waves && m_fight->stage() == BossFight::Stage::Warning)
+            Sound::play(Sfx::BossWarning);
         if (m_fight->spawnsWaves())
             spawnEnemies(dt);
         runBoss();
@@ -171,15 +206,28 @@ QString Game::modeLabel() const
 
 void Game::tickMenu()
 {
-    if (m_input.pressed(Action::Up))
+    // The autoplay demo plays again by itself after a few seconds.
+    if (m_bot && m_screen == Screen::Ended && m_time - m_endedAt > 4.0) {
+        startRun();
+        return;
+    }
+    if (m_input.pressed(Action::Up)) {
         m_menu.move(-1);
-    if (m_input.pressed(Action::Down))
+        Sound::play(Sfx::MenuMove);
+    }
+    if (m_input.pressed(Action::Down)) {
         m_menu.move(1);
+        Sound::play(Sfx::MenuMove);
+    }
+    if (m_input.pressed(Action::Mute))
+        Sound::setMuted(!Sound::muted());
 
     if (m_screen == Screen::Menu) {
         int step = 0;
         if (m_menu.selectedId() == OptMode)
             step = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
+        if (step != 0)
+            Sound::play(Sfx::MenuMove);
         if (step != 0)
             setDifficulty(Difficulty((int(m_difficulty) + step + kDifficultyCount) % kDifficultyCount));
         for (auto [action, mode] : {std::pair{Action::ModeEasy, Difficulty::Easy},
@@ -191,7 +239,10 @@ void Game::tickMenu()
     }
     m_overlay->refresh(m_menu);
 
-    if (m_input.pressed(Action::Confirm)) {
+    // Space fires during play and confirms in menus: on the end screen, wait a
+    // moment so a player still firing doesn't press "Play again" by accident.
+    const bool confirmLocked = m_screen == Screen::Ended && m_time - m_endedAt < Balance::kEndInputLock;
+    if (m_input.pressed(Action::Confirm) && !confirmLocked) {
         activate(m_menu.selectedId());
     } else if (m_input.pressed(Action::Back)) {
         switch (m_screen) {
@@ -207,6 +258,7 @@ void Game::tickMenu()
 
 void Game::activate(int option)
 {
+    Sound::play(Sfx::MenuSelect);
     m_input.clear();   // the key that chose this must not also act on the next screen
     switch (option) {
     case OptPlay:
@@ -239,11 +291,16 @@ void Game::showMenu()
     m_shake = 0;
     m_flash = 0;
     m_flashItem->setOpacity(0);
+    m_escapeItem->setOpacity(0);
     setSceneRect(m_scene.sceneRect());
     fitInView(sceneRect(), Qt::KeepAspectRatio);
     m_hud->setVisible(false);
-    m_menu = MenuModel({{OptPlay, "Play"}, {OptMode, modeLabel()}, {OptInstructions, "Instructions"},
-                        {OptRecords, "Records"}, {OptExit, "Exit"}});
+    std::vector<MenuModel::Option> options{{OptPlay, "Play"}, {OptMode, modeLabel()},
+                                           {OptInstructions, "Instructions"}, {OptRecords, "Records"}};
+#ifndef Q_OS_WASM
+    options.push_back({OptExit, "Exit"});   // a web page can't close itself
+#endif
+    m_menu = MenuModel(std::move(options));
     m_overlay->show("THERANGE", QColor(255, 200, 90),
                     {}, m_menu, true);
 }
@@ -263,8 +320,9 @@ void Game::showInstructions()
                 "Charge nukes by killing its minions with the right character.\n\n")
         + QStringList{QString("Move").leftJustified(20) + first(Action::Up) + " " + first(Action::Left) + " "
                           + first(Action::Down) + " " + first(Action::Right) + " / arrow keys",
-                      line("Fire", Action::Fire), line("Switch character", Action::SwitchShip),
-                      line("Nuke (boss)", Action::Nuke), line("Pause", Action::Pause)}
+                      line("Fire", Action::Fire), QString("Switch character").leftJustified(20) + "E next,  Q back",
+                      QString("Pick character").leftJustified(20) + "1 Speeder  2 Bomber  3 Destroyer",
+                      line("Nuke (boss)", Action::Nuke), line("Pause", Action::Pause), line("Sound on / off", Action::Mute)}
               .join("\n");
     m_menu = MenuModel({{OptBack, "Back"}});
     m_overlay->show("HOW TO PLAY", QColor(120, 220, 255), body, m_menu);
@@ -284,7 +342,7 @@ void Game::showRecords()
         const RunResult r = records.last();
         lines << QString("Last game  (%1, %2)").arg(settingsFor(r.mode).name, r.won ? "victory" : "defeat")
               << QString("Score %1    Kills %2    Time %3").arg(r.points).arg(r.kills).arg(formatTime(r.time))
-              << QString("Ricochets %1    Escaped %2").arg(r.ricochets).arg(r.escaped);
+              << QString("Ricochets %1    Escaped %2    Best combo %3").arg(r.ricochets).arg(r.escaped).arg(r.bestCombo);
     } else {
         lines << "No game played yet.";
     }
@@ -310,6 +368,7 @@ void Game::resume()
 void Game::showEnd()
 {
     m_screen = Screen::Ended;
+    m_endedAt = m_time;
     const bool won = m_fight->stage() == BossFight::Stage::Won;
     RunResult run;
     run.mode = m_difficulty;
@@ -319,10 +378,11 @@ void Game::showEnd()
     run.ricochets = m_score.ricochets;
     run.escaped = m_score.escaped;
     run.time = m_runTime;
+    run.bestCombo = m_score.combo.best();
     QSettings settings;
     Records records(settings);
     const int previous = records.best(m_difficulty);
-    const bool record = !m_skipToBoss && records.submit(run);   // --boss runs are tests, not records
+    const bool record = !m_skipToBoss && !m_bot && records.submit(run);   // test runs are not records
 
     m_hud->banner({});
     QStringList lines;
@@ -331,7 +391,7 @@ void Game::showEnd()
                      : QString("High score (%1)  %2").arg(settingsFor(m_difficulty).name).arg(records.best(m_difficulty)));
     lines << "";
     lines << QString("Kills %1    Ricochets %2    Escaped %3").arg(run.kills).arg(run.ricochets).arg(run.escaped);
-    lines << QString("Time %1").arg(formatTime(run.time));
+    lines << QString("Best combo %1    Time %2").arg(run.bestCombo).arg(formatTime(run.time));
     m_menu = MenuModel({{OptRestart, "Play again"}, {OptMainMenu, "Main menu"}});
     m_overlay->show(won ? "VICTORY" : "GAME OVER", won ? QColor(255, 220, 90) : QColor(255, 80, 100),
                     lines.join("\n"), m_menu);
@@ -345,8 +405,18 @@ void Game::setDifficulty(Difficulty d)
 
 void Game::fire()
 {
-    if (m_player->firedThisFrame())
-        m_world.add(std::make_unique<Projectile>(m_player->ship(), m_player->muzzle()), 9);
+    if (!m_player->firedThisFrame())
+        return;
+    m_world.add(std::make_unique<Projectile>(m_player->ship(), m_player->muzzle()), 9);
+    const Sfx shots[] = {Sfx::ShootSpeeder, Sfx::ShootBomber, Sfx::ShootDestroyer};
+    Sound::play(shots[int(m_player->ship())]);
+    // Muzzle flash.
+    Particle::Spec spec;
+    spec.color = shipColor(m_player->ship());
+    spec.size = 46;
+    spec.endScale = 0.3;
+    spec.lifetime = 0.09;
+    m_world.add(std::make_unique<Particle>(m_player->muzzle(), QPointF(), spec), 11);
 }
 
 void Game::spawnEnemies(double dt)
@@ -362,9 +432,12 @@ void Game::spawnEnemies(double dt)
 void Game::spawnBoss()
 {
     const DifficultySettings mode = settingsFor(m_difficulty);
-    const double x = 400 + QRandomGenerator::global()->bounded(1120);
-    m_boss = m_world.add(std::make_unique<Boss>(mode.bossNukes, mode, QRandomGenerator::global()->generate(), x), 7);
+    QRandomGenerator rng(quint32(m_score.points) * 2654435761u + quint32(m_runTime * 1000));
+    const double x = 400 + rng.bounded(1120);
+    m_boss = m_world.add(std::make_unique<Boss>(mode.bossNukes, mode, rng.generate(), x), 7);
     m_shake = 10;
+    m_bossAt = m_runTime;
+    m_combat->setEscapesHurt(false);
 }
 
 void Game::runBoss()
@@ -372,11 +445,13 @@ void Game::runBoss()
     if (!m_boss || m_boss->isDead())
         return;
     const double speed = settingsFor(m_difficulty).enemySpeed;
+    m_boss->setMinionCount(int(m_world.all<Enemy>().size()));
     for (const auto &s : m_boss->takeSummons())
         m_world.add(std::make_unique<Enemy>(s.kind, s.at, makePattern(s.kind, s.random01, speed)), 8);
     for (const auto &s : m_boss->takeShots())
         m_world.add(std::make_unique<EnemyShot>(s.from, s.velocity), 11);
     if (m_boss->startedWindupThisFrame()) {
+        Sound::play(Sfx::BossCharge);
         // A growing glow at its mouth: the warning before every attack.
         Particle::Spec spec;
         spec.color = QColor(255, 70, 90);
@@ -390,25 +465,111 @@ void Game::runBoss()
         endRun(false);
 }
 
+void Game::setAutoplay(double skill, quint32 seed)
+{
+    m_bot = skill > 0 ? std::make_unique<Bot>(seed, skill) : nullptr;
+}
+
+QString Game::debugLine() const
+{
+    if (!m_player)
+        return {};
+    QString out = QString("P(%1,%2 %3)").arg(int(m_player->center().x())).arg(int(m_player->center().y()))
+                      .arg(shipName(m_player->ship())[0]);
+    for (Enemy *e : m_world.all<Enemy>())
+        out += QString(" %1(%2,%3)").arg(enemyName(e->kind())[0]).arg(int(e->center().x())).arg(int(e->center().y()));
+    for (EnemyShot *o : m_world.all<EnemyShot>())
+        out += QString(" o(%1,%2)").arg(int(o->center().x())).arg(int(o->center().y()));
+    if (m_boss)
+        out += QString(" BOSS(%1,%2 hp%3) nukes%4").arg(int(m_boss->center().x())).arg(int(m_boss->center().y()))
+                   .arg(m_boss->hp()).arg(m_fight->nukes());
+    return out;
+}
+
+int Game::health() const
+{
+    return m_player ? m_player->health() : 0;
+}
+
+void Game::driveBot(double dt)
+{
+    if (!m_bot || !m_player)
+        return;
+    Bot::Seen s;
+    s.player = m_player->center();
+    s.ship = m_player->ship();
+    s.playerSpeed = Balance::ship(m_player->ship()).speed;
+    s.playerRadius = m_player->hitbox().width() / 2;
+    for (Enemy *e : m_world.all<Enemy>())
+        s.enemies.push_back({e->center(), e->velocity(), e->kind(), e->size().width() * 0.35, quintptr(e)});
+    for (EnemyShot *o : m_world.all<EnemyShot>())
+        s.orbs.push_back({o->center(), o->velocity(), EnemyKind::Boss, o->size().width() * 0.35});
+    if (m_boss && !m_boss->isDead() && !m_boss->entering())
+        s.boss = m_boss->center();
+    s.nukes = m_fight->nukes();
+    m_bot->drive(m_input, s, dt);
+}
+
 void Game::fireNuke()
 {
     if (m_input.pressed(Action::Nuke) && m_fight->useNuke()) {
         m_world.add(std::make_unique<Nuke>(m_player->muzzle()), 9);
+        ++m_score.nukesFired;
+        Sound::play(Sfx::NukeLaunch);
         m_shake = qMax(m_shake, 6.0);
     }
 }
 
 void Game::react(const CombatEvents &ev)
 {
+    if (ev.bigKills > 0)
+        Sound::play(Sfx::BigExplode);
+    else if (ev.kills > 0)
+        Sound::play(Sfx::Explode);
+    if (ev.hits > 0)
+        Sound::play(Sfx::Hit);
+    if (ev.ricochets > 0)
+        Sound::play(Sfx::Ricochet);
+    if (ev.playerHit)
+        Sound::play(Sfx::Hurt);
+    if (ev.nukeHits > 0 && !ev.bossKilled)
+        Sound::play(Sfx::NukeImpact);
+    if (ev.bossKilled)
+        Sound::play(Sfx::BossDeath);
+    const int mult = m_score.combo.multiplier();
+    if (mult > m_lastMultiplier)
+        Sound::play(Sfx::Combo);
+    m_lastMultiplier = mult;
+    if (m_boss && ev.escaped > 0 && settingsFor(m_difficulty).escapeCostsHealth)
+        m_boss->push(Balance::kBossEscapePush * ev.escaped);
+    // An enemy got through: make it impossible to miss.
+    for (const QPointF &at : ev.escapedAt) {
+        const QPointF where(qBound(80.0, at.x(), Balance::kSceneWidth - 80), Balance::kSceneHeight - 60);
+        m_world.add(std::make_unique<FloatingText>(where, m_boss ? QString("BOSS CLOSER") : QString("-1"),
+                                                   QColor(255, 70, 80), 44), 13);
+    }
+    if (ev.escaped > 0) {
+        m_escapeFlash = 0.45;
+        m_shake = qMax(m_shake, 9.0);
+        Sound::play(Sfx::Hurt);
+    }
+    for (const auto &p : ev.popups)
+        m_world.add(std::make_unique<FloatingText>(p.at, p.text, p.color), 13);
+    if (ev.bigKills > 0)
+        m_shake = qMax(m_shake, 5.0);
     if (ev.nukeHits > 0) {
         m_shake = qMax(m_shake, 22.0);
         m_flash = 0.3;
+        m_hitStop = 0.09;
     }
-    if (ev.playerHit)
+    if (ev.playerHit) {
         m_shake = qMax(m_shake, 12.0);
+        m_hitStop = qMax(m_hitStop, 0.06);
+    }
     if (ev.bossKilled) {
         m_shake = 40;
         m_flash = 0.6;
+        m_hitStop = 0.25;
         // The boss takes everything it brought with it.
         for (Enemy *e : m_world.all<Enemy>()) {
             m_combat->burst(m_world, e->center(), QColor(255, 220, 60), 16, 500, 18);
@@ -422,6 +583,7 @@ void Game::react(const CombatEvents &ev)
 
 void Game::endRun(bool won)
 {
+    Sound::play(won ? Sfx::Victory : Sfx::GameOver);
     if (won) {
         m_fight->win();
         m_endTimer = Balance::kVictoryTime;
@@ -459,6 +621,8 @@ void Game::updateOverlay(double dt)
     // Flash and screen shake.
     m_flash = qMax(0.0, m_flash - dt);
     m_flashItem->setOpacity(qMin(0.55, m_flash * 1.8));
+    m_escapeFlash = qMax(0.0, m_escapeFlash - dt);
+    m_escapeItem->setOpacity(m_escapeFlash / 0.45);
     m_shake *= qExp(-7.0 * dt);
     if (m_shake < 0.5)
         m_shake = 0;

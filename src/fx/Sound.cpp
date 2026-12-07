@@ -1,0 +1,110 @@
+#include "fx/Sound.h"
+#include <QDir>
+#include <QFile>
+#include <QSettings>
+
+namespace {
+bool g_forceMute = false;
+} // namespace
+
+bool Sound::dump(const QString &dir)
+{
+    QDir().mkpath(dir);
+    bool ok = true;
+    for (int i = 0; i < kSfxCount; ++i) {
+        QFile f(QDir(dir).filePath(QString("%1.wav").arg(Synth::name(Sfx(i)))));
+        ok &= f.open(QIODevice::WriteOnly) && f.write(Synth::wav(Synth::render(Sfx(i)))) > 0;
+    }
+    return ok;
+}
+
+void Sound::forceMute()
+{
+    g_forceMute = true;
+}
+
+#ifdef THERANGE_SOUND
+#include <QSoundEffect>
+#include <QTemporaryDir>
+#include <QUrl>
+#include <array>
+#include <memory>
+#include <vector>
+
+namespace {
+constexpr int kVoices = 4;   // the same effect can overlap this many times
+
+struct Bank
+{
+    QTemporaryDir dir;
+    std::array<std::vector<std::unique_ptr<QSoundEffect>>, kSfxCount> effects;
+    std::array<int, kSfxCount> next{};
+    bool muted = false;
+};
+std::unique_ptr<Bank> g_bank;
+} // namespace
+
+namespace Sound {
+
+void init()
+{
+    if (g_bank || g_forceMute)
+        return;
+    g_bank = std::make_unique<Bank>();
+    g_bank->muted = QSettings().value("muted", false).toBool();
+    if (!g_bank->dir.isValid())
+        return;
+    for (int i = 0; i < kSfxCount; ++i) {
+        const Sfx s = Sfx(i);
+        const QString path = QDir(g_bank->dir.path()).filePath(QString("%1.wav").arg(Synth::name(s)));
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly))
+            continue;
+        f.write(Synth::wav(Synth::render(s)));
+        f.close();
+        const int voices = (s == Sfx::BossWarning || s == Sfx::Victory || s == Sfx::GameOver
+                            || s == Sfx::BossDeath) ? 1 : kVoices;
+        for (int v = 0; v < voices; ++v) {
+            auto e = std::make_unique<QSoundEffect>();
+            e->setSource(QUrl::fromLocalFile(path));
+            e->setVolume(0.55f);
+            g_bank->effects[i].push_back(std::move(e));
+        }
+    }
+}
+
+void play(Sfx sfx)
+{
+    if (!g_bank || g_bank->muted || g_forceMute)
+        return;
+    auto &list = g_bank->effects[int(sfx)];
+    if (list.empty())
+        return;
+    int &n = g_bank->next[int(sfx)];
+    list[n]->play();
+    n = (n + 1) % int(list.size());
+}
+
+void setMuted(bool on)
+{
+    if (g_bank)
+        g_bank->muted = on;
+    QSettings().setValue("muted", on);
+}
+
+bool muted() { return g_bank ? g_bank->muted : QSettings().value("muted", false).toBool(); }
+bool available() { return true; }
+
+} // namespace Sound
+
+#else
+
+namespace Sound {
+void init() {}
+void play(Sfx) {}
+void setMuted(bool on) { QSettings().setValue("muted", on); }
+bool muted() { return QSettings().value("muted", false).toBool(); }
+bool available() { return false; }
+} // namespace Sound
+
+#endif

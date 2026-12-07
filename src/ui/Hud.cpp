@@ -58,6 +58,8 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
 
     m_score = own(text(scene, 44, true, {32, 20}));
     m_mode = own(text(scene, 22, true, {34, 104}));
+    m_combo = own(text(scene, 32, true, {34, 136}));
+    m_comboBar = own(scene->addRect(34, 176, 0, 6, QPen(Qt::NoPen), QColor(255, 200, 90)));
 
     // Character card, bottom-left.
     m_card = own(scene->addRect(24, 960, 380, 96, QPen(Qt::NoPen)));
@@ -153,6 +155,7 @@ void Hud::reset(int maxHealth, const QString &modeName)
     }
     m_mode->setText(modeName.toUpper() + "   Esc: pause");
     m_shownShip = -1;
+    m_shownCombo = -1;
 }
 
 void Hud::setVisible(bool on)
@@ -163,6 +166,19 @@ void Hud::setVisible(bool on)
 void Hud::update(const Player &player, const Score &score)
 {
     m_score->setText(QString::number(score.points));
+
+    // Combo: chain and multiplier, with the time left to keep it going.
+    const int chain = score.combo.chain();
+    if (chain != m_shownCombo) {
+        m_shownCombo = chain;
+        const int m = score.combo.multiplier();
+        m_combo->setText(chain >= 2 ? (m > 1 ? QString("COMBO %1   x%2").arg(chain).arg(m)
+                                             : QString("COMBO %1").arg(chain))
+                                    : QString());
+        m_combo->setBrush(m >= 3 ? QColor(255, 120, 80) : m == 2 ? QColor(255, 200, 90) : QColor(240, 230, 250));
+    }
+    m_comboBar->setVisible(chain >= 2);
+    m_comboBar->setRect(34, 176, 220 * score.combo.timeLeft01(), 6);
 
     for (int i = 0; i < m_pips.size(); ++i)
         m_pips[i]->setBrush(i < player.health() ? QColor(255, 80, 100) : QColor(60, 40, 70, 160));

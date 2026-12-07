@@ -48,7 +48,14 @@ void SineDive::step(double dt, QPointF &center, QPointF playerCenter)
         m_started = true;
     }
 
-    if (!m_diving) {
+    if (m_warn > 0) {
+        // Shakes on the spot: the dive is coming, along the locked direction.
+        m_warn -= dt;
+        m_t += dt;
+        m_tilt = qSin(m_t * 60) * 12.0;
+        if (m_warn <= 0)
+            m_diving = true;
+    } else if (!m_diving) {
         m_t += dt;
         const double phase = 2 * M_PI * m_hz * m_t;
         center.setX(m_x0 + m_amp * qSin(phase));
@@ -60,7 +67,7 @@ void SineDive::step(double dt, QPointF &center, QPointF playerCenter)
             const QPointF d = playerCenter - center;
             const double len = qSqrt(d.x() * d.x() + d.y() * d.y());
             m_diveDir = len > 0 ? d / len : QPointF(0, 1);
-            m_diving = true;
+            m_warn = Balance::kMediumDiveWarn;
         }
     } else {
         center += m_diveDir * m_diveSpeed * dt;

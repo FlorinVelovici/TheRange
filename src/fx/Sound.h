@@ -1,0 +1,18 @@
+#pragma once
+#include <QString>
+#include "fx/Synth.h"
+
+// Plays the synthesised effects. Built with Qt Multimedia when it is
+// available (THERANGE_SOUND); otherwise every call does nothing, so the game
+// works the same without sound (and in tools and tests).
+namespace Sound {
+
+void init();                 // call once from main(); without it play() is silent
+void play(Sfx sfx);
+void setMuted(bool muted);   // remembered between runs
+void forceMute();            // --mute: silent for this run only, nothing saved
+bool dump(const QString &dir);   // writes every effect as a .wav
+bool muted();
+bool available();
+
+} // namespace Sound

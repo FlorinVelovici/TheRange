@@ -15,6 +15,7 @@ public:
     ShipType ship() const { return m_ship; }
     void setShip(ShipType t);
     void nextShip();
+    void prevShip();
 
     QPointF velocity() const { return m_velocity; }
     bool steppedThisFrame() const { return m_anim.steppedThisFrame(); }

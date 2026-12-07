@@ -7,6 +7,7 @@ class EnemyShot : public Entity
 public:
     EnemyShot(QPointF center, QPointF velocity);
     void update(double dt, const Frame &frame) override;
+    QPointF velocity() const { return m_velocity; }
 
 private:
     QPointF m_velocity;

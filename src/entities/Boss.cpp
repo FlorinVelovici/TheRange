@@ -49,6 +49,12 @@ void Boss::hit()
         kill();
 }
 
+void Boss::push(double fraction)
+{
+    if (!m_entering)
+        m_baseY = qMin(kBossLimitY, m_baseY + fraction * (kBossLimitY - kBossStartY));
+}
+
 EnemyKind Boss::nextKind()
 {
     const EnemyKind k = m_order[m_kindIndex];
@@ -121,22 +127,27 @@ void Boss::update(double dt, const Frame &frame)
             m_dir = 1;
         else if (m_center.x() > kSceneWidth - kBossMargin)
             m_dir = -1;
-        // Stands still while winding up, so the glow is easy to read.
-        const double target = windingUp() ? 0.0 : m_dir * speed;
-        m_vx += (target - m_vx) * qMin(1.0, 3.0 * dt);
+        // Stands still while winding up (the glow is easy to read) and for a
+        // moment after attacking (the opening to hit it).
+        m_recover = qMax(0.0, m_recover - dt);
+        const double target = windingUp() || recovering() ? 0.0 : m_dir * speed;
+        m_vx += (target - m_vx) * qMin(1.0, (target == 0 ? 8.0 : 3.0) * dt);
         m_center.rx() += m_vx * dt;
 
         m_summonTimer -= dt;
         if (m_summonTimer <= 0) {
-            summon();
+            if (m_minions < kBossMaxMinions)
+                summon();
             m_summonTimer = (p == 3 ? kBossSummonP3 : kBossSummonP1) * m_mode.spawnInterval;
         }
 
         if (p >= 2) {
             if (m_windup > 0) {
                 m_windup -= dt;
-                if (m_windup <= 0)
+                if (m_windup <= 0) {
                     fire(frame.playerCenter);
+                    m_recover = kBossRecover;
+                }
             } else {
                 m_attackTimer -= dt;
                 if (m_attackTimer <= 0) {

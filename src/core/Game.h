@@ -8,6 +8,7 @@
 #include "core/World.h"
 #include "systems/BossFight.h"
 #include "systems/Combat.h"
+#include "systems/Bot.h"
 #include "systems/Records.h"
 #include "ui/MenuModel.h"
 #include "systems/Spawner.h"
@@ -31,6 +32,19 @@ public:
     void start();                       // opens the main menu (or the boss with --boss)
     void setDifficulty(Difficulty d);   // remembered between runs
     void setSkipToBoss(bool on) { m_skipToBoss = on; }   // --boss: for testing
+    // --autoplay: a Bot plays (skill 0..1). Runs with a bot are not recorded.
+    void setAutoplay(double skill, quint32 seed);
+
+    // For tools (balance simulation): run without the window's timer.
+    void startRunNow(quint32 seed = 0) { m_seed = seed; startRun(); m_seed = 0; }
+    void simulate(double dt) { if (m_screen == Screen::Playing) tickPlaying(dt); m_input.endFrame(); }
+    bool runOver() const { return m_screen != Screen::Playing && m_screen != Screen::Paused; }
+    bool won() const { return m_fight && m_fight->stage() == BossFight::Stage::Won; }
+    const Score &score() const { return m_score; }
+    double runTime() const { return m_runTime; }
+    double bossArrivedAt() const { return m_bossAt; }   // -1 if it never came
+    int health() const;
+    QString debugLine() const;   // player and enemies, for tracing tools
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -60,6 +74,7 @@ private:
     void resume();
     void showEnd();
     QString modeLabel() const;
+    void driveBot(double dt);
     void spawnEnemies(double dt);
     void spawnBoss();
     void runBoss();
@@ -88,6 +103,12 @@ private:
     Screen m_screen = Screen::Menu;
     MenuModel m_menu;
     double m_runTime = 0;
+    double m_bossAt = -1;
+    quint32 m_seed = 0;   // 0 = random
+    int m_lastMultiplier = 1;
+    double m_endedAt = 0;
+    ShipType m_lastShip = ShipType::Speeder;
+    std::unique_ptr<Bot> m_bot;
 
     std::unique_ptr<BossFight> m_fight;
     Boss *m_boss = nullptr;
@@ -96,8 +117,11 @@ private:
     double m_endTimer = 0;    // counts down on Victory / Game Over, then restarts
     double m_shake = 0;       // screen shake amplitude, px
     double m_flash = 0;       // white flash, seconds left
+    double m_hitStop = 0;     // seconds the action stays frozen after a big hit
     double m_time = 0;
     QGraphicsRectItem *m_flashItem = nullptr;
+    QGraphicsRectItem *m_escapeItem = nullptr;
+    double m_escapeFlash = 0;
 
     QGraphicsSimpleTextItem *m_debug = nullptr;   // F3: FPS and counters
     double m_fpsAccum = 0;

@@ -40,6 +40,9 @@ private:
     QGraphicsItemGroup *m_root;
     QGraphicsSimpleTextItem *m_score;
     QGraphicsSimpleTextItem *m_mode;
+    QGraphicsSimpleTextItem *m_combo;
+    QGraphicsRectItem *m_comboBar;
+    int m_shownCombo = -1;
     QList<QGraphicsRectItem *> m_pips;
     QGraphicsRectItem *m_card;
     QGraphicsSimpleTextItem *m_ship;

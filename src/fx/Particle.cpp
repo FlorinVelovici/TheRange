@@ -1,10 +1,34 @@
 #include "fx/Particle.h"
 #include <QHash>
 #include <QPainter>
+#include <QPen>
 #include <QRadialGradient>
 #include <QtMath>
 
 namespace {
+// Drawn at its final size, so the line stays thin while it expands.
+QPixmap ringPixmap(const QColor &c, int d)
+{
+    static QHash<QString, QPixmap> cache;
+    const QString key = QString("%1@%2").arg(c.rgb()).arg(d);
+    if (auto it = cache.find(key); it != cache.end())
+        return *it;
+    QPixmap p(d, d);
+    p.fill(Qt::transparent);
+    QPainter painter(&p);
+    painter.setRenderHint(QPainter::Antialiasing);
+    QColor soft = c;
+    soft.setAlpha(110);
+    const QPointF mid(d / 2.0, d / 2.0);
+    const double r = d / 2.0 - 8;
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(soft, 12));
+    painter.drawEllipse(mid, r, r);
+    painter.setPen(QPen(c.lighter(150), 4));
+    painter.drawEllipse(mid, r, r);
+    return *cache.insert(key, p);
+}
+
 QPixmap glowPixmap(const QColor &c)
 {
     static QHash<QRgb, QPixmap> cache;
@@ -31,8 +55,13 @@ QPixmap glowPixmap(const QColor &c)
 Particle::Particle(QPointF center, QPointF velocity, const Spec &spec)
     : m_center(center), m_velocity(velocity), m_spec(spec)
 {
-    setSprite(glowPixmap(spec.color), {spec.size, spec.size});
-    m_pos = m_center - QPointF(spec.size / 2, spec.size / 2);
+    if (spec.ring) {
+        const double d = spec.size * spec.endScale;
+        setSprite(ringPixmap(spec.color, qRound(d)), {d, d});
+    } else {
+        setSprite(glowPixmap(spec.color), {spec.size, spec.size});
+    }
+    m_pos = m_center - QPointF(m_size.width() / 2, m_size.height() / 2);
 }
 
 void Particle::update(double dt, const Frame &)
@@ -47,7 +76,9 @@ void Particle::update(double dt, const Frame &)
     m_velocity.ry() += m_spec.gravity * dt;
     m_center += m_velocity * dt;
 
-    const double s = 1.0 + (m_spec.endScale - 1.0) * t;
+    double s = 1.0 + (m_spec.endScale - 1.0) * t;
+    if (m_spec.ring)
+        s = (1.0 + (m_spec.endScale - 1.0) * (1 - (1 - t) * (1 - t))) / m_spec.endScale;   // fast, then slows
     m_pose.scaleX = m_pose.scaleY = s;
     m_pose.offsetY = m_size.height() * (s - 1) / 2;   // keep centred (pose pivots at the bottom)
     m_pos = m_center - QPointF(m_size.width() / 2, m_size.height() / 2);

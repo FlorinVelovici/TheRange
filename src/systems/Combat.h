@@ -2,7 +2,10 @@
 #include <QColor>
 #include <QPointF>
 #include <QRandomGenerator>
+#include <QString>
+#include <vector>
 #include "core/Difficulty.h"
+#include "systems/Combo.h"
 
 class World;
 class Player;
@@ -13,6 +16,11 @@ struct Score
     int kills = 0;
     int ricochets = 0;
     int escaped = 0;
+    int hurtByEnemies = 0;   // for balancing: what costs the player health
+    int hurtByOrbs = 0;
+    int nukesFired = 0;
+    int nukeHits = 0;
+    Combo combo;
 };
 
 // What happened this frame that the Game reacts to (shake, flash, ...).
@@ -21,6 +29,16 @@ struct CombatEvents
     int nukeHits = 0;
     bool bossKilled = false;
     bool playerHit = false;
+    // For sounds and floating score text.
+    int kills = 0;
+    int bigKills = 0;
+    int hits = 0;        // damaged but not dead
+    int ricochets = 0;
+    int orbsDestroyed = 0;
+    int escaped = 0;
+    std::vector<QPointF> escapedAt;   // where they left the screen
+    struct Popup { QPointF at; QString text; QColor color; };
+    std::vector<Popup> popups;
 };
 
 // Projectiles vs enemies (with the matching rule), enemies vs the player,
@@ -30,11 +48,16 @@ class Combat
 public:
     Combat(quint32 seed, const DifficultySettings &mode) : m_rng(seed), m_mode(mode) {}
 
+    // During the boss fight escaped minions don't cost health (see Balance).
+    void setEscapesHurt(bool on) { m_escapesHurt = on; }
+
     CombatEvents resolve(World &world, Player &player, Score &score);
     void burst(World &world, QPointF at, const QColor &color, int count, double speed, double size);
+    void ring(World &world, QPointF at, const QColor &color, double size, double endScale, double lifetime);
 
 private:
 
     QRandomGenerator m_rng;
     DifficultySettings m_mode;
+    bool m_escapesHurt = true;
 };

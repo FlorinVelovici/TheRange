@@ -49,8 +49,8 @@ inline WeaponStats weapon(ShipType t)
 {
     switch (t) {
     case ShipType::Speeder:   return {"speederbullet",   {40, 40}, 1300.0, 0.14};
-    case ShipType::Bomber:    return {"bomberbullet",    {48, 48},  950.0, 0.30};
-    case ShipType::Destroyer: return {"destroyerbullet", {64, 64},  800.0, 0.45};
+    case ShipType::Bomber:    return {"bomberbullet",    {48, 48},  950.0, 0.24};
+    case ShipType::Destroyer: return {"destroyerbullet", {64, 64},  900.0, 0.30};
     }
     return {"speederbullet", {40, 40}, 1300.0, 0.14};
 }
@@ -82,11 +82,12 @@ constexpr double kSmallSide     = 380.0;
 constexpr double kSmallZigTime  = 0.5;    // seconds per leg
 // Medium: sine wave, then a dive at the player.
 constexpr double kMediumDown        = 130.0;
-constexpr double kMediumWaveAmp     = 150.0;
-constexpr double kMediumWaveHz      = 0.55;
+constexpr double kMediumWaveAmp     = 120.0;
+constexpr double kMediumWaveHz      = 0.40;   // side speed peaks below the Bomber's: it can follow
 constexpr double kMediumDiveSpeed   = 620.0;
 constexpr double kMediumDiveMinTime = 1.4;
 constexpr double kMediumDiveMaxTime = 3.0;
+constexpr double kMediumDiveWarn    = 0.35;   // stops and shakes before diving: time to react
 // Big: slow and straight, but tough.
 constexpr double kBigDown = 75.0;
 
@@ -95,8 +96,8 @@ constexpr double kHitFlashTime = 0.12;
 // ---- Spawning ---------------------------------------------------------------
 constexpr double kFirstSpawn     = 1.0;     // seconds
 constexpr double kSpawnStart     = 1.4;     // seconds between spawns at the start
-constexpr double kSpawnMin       = 0.5;     // ... after the ramp
-constexpr double kSpawnRampTime  = 120.0;   // seconds to reach kSpawnMin
+constexpr double kSpawnMin       = 0.7;     // ... after the ramp
+constexpr double kSpawnRampTime  = 180.0;   // seconds to reach kSpawnMin
 constexpr double kSpawnMargin    = 110.0;   // keep spawns away from the edges
 // How often each kind appears depends on the mode: see core/Difficulty.h.
 
@@ -108,19 +109,25 @@ constexpr double kBossStartY      = 250.0;   // centre y once it has arrived
 constexpr double kBossLimitY      = kPlayerAreaTop - 160.0;
 constexpr double kBossMargin      = 230.0;   // keeps the sweep away from the edges
 constexpr double kBossSweepSpeed  = 260.0;   // px/s, phase 1 and 2
-constexpr double kBossRageSpeed   = 1.45;    // phase 3 multiplier
+constexpr double kBossRageSpeed   = 1.3;     // phase 3 multiplier
 constexpr double kBossLegMin      = 1.2;     // seconds before it may turn around
 constexpr double kBossLegMax      = 2.6;
 constexpr double kBossWindup      = 0.6;     // glow before every attack: time to react
+constexpr double kBossRecover     = 0.8;     // stands still after an attack: the moment to nuke it
+constexpr int    kBossMaxMinions  = 6;       // no new summons while this many are alive
+// A minion that gets past you costs no health in the fight: it pushes the
+// boss closer to the line instead (fraction of the whole descent).
+constexpr double kBossEscapePush  = 0.02;
 constexpr double kBossOrbSpeed    = 430.0;
 constexpr double kBossFanAngle    = 17.0;    // degrees between the 3 orbs of phase 3
 constexpr double kBossSummonP1    = 2.6;     // seconds between minion groups
 constexpr double kBossSummonP3    = 2.1;
 constexpr double kBossAttackP2    = 3.0;     // seconds between attacks
 constexpr double kBossAttackP3    = 2.4;
-constexpr double kNukeSpeed       = 640.0;
+constexpr double kNukeSpeed       = 820.0;
 constexpr int    kMaxNukes        = 2;       // stored at once
 constexpr double kVictoryTime     = 3.0;     // seconds of explosion before the end screen
+constexpr double kEndInputLock = 1.0;   // s the end screen ignores Confirm
 constexpr double kGameOverTime    = 1.5;
 
 // Dust puffs kicked up on each step.

@@ -21,7 +21,7 @@ private slots:
         Input in;
         in.keyDown(Qt::Key_A);
         in.keyDown(Qt::Key_W);
-        in.keyDown(Qt::Key_L);
+        in.keyDown(Qt::Key_Space);
         QVERIFY(in.held(Action::Left));
         QVERIFY(in.held(Action::Up));
         QVERIFY(in.held(Action::Fire));
@@ -31,12 +31,12 @@ private slots:
     void pressedOnlyFirstFrame()
     {
         Input in;
-        in.keyDown(Qt::Key_K);
+        in.keyDown(Qt::Key_E);
         QVERIFY(in.pressed(Action::SwitchShip));
         in.endFrame();
         QVERIFY(!in.pressed(Action::SwitchShip));
         QVERIFY(!in.held(Action::Left));
-        in.keyDown(Qt::Key_K);   // still held: not a new press
+        in.keyDown(Qt::Key_E);   // still held: not a new press
         QVERIFY(!in.pressed(Action::SwitchShip));
     }
 
@@ -58,8 +58,10 @@ private slots:
     void keyNamesForInstructions()
     {
         Input in;
-        QCOMPARE(in.keysFor(Action::SwitchShip), QString("K"));
-        QVERIFY(in.keysFor(Action::Fire).startsWith("L"));
+        QCOMPARE(in.keysFor(Action::SwitchShip), QString("E"));
+        QCOMPARE(in.keysFor(Action::PrevShip), QString("Q"));
+        QCOMPARE(in.keysFor(Action::Fire), QString("Space"));
+        QCOMPARE(in.keysFor(Action::Nuke), QString("Shift"));
     }
 };
 

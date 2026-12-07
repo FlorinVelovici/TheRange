@@ -9,9 +9,14 @@ Input::Input()
         {Action::Right,      {Qt::Key_D, Qt::Key_Right}},
         {Action::Up,         {Qt::Key_W, Qt::Key_Up}},
         {Action::Down,       {Qt::Key_S, Qt::Key_Down}},
-        {Action::Fire,       {Qt::Key_L, Qt::Key_J}},
-        {Action::SwitchShip, {Qt::Key_K}},
-        {Action::Nuke,       {Qt::Key_Space}},
+        {Action::Fire,       {Qt::Key_Space}},
+        {Action::SwitchShip, {Qt::Key_E}},              // next character
+        {Action::PrevShip,   {Qt::Key_Q}},              // previous character
+        {Action::Speeder,    {Qt::Key_1}},   // in the menu the same keys pick the mode
+        {Action::Bomber,     {Qt::Key_2}},
+        {Action::Destroyer,  {Qt::Key_3}},
+        {Action::Nuke,       {Qt::Key_Shift}},
+        {Action::Mute,       {Qt::Key_M}},
         {Action::Pause,      {Qt::Key_Escape, Qt::Key_P}},
         {Action::Confirm,    {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}},
         {Action::Back,       {Qt::Key_Escape, Qt::Key_Backspace}},

@@ -15,6 +15,7 @@ public:
     int hp() const { return m_hp; }
     void damage(int amount);           // kills at 0 hp; flashes otherwise
     const MovementPattern &movement() const { return *m_movement; }
+    QPointF velocity() const { return m_velocity; }
 
 private:
     EnemyKind m_kind;
@@ -22,4 +23,5 @@ private:
     QPointF m_center;
     std::unique_ptr<MovementPattern> m_movement;
     double m_flash = 0;
+    QPointF m_velocity;
 };

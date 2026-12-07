@@ -26,12 +26,16 @@ public:
     int phase() const;                 // 1, 2, 3
     bool entering() const { return m_entering; }
     bool windingUp() const { return m_windup > 0; }
+    bool recovering() const { return m_recover > 0; }
+    // Minions alive, told by the Game: a full screen means no new summons.
+    void setMinionCount(int n) { m_minions = n; }
     bool startedWindupThisFrame() const { return m_windupStarted; }
     QPointF mouth() const;
     double descent01() const;          // 0 at the start, 1 at the line
     bool reachedLine() const { return descent01() >= 1.0; }
 
     void hit();                        // one nuke
+    void push(double fraction);        // sinks it by a part of the whole descent
 
     std::vector<Shot> takeShots() { return std::exchange(m_shots, {}); }
     std::vector<Summon> takeSummons() { return std::exchange(m_summons, {}); }
@@ -54,6 +58,8 @@ private:
     double m_summonTimer = 1.0;
     double m_attackTimer = 2.0;
     double m_windup = 0;
+    double m_recover = 0;
+    int m_minions = 0;
     bool m_windupStarted = false;
     double m_flash = 0;
     int m_kindIndex = 0;

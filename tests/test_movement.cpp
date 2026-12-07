@@ -60,6 +60,15 @@ private slots:
 
         for (int i = 0; i < 5; ++i)
             m.step(1.0 / 60, c, player);
+        // First a warning: it stops and shakes, so the dive can be dodged.
+        QVERIFY(m.isWarning());
+        QVERIFY(!m.isDiving());
+        const QPointF held = c;
+        for (int i = 0; i < 10; ++i)
+            m.step(1.0 / 60, c, player);
+        QCOMPARE(c, held);
+        for (int i = 0; i < 15; ++i)
+            m.step(1.0 / 60, c, player);
         QVERIFY(m.isDiving());
 
         // Heads towards where the player was.

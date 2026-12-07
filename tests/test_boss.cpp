@@ -145,7 +145,7 @@ private slots:
     {
         World world;
         Input in;
-        Player *player = world.add(std::make_unique<Player>(Balance::playerArea()));
+        Player *player = world.add(std::make_unique<Player>(Balance::playerArea(), settingsFor(Difficulty::Normal).playerHealth));
         Boss *b = world.add(std::make_unique<Boss>(6, normal(), 1));
         arrive(*b, in);
         Combat combat(1, normal());
@@ -165,7 +165,7 @@ private slots:
     void orbsHurtThePlayer()
     {
         World world;
-        Player *player = world.add(std::make_unique<Player>(Balance::playerArea()));
+        Player *player = world.add(std::make_unique<Player>(Balance::playerArea(), settingsFor(Difficulty::Normal).playerHealth));
         Combat combat(1, normal());
         Score score;
         auto *orb = world.add(std::make_unique<EnemyShot>(player->center(), QPointF(0, 400)));

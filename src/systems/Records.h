@@ -14,6 +14,7 @@ struct RunResult
     int ricochets = 0;
     int escaped = 0;
     double time = 0;   // seconds
+    int bestCombo = 0;
 };
 
 // High score per mode and the last game, saved with QSettings (the 2019

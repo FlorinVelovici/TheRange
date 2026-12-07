@@ -14,6 +14,7 @@ public:
         double lifetime = 0.5;
         double drag = 3.0;         // 1/s
         double gravity = 0;        // px/s^2
+        bool ring = false;         // an expanding shockwave instead of a dot
     };
 
     Particle(QPointF center, QPointF velocity, const Spec &spec);

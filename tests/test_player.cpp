@@ -91,7 +91,7 @@ private slots:
     {
         Player p(Balance::playerArea());
         Input in;
-        in.keyDown(Qt::Key_K);
+        in.keyDown(Qt::Key_E);
         p.update(0.016, Frame{in, {}});
         in.endFrame();
         p.update(0.016, Frame{in, {}});   // K still held

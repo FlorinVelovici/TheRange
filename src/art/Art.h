@@ -17,6 +17,11 @@ struct Sprite
 
 const Sprite &get(const QString &name);
 
+// The sprite at exactly `size`, with a coloured outline around its shape:
+// every enemy wears the colour of the character that destroys it, also when
+// the art itself (like the 2019 images) doesn't. Cached.
+QPixmap outlined(const QString &name, const QColor &color, QSize size);
+
 // Draws every placeholder into dir as PNG (for previewing the art).
 bool dumpPlaceholders(const QString &dir);
 
