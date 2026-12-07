@@ -60,7 +60,7 @@ Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pent
 - **Entity** (bază) — poziție, viteză, hitbox, flag `dead`, `update(dt)`. **Conține** un `QGraphicsPixmapItem` (compoziție), nu moștenește din el și nici din `QObject`.
 - **Player** — `ShipType` curent (`Speeder`, `Bomber`, `Destroyer`), schimbare cu tastă, cooldown la tras, vieți, scurtă invincibilitate după lovitură.
 - **Enemy** — `EnemyKind` (`Small`, `Medium`, `Big`), `hp`, un `MovementPattern`.
-- **Boss** — entitate separată (nu e `Enemy`), cu viața egală cu numărul de nuke-uri al modului (4 / 6 / 8). Intră de sus, apoi face zig-zag-ul din original, dar lin, și coboară încet: dacă ajunge la linie, pierzi. Nu creează nimic singur: cere minioni și globuri, iar `Game` le adaugă în `World`. Are trei faze, după viață:
+- **Boss** — entitate separată (nu e `Enemy`), cu viața egală cu numărul de nuke-uri al modului (4 / 5 / 5). Intră de sus, apoi face zig-zag-ul din original, dar lin, și coboară încet: dacă ajunge la linie, pierzi. Nu creează nimic singur: cere minioni și globuri, iar `Game` le adaugă în `World`. Are trei faze, după viață:
 
   | Faza | Viață | Ce face |
   |---|---|---|
@@ -68,7 +68,7 @@ Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pent
   | 2 | 1/3 – 2/3 | în plus, trage globuri spre jucător |
   | 3 | sub 1/3 | mai rapid, minioni amestecați, câte 3 globuri în evantai |
 
-  Înainte de fiecare atac se oprește și strălucește 0,6 s, ca să ai timp să te ferești.
+  Înainte de fiecare atac se oprește și strălucește 0,6 s, ca să ai timp să te ferești. După atac mai stă pe loc 0,8 s: atunci e momentul să tragi nuke-ul. Nu cheamă minioni noi cât timp sunt deja 6 pe ecran. Fiecare minion scăpat îl împinge puțin spre linie (2% din drum), în loc să-ți ia o viață.
 - **Nuke** — glonț mare și lent, singurul care rănește boss-ul. Trece prin minioni și distruge globurile din drum.
 - **EnemyShot** — globul boss-ului; te rănește la atingere.
 - **Projectile** — glonț sau nuke, ține `ShipType`-ul care l-a tras.
@@ -79,7 +79,7 @@ Interfață `MovementPattern::step(Enemy&, dt, playerPos)`; fiecare inamic prime
 | Inamic | Mișcare | Detalii |
 |---|---|---|
 | Small | **ZigZag** | rapid, schimbă direcția stânga/dreapta des |
-| Medium | **SineWave + Dive** | coboară în val; din când în când plonjează spre jucător |
+| Medium | **SineWave + Dive** | coboară în val, mai încet lateral decât Bomber-ul; înainte de plonjon se oprește și tremură 0,35 s; un plonjon evitat nu costă viață |
 | Big | **Straight** | lent, drept în jos, 3 HP |
 | Boss | **BossSweep** | zig-zag-ul din original, plus fazele de mai sus |
 
@@ -93,10 +93,18 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
   // Destroyer → Big, Bomber → Medium, Speeder → Small
   ```
   Glonț potrivit → `hp--` (și moare la 0). Glonț nepotrivit → **ricoșează** cu o scânteie și nu face nimic.
-- **BossFight** — fluxul în jurul boss-ului, ca logică pură: valuri → avertisment „BOSS INCOMING” (2 s, fără valuri noi) → luptă → victorie sau înfrângere. Boss-ul apare **o singură dată**. Tot aici se încarcă nuke-ul: începi lupta cu unul, apoi fiecare 3 / 4 / 5 minioni omorâți cu personajul potrivit dau încă unul (maxim 2 păstrate).
+- **BossFight** — fluxul în jurul boss-ului, ca logică pură: valuri → avertisment „BOSS INCOMING” (2 s, fără valuri noi) → luptă → victorie sau înfrângere. Boss-ul apare **o singură dată**. Tot aici se încarcă nuke-ul: începi lupta cu unul, apoi fiecare 2 / 3 / 2 minioni omorâți cu personajul potrivit (Easy / Normal / Hard) dau încă unul (maxim 2 păstrate).
 - **Spawner** — valuri definite ca date (ce, câți, unde, ce mișcare), dificultate crescătoare, boss **o singură dată** când se atinge pragul.
-- **Score** — puncte, kill-uri pe tip, combo pentru navă potrivită schimbată rapid.
-- **Fx** — explozii (particule), tremurat de ecran, flash la lovitură, sunete (`QSoundEffect`, necesită `qt6-multimedia`).
+- **Score** — puncte, kill-uri, ricoșeuri, inamici scăpați și, pentru echilibrare, ce anume te-a lovit.
+- **Combo** — kill-uri rapide (sub 3 s între ele) cu personajul potrivit cresc multiplicatorul: x2 după 4, până la x4. Un ricoșeu sau o lovitură îl rup, deci combo-ul răsplătește exact ideea jocului: schimbat repede și corect.
+- **Bot** — un jucător simplu: vede ce vede un om (poziții, viteze) și apasă aceleași taste. Alege ținta cea mai aproape de jos, schimbă personajul, se ferește alegând poziția cea mai sigură din apropiere și ține nuke-ul pentru boss. Folosit pentru `--autoplay` și pentru `therange_balance`.
+
+### `fx/` — „juice”
+- **Particle** — puncte luminoase pentru explozii și **unde de șoc** (inele desenate la mărimea finală, ca linia să rămână subțire).
+- **FloatingText** — „+25 x2” care urcă din locul unde a murit inamicul.
+- **Synth** — toate cele 19 sunete, generate din oscilatoare și zgomot, fără fișiere de la terți; logică pură, testată. `--dump-sounds <dir>` le scrie ca `.wav`.
+- **Sound** — le cântă cu `QSoundEffect` (câte 4 instanțe, ca să se poată suprapune). Merge doar dacă Qt Multimedia există la build (`THERANGE_SOUND`); altfel jocul e identic, dar mut. `M` pornește sau oprește sunetul; `--mute` îl oprește doar pentru o rulare.
+- În `Game`: tremurat de ecran, flash, **hit-stop** (câteva cadre de pauză la lovituri mari), flash la țeavă la fiecare foc, contur colorat pe fiecare inamic (`Art::outlined`).
 
 ### `ui/`
 - **Ecrane** — `Game` are o stare `Screen`: Menu, Instructions, Records, Playing, Paused, Ended. Doar Playing rulează jocul; celelalte sunt meniuri desenate de **Overlay**, în scenă, ca să se scaleze cu jocul și să meargă la fel în browser.
@@ -122,9 +130,13 @@ TheRange/
 │   ├── core/          # Game, Input, Balance
 │   ├── entities/      # Entity, Player, Enemy, Boss, Nuke, EnemyShot, Projectile
 │   ├── movement/      # MovementPattern + implementări
-│   ├── systems/       # Collision, Spawner, BossFight, Score, Fx
+│   ├── fx/            # Particle, FloatingText, Synth, Sound, Dust, ProceduralAnim
+│   ├── systems/       # Rules, Combat, Combo, Spawner, BossFight, Records, Bot
 │   └── ui/            # Hud, Overlay, MenuModel
-└── tests/             # QtTest: canDamage, mișcări, spawner
+├── tools/balance.cpp  # therange_balance: simulare fără fereastră, cu botul
+├── docs/screenshots/  # capturi cu arta desenată în cod
+├── .github/workflows/ # CI (build + teste) și Pages (WebAssembly)
+└── tests/             # QtTest: reguli, mișcări, spawner, combat, boss, meniu, juice
 ```
 
 ## Artă
@@ -158,4 +170,20 @@ Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **De
 3. **Boss** — faze, nuke, bara de viață.
 4. **Flux** — meniu, Game Over / Victory, restart, highscore.
 5. **Juice** — explozii, sunete, tremurat, contur colorat, echilibrare.
-6. **Comparație** — original vs. remake, pus unul lângă altul.
+6. **Comparație** — original vs. remake, pus unul lângă altul (`COMPARISON.md`).
+
+## Echilibrare
+
+Numerele din `Balance.h` și `Difficulty.h` au fost reglate cu `therange_balance`: botul joacă zeci de runde pe fiecare mod, fără fereastră și cu seed fix, iar tool-ul raportează cât de des câștigă, când ajunge la boss, cât durează lupta, câți inamici scapă și ce l-a lovit. Ținta: un jucător decent câștigă aproape mereu pe Easy, cam o dată din trei pe Normal și rar pe Hard.
+
+| Mod | Botul câștigă | Ajunge la boss |
+|---|---|---|
+| Easy | 90% | 100% |
+| Normal | 31% | 100% |
+| Hard | 5% | 48% |
+
+Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compari modurile între ele și să vezi efectul unei schimbări; un playtest real rămâne ultimul cuvânt.
+
+## Browser
+
+`.github/workflows/pages.yml` construiește jocul cu Qt for WebAssembly (single-thread, fără sunet) și îl publică pe GitHub Pages. În browser nu se construiesc testele și tool-ul, iar „Exit” lipsește din meniu.

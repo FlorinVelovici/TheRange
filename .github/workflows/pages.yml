@@ -1,0 +1,68 @@
+name: Play in the browser
+
+# Builds the game with Qt for WebAssembly and publishes it on GitHub Pages.
+# Enable Pages in the repository settings with "GitHub Actions" as the source.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # Qt 6.8 for WebAssembly is built with Emscripten 3.1.56.
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.56
+
+      - name: Install Qt for WebAssembly
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          host: all_os
+          target: wasm
+          arch: wasm_singlethread
+          autodesktop: true   # the host Qt tools are needed to build for wasm
+          cache: true
+
+      - name: Configure
+        run: |
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DTHERANGE_SOUND=OFF
+
+      - name: Build
+        run: cmake --build build-wasm -j
+
+      - name: Collect the site
+        run: |
+          mkdir -p site
+          cp build-wasm/TheRange.html site/index.html
+          cp build-wasm/TheRange.js build-wasm/TheRange.wasm build-wasm/qtloader.js site/
+          cp build-wasm/*.svg site/ 2>/dev/null || true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
