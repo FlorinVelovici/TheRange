@@ -45,6 +45,8 @@ The original 2019 version is kept at the tag [`original-2019`](../../tree/origin
 | Difficulty (main menu) | `A` / `D`, or `1` / `2` / `3` |
 | Sound and music on / off | `M` |
 | Volume, remap fire / nuke / switch | main menu → Settings |
+
+On a phone or tablet the controls appear on screen at the first touch: a stick anywhere on the left half, and three coloured buttons on the right. Holding a button turns you into that character and fires, so one thumb switches and shoots.
 | Debug overlay (FPS) | `F3` |
 
 ## Build
@@ -77,6 +79,7 @@ Other options:
 | `--mute` | no sound for this run |
 | `--boss` | straight to the boss fight (testing) |
 | `--tutorial` | start with the tutorial |
+| `--touch` | show the touch controls on a desktop |
 | `--level 2` | start on the second level (testing) |
 | `--record <dir> --record-seconds <s>` | save frames at 20 FPS (for the animation above) |
 | `--dump-art <dir>` / `--dump-sounds <dir>` | write the art / sound effects and music to files |

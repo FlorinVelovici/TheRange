@@ -26,6 +26,7 @@
 #include "ui/Hud.h"
 #include "ui/Overlay.h"
 #include <QMouseEvent>
+#include <QTouchEvent>
 #include <QStringList>
 #include <QRandomGenerator>
 #include <QSettings>
@@ -69,6 +70,84 @@ void Game::mousePressEvent(QMouseEvent *event)
         m_menu.select(i);
         activate(m_menu.selectedId());
     }
+}
+
+void Game::setTouchMode(bool on)
+{
+    m_touchMode = on;
+    if (!m_touchItem) {
+        m_touchItem = new TouchOverlay(m_touch);
+        m_scene.addItem(m_touchItem);
+    }
+    m_touchItem->setVisible(on && m_screen == Screen::Playing);
+}
+
+bool Game::viewportEvent(QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::TouchBegin:
+    case QEvent::TouchUpdate:
+    case QEvent::TouchEnd:
+    case QEvent::TouchCancel: {
+        if (!m_touchMode)
+            setTouchMode(true);
+        // In menus the touch is left alone: Qt turns it into a mouse click.
+        if (m_screen != Screen::Playing)
+            return QGraphicsView::viewportEvent(event);
+        auto *touch = static_cast<QTouchEvent *>(event);
+        for (const QEventPoint &p : touch->points()) {
+            const QPointF at = mapToScene(p.position().toPoint());
+            switch (p.state()) {
+            case QEventPoint::Pressed:  m_touch.begin(p.id(), at); break;
+            case QEventPoint::Updated:  m_touch.move(p.id(), at); break;
+            case QEventPoint::Released: m_touch.end(p.id()); break;
+            default: break;
+            }
+        }
+        if (event->type() == QEvent::TouchCancel)
+            m_touch.clear();
+        event->accept();
+        return true;
+    }
+    default:
+        return QGraphicsView::viewportEvent(event);
+    }
+}
+
+// The fingers on screen become key presses, so the game itself (and the
+// Settings remapping) does not need to know about touch.
+void Game::applyTouch()
+{
+    if (!m_touchMode)
+        return;
+    if (m_screen != Screen::Playing)
+        m_touch.clear();   // a pause or the end screen lets every finger go
+    const QSet<Action> now = m_touch.held();
+    for (Action a : now)
+        if (!m_touchHeld.contains(a))
+            m_input.keyDown(m_input.primaryKey(a));
+    for (Action a : m_touchHeld)
+        if (!now.contains(a))
+            m_input.keyUp(m_input.primaryKey(a));
+    m_touchHeld = now;
+    if (m_touchItem) {
+        m_touchItem->setVisible(m_screen == Screen::Playing);
+        if (m_player && m_fight)
+            m_touchItem->setState(m_player->ship(), m_fight->nukes() > 0);
+    }
+}
+
+void Game::releaseTouch()
+{
+    m_touch.clear();
+    applyTouch();
+}
+
+QString Game::pressText(ShipType ship) const
+{
+    static const char *const kColours[] = {"cyan", "magenta", "orange"};
+    return m_touchMode ? QString("tap the %1 button").arg(kColours[int(ship)])
+                       : QString("press %1").arg(int(ship) + 1);
 }
 
 void Game::focusOutEvent(QFocusEvent *event)

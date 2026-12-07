@@ -156,7 +156,7 @@ void Hud::banner(const QString &title, const QString &subtitle, const QColor &co
     m_bannerSub->setVisible(!subtitle.isEmpty());
 }
 
-void Hud::reset(int maxHealth, const QString &modeName)
+void Hud::reset(int maxHealth, const QString &modeName, bool touch)
 {
     qDeleteAll(m_pips);
     m_pips.clear();
@@ -165,7 +165,7 @@ void Hud::reset(int maxHealth, const QString &modeName)
         pip->setZValue(kZ);
         m_pips << pip;
     }
-    m_mode->setText(modeName.toUpper() + "   Esc: pause");
+    m_mode->setText(touch ? modeName.toUpper() : modeName.toUpper() + "   Esc: pause");
     m_shownShip = -1;
     m_shownCombo = -1;
 }

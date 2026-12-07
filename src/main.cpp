@@ -39,6 +39,8 @@ int main(int argc, char *argv[])
     Game game;
     game.setSkipToBoss(args.contains("--boss"));   // straight to the boss, for testing
     game.setStartWithTutorial(args.contains("--tutorial"));
+    if (args.contains("--touch"))                   // show the touch controls (testing on a desktop)
+        game.setTouchMode(true);
     const int level = args.indexOf("--level");                // start on a later level, for testing
     if (level >= 0 && level + 1 < args.size())
         game.setStartLevel(args[level + 1].toInt());

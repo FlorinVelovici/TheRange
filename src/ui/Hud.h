@@ -19,7 +19,7 @@ class Hud
 public:
     explicit Hud(QGraphicsScene *scene);
 
-    void reset(int maxHealth, const QString &modeName);   // at the start of a run
+    void reset(int maxHealth, const QString &modeName, bool touch = false);   // at the start of a run
     void setVisible(bool on);                             // hidden in the menus
 
     void update(const Player &player, const Score &score);

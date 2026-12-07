@@ -57,6 +57,7 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_hud = std::make_unique<Hud>(&m_scene);
     m_overlay = std::make_unique<Overlay>(&m_scene);
     viewport()->setMouseTracking(true);
+    viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
     m_flashItem = m_scene.addRect(m_scene.sceneRect(), QPen(Qt::NoPen), Qt::white);
     m_flashItem->setZValue(950);
@@ -161,7 +162,7 @@ void Game::startLevel(quint32 seed, ShipType ship)
     resetCachedContent();   // the background is cached by the view
     m_overlay->hide();
     m_hud->setVisible(true);
-    m_hud->reset(mode.playerHealth, mode.name);
+    m_hud->reset(mode.playerHealth, mode.name, m_touchMode);
     m_hud->setBossName(level.bossName);
     m_hud->banner({});
     m_hud->tip({});
@@ -183,6 +184,7 @@ void Game::tick()
 {
     const double dt = qMin(m_clock.restart() / 1000.0, Balance::kMaxFrameDt);
     m_time += dt;
+    applyTouch();
     if (m_screen == Screen::Playing)
         tickPlaying(dt);
     else

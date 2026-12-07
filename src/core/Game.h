@@ -8,6 +8,9 @@
 #include "core/Difficulty.h"
 #include "core/Input.h"
 #include "core/Level.h"
+#include "systems/TouchControls.h"
+#include "ui/TouchOverlay.h"
+#include <QSet>
 #include "core/World.h"
 #include "systems/BossFight.h"
 #include "systems/Combat.h"
@@ -37,6 +40,7 @@ public:
     void start();                       // opens the main menu (or the boss with --boss)
     void setDifficulty(Difficulty d);   // remembered between runs
     void setSkipToBoss(bool on) { m_skipToBoss = on; }   // --boss: for testing
+    void setTouchMode(bool on);   // --touch: show the touch controls without a touch screen
     void setStartLevel(int level) { m_startLevel = qBound(1, level, kLevelCount); }   // --level
     void setStartWithTutorial(bool on) { m_forceTutorial = m_tutorialAtStart = on; }   // --tutorial
     // --autoplay: a Bot plays (skill 0..1). Runs with a bot are not recorded.
@@ -57,6 +61,7 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;
+    bool viewportEvent(QEvent *event) override;   // touch screens
     void mouseMoveEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
@@ -154,6 +159,14 @@ private:
     QRandomGenerator m_powerRng;
     int m_lastChain = 0;
     QGraphicsEllipseItem *m_shieldItem = nullptr;
+    // Touch screens: on-screen stick and buttons, turned into key presses.
+    TouchControls m_touch;
+    TouchOverlay *m_touchItem = nullptr;
+    bool m_touchMode = false;      // set by the first touch (or --touch)
+    QSet<Action> m_touchHeld;
+    void applyTouch();
+    void releaseTouch();
+    QString pressText(ShipType ship) const;   // "press 1" or "tap the cyan button"
     std::optional<Action> m_waitingKey;   // Settings: the action being remapped
     int m_level = 1;
     int m_startLevel = 1;

@@ -14,6 +14,7 @@
 #include "systems/Combat.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
+#include "systems/TouchControls.h"
 #include "entities/Boss.h"
 #include "core/Level.h"
 #include "systems/PowerUps.h"
@@ -223,6 +224,46 @@ private slots:
             const double aim = qAtan2(to.y(), to.x()), a = qAtan2(s.velocity.y(), s.velocity.x());
             QVERIFY(qAbs(std::remainder(a - aim, 2 * M_PI)) >= qDegreesToRadians(Balance::kWardenGap) - 1e-6);
         }
+    }
+
+    void touchButtonsSwitchAndFire()
+    {
+        TouchControls t;
+        QPointF bomber;
+        for (const auto &b : t.buttons())
+            if (b.action == Action::Bomber)
+                bomber = b.center;
+        t.begin(7, bomber + QPointF(10, -10));
+        const QSet<Action> held = t.held();
+        QVERIFY(held.contains(Action::Bomber));
+        QVERIFY(held.contains(Action::Fire));
+        QVERIFY(t.buttonDown(Action::Bomber));
+        t.end(7);
+        QVERIFY(t.held().isEmpty());
+    }
+
+    void touchStickMovesInEightDirections()
+    {
+        TouchControls t;
+        t.begin(1, {400, 800});
+        t.move(1, {410, 805});   // inside the dead zone
+        QVERIFY(t.held().isEmpty());
+        t.move(1, {500, 800});
+        QCOMPARE(t.held(), QSet<Action>({Action::Right}));
+        t.move(1, {320, 720});
+        QCOMPARE(t.held(), QSet<Action>({Action::Left, Action::Up}));
+        QVERIFY(t.stickActive());
+        const QPointF knob = t.stickKnob() - t.stickOrigin();
+        QVERIFY(qSqrt(knob.x() * knob.x() + knob.y() * knob.y()) <= TouchControls::kStickRadius + 1e-6);
+        // A second finger on a button works at the same time.
+        t.begin(2, t.buttons()[0].center);
+        QVERIFY(t.held().contains(Action::Fire));
+        QVERIFY(t.held().contains(Action::Left));
+        // The right half away from buttons does nothing.
+        t.clear();
+        t.begin(3, {1200, 300});
+        QVERIFY(t.held().isEmpty());
+        QVERIFY(!t.stickActive());
     }
 
     void levelTwoIsHarder()

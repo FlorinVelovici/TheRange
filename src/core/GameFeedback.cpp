@@ -179,14 +179,14 @@ void Game::updateOverlay(double dt)
     else
         m_hud->updateBoss(0, 0, 0);
     m_hud->updateNuke(stage == BossFight::Stage::Fight, m_fight->nukes(), m_fight->charge(),
-                      m_input.keysFor(Action::Nuke));
+                      m_touchMode ? QString("button") : m_input.keysFor(Action::Nuke));
 
     if (stage == BossFight::Stage::Warning) {
         const bool on = qFloor(m_time * 4) % 2 == 0;
         m_hud->banner(on ? "BOSS INCOMING" : "", "get ready", QColor(255, 80, 100));
     } else if (stage == BossFight::Stage::Fight && m_boss && m_boss->entering()) {
         m_hud->banner({}, QString("orbs of your colour are ABSORBED and charge the NUKE (%1) - so do minion kills")
-                              .arg(m_input.keysFor(Action::Nuke).toUpper()));
+                              .arg(m_touchMode ? QString("button") : m_input.keysFor(Action::Nuke).toUpper()));
     } else if (stage == BossFight::Stage::Won) {
         m_hud->banner("VICTORY", QString("score %1").arg(m_score.points), QColor(255, 220, 90));
     } else if (stage == BossFight::Stage::Lost) {
@@ -204,7 +204,8 @@ void Game::updateOverlay(double dt)
     if (m_tutorial.showing() && stage == BossFight::Stage::Waves)
         m_hud->tip(m_tutorial.title(),
                    m_tutorial.subtitle(m_input.keysFor(Action::Fire),
-                                       m_input.keysFor(Action::PrevShip) + " / " + m_input.keysFor(Action::SwitchShip)),
+                                       m_input.keysFor(Action::PrevShip) + " / " + m_input.keysFor(Action::SwitchShip),
+                                       m_touchMode),
                    m_tutorial.active() ? shipColor(counterOf(m_tutorial.kind())).lighter(115) : QColor(255, 220, 90));
     else
         m_hud->tip({});
@@ -225,8 +226,8 @@ void Game::updateOverlay(double dt)
     m_wrongPopupCooldown = qMax(0.0, m_wrongPopupCooldown - dt);
     m_hintTime = qMax(0.0, m_hintTime - dt);
     if (m_hintTime > 0 && m_player && m_player->ship() != m_hintShip)
-        m_hud->hint(QString("Wrong character! Use the %1: press %2")
-                        .arg(QString(shipName(m_hintShip)).toUpper()).arg(int(m_hintShip) + 1),
+        m_hud->hint(QString("Wrong character! Use the %1: %2")
+                        .arg(QString(shipName(m_hintShip)).toUpper(), pressText(m_hintShip)),
                     shipColor(m_hintShip).lighter(120));
     else
         m_hud->hint({});
