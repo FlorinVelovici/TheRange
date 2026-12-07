@@ -4,7 +4,7 @@
 
 A 2D pixel-art shooter in C++ and Qt 6, remade from my 2019 bachelor's project.
 
-**[Play it in the browser](https://florinvelovici.github.io/TheRange/)** (keyboard needed; no sound in the browser version).
+**[Play it in the browser](https://florinvelovici.github.io/TheRange/)**: keyboard, or touch on a phone; sound starts at the first click or tap.
 
 ![A bot playing the first level](docs/demo.gif)
 

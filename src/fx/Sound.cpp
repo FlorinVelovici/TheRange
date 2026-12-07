@@ -159,6 +159,143 @@ bool available() { return true; }
 
 } // namespace Sound
 
+#elif defined(__EMSCRIPTEN__)
+// In the browser: Web Audio, fed straight with the synthesised samples.
+// Browsers only allow sound after the first click, tap or key, so the
+// AudioContext is resumed on the first one.
+#include <emscripten.h>
+#include <vector>
+
+// clang-format off
+EM_JS(void, tr_init, (int rate), {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || Module.trSound) return;
+    const ctx = new AC();
+    const sfx = ctx.createGain(), music = ctx.createGain();
+    sfx.connect(ctx.destination);
+    music.connect(ctx.destination);
+    Module.trSound = { ctx: ctx, sfx: sfx, music: music, rate: rate, buffers: [], playing: null };
+    window.theRangeSound = Module.trSound;   // for checking from the console
+    const resume = () => { if (ctx.state !== "running") ctx.resume(); };
+    for (const ev of ["pointerdown", "pointerup", "touchstart", "touchend", "keydown", "keyup", "mousedown", "click"])
+        document.addEventListener(ev, resume, { capture: true });
+});
+EM_JS(void, tr_load, (int id, const short *samples, int count), {
+    const s = Module.trSound;
+    if (!s) return;
+    const buffer = s.ctx.createBuffer(1, Math.max(1, count), s.rate);
+    const out = buffer.getChannelData(0);
+    const pcm = HEAP16.subarray(samples >> 1, (samples >> 1) + count);
+    for (let i = 0; i < count; ++i) out[i] = pcm[i] / 32768;
+    s.buffers[id] = buffer;
+});
+EM_JS(void, tr_play, (int id), {
+    const s = Module.trSound;
+    if (!s || !s.buffers[id] || s.ctx.state !== "running") return;
+    const src = s.ctx.createBufferSource();
+    src.buffer = s.buffers[id];
+    src.connect(s.sfx);
+    src.start();
+});
+EM_JS(void, tr_music, (int id), {
+    const s = Module.trSound;
+    if (!s) return;
+    if (s.playing) { try { s.playing.stop(); } catch (e) {} s.playing = null; }
+    if (id < 0 || !s.buffers[id]) return;
+    const src = s.ctx.createBufferSource();
+    src.buffer = s.buffers[id];
+    src.loop = true;
+    src.connect(s.music);
+    src.start();
+    s.playing = src;
+});
+EM_JS(void, tr_volume, (double sfx, double music), {
+    const s = Module.trSound;
+    if (!s) return;
+    s.sfx.gain.value = sfx;
+    s.music.gain.value = music;
+});
+// clang-format on
+
+namespace {
+constexpr float kMusicMax = 0.40f, kEffectsMax = 0.75f;   // at volume 10
+constexpr int kMusicBase = 1000;                           // buffer ids of the tracks
+bool g_ready = false;
+bool g_muted = false;
+Music g_track = Music::None;
+
+void applyVolume()
+{
+    tr_volume(kEffectsMax * Sound::effectsVolume() / 10.0, kMusicMax * Sound::musicVolume() / 10.0);
+}
+} // namespace
+
+namespace Sound {
+
+void init()
+{
+    if (g_ready || g_forceMute)
+        return;
+    g_ready = true;
+    g_muted = QSettings().value("muted", false).toBool();
+    tr_init(Synth::kRate);
+    for (int i = 0; i < kSfxCount; ++i) {
+        const std::vector<qint16> pcm = Synth::render(Sfx(i));
+        tr_load(i, pcm.data(), int(pcm.size()));
+    }
+    for (Music m : {Music::Main, Music::Boss}) {
+        const std::vector<qint16> pcm = Synth::music(m);
+        tr_load(kMusicBase + int(m), pcm.data(), int(pcm.size()));
+    }
+    applyVolume();
+}
+
+void playMusic(Music track)
+{
+    if (!g_ready)
+        return;
+    const bool same = track == g_track;
+    g_track = track;
+    if (g_muted || track == Music::None)
+        tr_music(-1);
+    else if (!same)
+        tr_music(kMusicBase + int(track));
+}
+
+void play(Sfx sfx)
+{
+    if (g_ready && !g_muted)
+        tr_play(int(sfx));
+}
+
+void setMuted(bool on)
+{
+    QSettings().setValue("muted", on);
+    if (!g_ready)
+        return;
+    g_muted = on;
+    tr_music(on || g_track == Music::None ? -1 : kMusicBase + int(g_track));
+}
+
+void setMusicVolume(int v)
+{
+    QSettings().setValue("musicVolume", qBound(0, v, 10));
+    if (g_ready)
+        applyVolume();
+}
+
+void setEffectsVolume(int v)
+{
+    QSettings().setValue("effectsVolume", qBound(0, v, 10));
+    if (g_ready)
+        applyVolume();
+}
+
+bool muted() { return g_ready ? g_muted : QSettings().value("muted", false).toBool(); }
+bool available() { return true; }
+
+} // namespace Sound
+
 #else
 
 namespace Sound {
