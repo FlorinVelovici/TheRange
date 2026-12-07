@@ -132,7 +132,7 @@ constexpr double kEndlessRampTime = 150.0;  // s for endless to reach its hardes
 constexpr double kEndlessMinPace  = 0.4;    // spawn interval x this at the hardest
 constexpr double kEndlessMaxSpeedUp = 0.6;  // enemies up to 60% faster
 constexpr double kEndInputLock = 1.0;   // s the end screen ignores Confirm
-constexpr double kGameOverTime    = 1.5;
+constexpr double kGameOverTime    = 2.0;
 
 // Dust puffs kicked up on each step.
 constexpr double kDustLifetime = 0.45;   // seconds

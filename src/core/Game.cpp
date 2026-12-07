@@ -171,8 +171,13 @@ void Game::tickPlaying(double dt)
     if (m_input.pressed(Action::Mute))
         Sound::setMuted(!Sound::muted());
     if (m_player->ship() != m_lastShip) {
-        if (m_runTime > 0)
+        if (m_runTime > 0) {
             Sound::play(Sfx::Switch);
+            // A quick ring in the new colour: you see the switch without looking at the HUD.
+            const QColor c = shipColor(m_player->ship());
+            m_combat->ring(m_world, m_player->center(), c, 110, 2.0, 0.28);
+            m_combat->burst(m_world, m_player->center(), c.lighter(130), 8, 260, 12);
+        }
         m_lastShip = m_player->ship();
     }
 
@@ -191,8 +196,18 @@ void Game::tickPlaying(double dt)
             m_combat->setEscapesHurt(true);
     }
 
-    // Game over freezes the action; victory lets the explosion play out.
-    if (stage != BossFight::Stage::Lost) {
+    // Game over freezes the action (only explosions and text keep moving);
+    // victory lets everything play out.
+    if (stage == BossFight::Stage::Lost) {
+        const Frame frame{m_input, m_player->center()};
+        for (Particle *p : m_world.all<Particle>())
+            p->update(dt, frame);
+        for (FloatingText *t : m_world.all<FloatingText>())
+            t->update(dt, frame);
+        for (const auto &e : m_world.entities())
+            e->syncSprite();
+        m_world.sweep();
+    } else {
         m_world.update(dt, Frame{m_input, m_player->center()});
         fire();
         fireNuke();
@@ -222,8 +237,10 @@ void Game::tickPlaying(double dt)
     }
 
     const auto now = m_fight->stage();
-    if (now != BossFight::Stage::Won && now != BossFight::Stage::Lost && m_player->health() <= 0)
+    if (now != BossFight::Stage::Won && now != BossFight::Stage::Lost && m_player->health() <= 0) {
+        explodePlayer();
         endRun(false);
+    }
 
     m_hud->update(*m_player, m_score);
     updateOverlay(dt);
@@ -666,6 +683,21 @@ void Game::react(const CombatEvents &ev)
             o->kill();
         endRun(true);
     }
+}
+
+void Game::explodePlayer()
+{
+    const QPointF at = m_player->center();
+    const QColor c = shipColor(m_player->ship());
+    m_combat->burst(m_world, at, c, 36, 720, 26);
+    m_combat->burst(m_world, at, Qt::white, 14, 420, 18);
+    m_combat->ring(m_world, at, c, 160, 3.5, 0.5);
+    m_combat->ring(m_world, at, Qt::white, 90, 2.4, 0.3);
+    m_player->setOpacity(0);
+    m_player->syncSprite();
+    m_shake = 28;
+    m_flash = 0.35;
+    Sound::play(Sfx::BigExplode);
 }
 
 void Game::endRun(bool won)

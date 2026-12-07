@@ -30,6 +30,7 @@ public:
     // Smaller than the sprite, centred on it: collisions feel fair.
     QRectF hitbox() const;
     void setPos(QPointF p) { m_pos = p; }
+    void setOpacity(double o) { m_opacity = o; }
 
     bool isDead() const { return m_dead; }
     void kill() { m_dead = true; }

@@ -62,6 +62,7 @@ private:
     int m_minions = 0;
     bool m_windupStarted = false;
     double m_flash = 0;
+    bool m_white = false;
     int m_kindIndex = 0;
     EnemyKind m_order[3] = {EnemyKind::Small, EnemyKind::Medium, EnemyKind::Big};
     std::vector<Shot> m_shots;

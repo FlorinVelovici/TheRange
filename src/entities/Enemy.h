@@ -23,5 +23,7 @@ private:
     QPointF m_center;
     std::unique_ptr<MovementPattern> m_movement;
     double m_flash = 0;
+    QPixmap m_normal;
+    bool m_white = false;
     QPointF m_velocity;
 };

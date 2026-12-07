@@ -3,6 +3,7 @@
 #include <algorithm>
 #include "core/Balance.h"
 #include "core/Frame.h"
+#include "art/Art.h"
 
 using namespace Balance;
 
@@ -169,5 +170,13 @@ void Boss::update(double dt, const Frame &frame)
     m_pose.scaleX = m_pose.scaleY = s;
     m_pose.offsetY = m_size.height() * (s - 1) / 2;
     m_pose.rotation = -m_vx / kBossSweepSpeed * 6.0;
-    m_opacity = m_flash > 0 && qFloor(m_flash * 30) % 2 ? 0.55 : 1.0;
+    const bool white = m_flash > 0.12;
+    if (white != m_white) {
+        m_white = white;
+        const auto stats = enemy(EnemyKind::Boss);
+        if (white)
+            setSprite(Art::whiteOf(Art::get(stats.sprite).pixmap), stats.size);
+        else
+            setSprite(stats.sprite, stats.size);
+    }
 }

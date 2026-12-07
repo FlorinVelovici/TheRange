@@ -23,6 +23,9 @@ const Sprite &get(const QString &name);
 // the art itself (like the 2019 images) doesn't. Cached.
 QPixmap outlined(const QString &name, const QColor &color, QSize size);
 
+// The same image as a flat white shape: the flash when something is hit. Cached.
+QPixmap whiteOf(const QPixmap &pixmap);
+
 // Draws every placeholder into dir as PNG (for previewing the art).
 bool dumpPlaceholders(const QString &dir);
 

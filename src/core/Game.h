@@ -84,6 +84,7 @@ private:
     void fireNuke();
     void react(const CombatEvents &ev);
     void endRun(bool won);
+    void explodePlayer();
     void updateOverlay(double dt);
     void fire();
     void spawnStepDust();

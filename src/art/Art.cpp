@@ -47,6 +47,22 @@ const Sprite &get(const QString &name)
     return *cache.insert(name, s);
 }
 
+QPixmap whiteOf(const QPixmap &pixmap)
+{
+    static QHash<qint64, QPixmap> cache;
+    if (auto it = cache.find(pixmap.cacheKey()); it != cache.end())
+        return *it;
+    QPixmap out(pixmap.size());
+    out.fill(Qt::transparent);
+    {
+        QPainter p(&out);
+        p.drawPixmap(0, 0, pixmap);
+        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        p.fillRect(out.rect(), QColor(255, 255, 255));
+    }
+    return *cache.insert(pixmap.cacheKey(), out);
+}
+
 QPixmap outlined(const QString &name, const QColor &color, QSize size)
 {
     static QHash<QString, QPixmap> cache;
