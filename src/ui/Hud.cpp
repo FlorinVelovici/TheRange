@@ -102,6 +102,8 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
     m_hintBack = own(scene->addRect(0, 0, 0, 0, QPen(Qt::NoPen), QColor(20, 10, 30, 200)));
     m_hintBack->setZValue(kZ - 1);
     m_hint = own(text(scene, 30, true, {44, 906}));
+    m_powers = own(text(scene, 28, true, {34, 192}));
+    m_powers->setBrush(QColor(140, 230, 255));
 
     updateBoss(0, 0, 0);
     updateNuke(false, 0, 0);
@@ -190,6 +192,12 @@ void Hud::hint(const QString &text, const QColor &color)
     m_hintBack->setRect(24, 898, m_hint->boundingRect().width() + 40, 52);
     m_hint->setVisible(!text.isEmpty());
     m_hintBack->setVisible(!text.isEmpty());
+}
+
+void Hud::powers(const QString &text)
+{
+    if (m_powers->text() != text)
+        m_powers->setText(text);
 }
 
 void Hud::setVisible(bool on)

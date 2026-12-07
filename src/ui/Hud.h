@@ -35,6 +35,8 @@ public:
     void tip(const QString &title, const QString &subtitle = {}, const QColor &color = Qt::white);
     // A line just above the character card ("wrong character" help). Empty hides it.
     void hint(const QString &text, const QColor &color = Qt::white);
+    // Running power-ups ("SHIELD 8s   RAPID 3s"), under the combo.
+    void powers(const QString &text);
 
 private:
     template <typename T>
@@ -70,4 +72,5 @@ private:
     QGraphicsSimpleTextItem *m_tipSub;
     QGraphicsRectItem *m_hintBack;
     QGraphicsSimpleTextItem *m_hint;
+    QGraphicsSimpleTextItem *m_powers;
 };

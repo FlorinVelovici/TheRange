@@ -333,6 +333,50 @@ QPixmap bossEnemy()
     });
 }
 
+// ---- Power-ups: a gem with an icon, 16x16 at 6x ------------------------
+
+QPixmap powerUp(const QColor &c, const std::function<void(QPainter &)> &icon)
+{
+    return pixelArt(16, 6, [&](QPainter &p) {
+        poly(p, {{8, 0}, {15, 7}, {15, 8}, {8, 15}, {7, 15}, {0, 8}, {0, 7}, {7, 0}}, c.darker(150));
+        poly(p, {{8, 1}, {14, 7}, {8, 13}, {1, 7}}, c);
+        poly(p, {{8, 1}, {14, 7}, {8, 7}}, c.lighter(130));
+        icon(p);
+    });
+}
+
+QPixmap powerShield()
+{
+    return powerUp(QColor(120, 220, 255), [](QPainter &p) {
+        poly(p, {{5, 4}, {10, 4}, {10, 8}, {8, 11}, {7, 11}, {5, 8}}, Qt::white);
+        px(p, 7, 5, 8, 9, QColor(120, 220, 255).darker(130));
+    });
+}
+
+QPixmap powerRapid()
+{
+    return powerUp(QColor(255, 200, 60), [](QPainter &p) {
+        poly(p, {{8, 3}, {5, 8}, {7, 8}, {6, 12}, {10, 6}, {8, 6}, {9, 3}}, Qt::white);
+    });
+}
+
+QPixmap powerHeal()
+{
+    return powerUp(QColor(255, 90, 120), [](QPainter &p) {
+        px(p, 7, 4, 8, 10, Qt::white);
+        px(p, 5, 6, 10, 8, Qt::white);
+    });
+}
+
+QPixmap powerNuke()
+{
+    return powerUp(QColor(255, 140, 50), [](QPainter &p) {
+        oval(p, 5, 5, 6, 6, Qt::white);
+        px(p, 7, 3, 8, 4, QColor(255, 240, 180));
+        px(p, 7, 7, 8, 8, QColor(255, 140, 50).darker(150));
+    });
+}
+
 // ---- Projectiles ----------------------------------------------------------
 
 QPixmap bolt(const QColor &c, double w, double h)
@@ -461,7 +505,8 @@ QStringList names()
     return {"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
             "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
             "small", "medium", "big", "nemesis",
-            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "background"};
+            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "background",
+            "power_shield", "power_rapid", "power_heal", "power_nuke"};
 }
 
 QPixmap draw(const QString &name)
@@ -490,6 +535,10 @@ QPixmap draw(const QString &name)
     if (name == "nemesisbullet")   return nuke();
     if (name == "bossorb")         return bossOrb();
     if (name == "background")      return background();
+    if (name == "power_shield")    return powerShield();
+    if (name == "power_rapid")     return powerRapid();
+    if (name == "power_heal")      return powerHeal();
+    if (name == "power_nuke")      return powerNuke();
     return {};
 }
 

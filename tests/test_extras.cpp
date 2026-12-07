@@ -13,6 +13,9 @@
 #include "systems/Combat.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
+#include "systems/PowerUps.h"
+#include "core/Frame.h"
+#include "core/Input.h"
 
 // Tutorial, wrong-character help, endless, walk frames, music.
 class TestExtras : public QObject
@@ -119,6 +122,82 @@ private slots:
             for (int f = 0; f < 4; ++f)
                 QVERIFY(!Placeholders::draw(QString("%1@%2").arg(c).arg(f)).isNull());
         QVERIFY(Placeholders::draw("speeder@9").isNull());
+    }
+
+    void powerUpsDropEveryTenComboKills()
+    {
+        QVERIFY(!PowerUps::dropsAt(0, 14));
+        QVERIFY(PowerUps::dropsAt(14, 15));
+        QVERIFY(PowerUps::dropsAt(13, 16));
+        QVERIFY(!PowerUps::dropsAt(15, 16));
+        QVERIFY(PowerUps::dropsAt(29, 30));
+        QVERIFY(!PowerUps::dropsAt(15, 0));   // a broken combo drops nothing
+    }
+
+    void powerUpPicksFitTheSituation()
+    {
+        QRandomGenerator rng(7);
+        for (int i = 0; i < 300; ++i) {
+            QVERIFY(PowerUps::pick(rng, false, 5, 5) != PowerKind::Heal);   // nothing to heal
+            QVERIFY(PowerUps::pick(rng, false, 3, 5) != PowerKind::Nuke);   // no boss
+            QVERIFY(PowerUps::pick(rng, true, 3, 5) != PowerKind::Heal);
+        }
+    }
+
+    void shieldTakesOneHitNotEscapes()
+    {
+        Player p(Balance::playerArea(), 5, 1.0);
+        p.giveShield(PowerUps::kShieldTime);
+        p.hurt();
+        QCOMPARE(p.health(), 5);
+        QVERIFY(p.takeShieldBreak());
+        QVERIFY(!p.takeShieldBreak());
+        p.update(1.0, Frame{Input(), {}});   // past the short safety window
+        p.hurt();
+        QCOMPARE(p.health(), 4);
+        p.giveShield(PowerUps::kShieldTime);
+        p.loseHealth();             // an escape is on you: the shield doesn't cover it
+        QCOMPARE(p.health(), 3);
+        p.heal();
+        p.heal();
+        p.heal();
+        QCOMPARE(p.health(), 5);   // never above the maximum
+    }
+
+    void rapidFireShootsTwiceAsOften()
+    {
+        auto shotsIn = [](bool rapid) {
+            Player p(Balance::playerArea());
+            if (rapid)
+                p.giveRapid(PowerUps::kRapidTime);
+            Input in;
+            in.keyDown(Qt::Key_Space);
+            int shots = 0;
+            for (int i = 0; i < 120; ++i) {
+                p.update(1.0 / 60, Frame{in, {}});
+                shots += p.firedThisFrame();
+                in.endFrame();
+            }
+            return shots;
+        };
+        QVERIFY(shotsIn(true) >= shotsIn(false) * 1.6);   // about twice; frames round it down
+    }
+
+    void nukePowerUpOnlyInTheFight()
+    {
+        DifficultySettings mode = settingsFor(Difficulty::Normal);
+        mode.bossAfterKills = 0;
+        BossFight f(mode);
+        f.grantNuke();
+        QCOMPARE(f.nukes(), 0);   // waves: nothing to nuke
+        f.update(0.01, 0);
+        f.update(Balance::kBossWarningTime + 0.1, 0);
+        QCOMPARE(f.stage(), BossFight::Stage::Fight);
+        f.grantNuke();
+        QCOMPARE(f.nukes(), 2);
+        f.grantNuke();
+        QCOMPARE(f.nukes(), Balance::kMaxNukes);
+        QCOMPARE(f.charge(), 1.0);
     }
 
     void musicLoopsAreWholeBarsAndAudible()

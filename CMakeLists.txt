@@ -41,6 +41,8 @@ add_library(therange_core STATIC
     src/ui/Hud.h            src/ui/Hud.cpp
     src/systems/BossFight.h src/systems/BossFight.cpp
     src/systems/Tutorial.cpp
+    src/systems/PowerUps.cpp
+    src/entities/PowerUp.cpp
     src/entities/Boss.h     src/entities/Boss.cpp
     src/entities/Nuke.h     src/entities/Nuke.cpp
     src/entities/EnemyShot.h src/entities/EnemyShot.cpp

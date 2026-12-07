@@ -1,5 +1,6 @@
 #pragma once
 #include <QElapsedTimer>
+#include <QRandomGenerator>
 #include <QGraphicsView>
 #include <QTimer>
 #include <memory>
@@ -17,6 +18,7 @@
 class Boss;
 class Player;
 class QGraphicsRectItem;
+class QGraphicsEllipseItem;
 class Hud;
 class Overlay;
 class QGraphicsSimpleTextItem;
@@ -85,6 +87,8 @@ private:
     void react(const CombatEvents &ev);
     void endRun(bool won);
     void explodePlayer();
+    void dropPowerUp(const CombatEvents &ev);
+    void collectPowerUps();
     void updateOverlay(double dt);
     void fire();
     void spawnStepDust();
@@ -135,6 +139,9 @@ private:
     double m_hintTime = 0;          // "wrong character" help still shown
     ShipType m_hintShip = ShipType::Speeder;
     double m_wrongPopupCooldown = 0;
+    QRandomGenerator m_powerRng;
+    int m_lastChain = 0;
+    QGraphicsEllipseItem *m_shieldItem = nullptr;
     bool m_endless = false;         // after a victory: waves until you fall
     double m_endlessTime = 0;
 

@@ -20,6 +20,8 @@
 #include "fx/Particle.h"
 #include "entities/Player.h"
 #include "entities/Projectile.h"
+#include "entities/PowerUp.h"
+#include <QGraphicsEllipseItem>
 #include "fx/Dust.h"
 #include "ui/Hud.h"
 #include "ui/Overlay.h"
@@ -66,6 +68,10 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_escapeItem = m_scene.addRect(0, Balance::kSceneHeight - 220, Balance::kSceneWidth, 220, QPen(Qt::NoPen), red);
     m_escapeItem->setZValue(940);
     m_escapeItem->setOpacity(0);
+    m_shieldItem = m_scene.addEllipse(0, 0, 0, 0, QPen(PowerUps::color(PowerKind::Shield), 6),
+                                      QColor(120, 220, 255, 45));
+    m_shieldItem->setZValue(11);
+    m_shieldItem->setVisible(false);
     m_difficulty = difficultyFromKey(QSettings().value("difficulty").toString());
 
     m_timer.setTimerType(Qt::PreciseTimer);
@@ -118,6 +124,8 @@ void Game::startRun()
     m_tutorial = Tutorial(!m_bot && !m_skipToBoss && (m_forceTutorial || firstTime));
     m_forceTutorial = false;
     m_tutorialKills = 0;
+    m_powerRng = QRandomGenerator(seed ^ 0x51ed27u);
+    m_lastChain = 0;
     m_combat->setEscapesHurt(!m_tutorial.active());   // learning is free
     m_hintTime = 0;
     m_wrongPopupCooldown = 0;
@@ -230,6 +238,8 @@ void Game::tickPlaying(double dt)
         m_fight->addKills(m_score.kills - m_lastKills);
         m_lastKills = m_score.kills;
         react(ev);
+        dropPowerUp(ev);
+        collectPowerUps();
         spawnStepDust();
         if (m_boss && m_boss->isDead())
             m_boss = nullptr;   // the World deletes it in sweep()
@@ -343,6 +353,7 @@ void Game::showMenu()
     m_flash = 0;
     m_flashItem->setOpacity(0);
     m_escapeItem->setOpacity(0);
+    m_shieldItem->setVisible(false);
     setSceneRect(m_scene.sceneRect());
     fitInView(sceneRect(), Qt::KeepAspectRatio);
     m_hud->setVisible(false);
@@ -628,6 +639,13 @@ void Game::react(const CombatEvents &ev)
     m_lastMultiplier = mult;
     if (m_boss && ev.escaped > 0 && settingsFor(m_difficulty).escapeCostsHealth)
         m_boss->push(Balance::kBossEscapePush * ev.escaped);
+    const bool shieldBroke = m_player->takeShieldBreak();
+    if (shieldBroke) {
+        m_combat->ring(m_world, m_player->center(), PowerUps::color(PowerKind::Shield), 140, 2.6, 0.35);
+        m_world.add(std::make_unique<FloatingText>(m_player->center() - QPointF(0, 90), QString("BLOCKED"),
+                                                   PowerUps::color(PowerKind::Shield), 40), 13);
+        Sound::play(Sfx::Ricochet);
+    }
     // An enemy got through: make it impossible to miss.
     for (const QPointF &at : ev.escapedAt) {
         const QPointF where(qBound(80.0, at.x(), Balance::kSceneWidth - 80), Balance::kSceneHeight - 60);
@@ -682,6 +700,40 @@ void Game::react(const CombatEvents &ev)
         for (EnemyShot *o : m_world.all<EnemyShot>())
             o->kill();
         endRun(true);
+    }
+}
+
+void Game::dropPowerUp(const CombatEvents &ev)
+{
+    const int chain = m_score.combo.chain();
+    if (PowerUps::dropsAt(m_lastChain, chain) && !ev.popups.empty()) {
+        const bool fight = m_fight->stage() == BossFight::Stage::Fight;
+        const PowerKind k = PowerUps::pick(m_powerRng, fight, m_player->health(), m_player->maxHealth());
+        QPointF at = ev.popups.back().at;
+        at.setY(qMin(at.y(), Balance::kPlayerAreaTop - 100.0));
+        m_world.add(std::make_unique<PowerUp>(k, at), 12);
+        m_combat->ring(m_world, at, PowerUps::color(k), 90, 2.5, 0.35);
+    }
+    m_lastChain = chain;
+}
+
+void Game::collectPowerUps()
+{
+    for (PowerUp *u : m_world.all<PowerUp>()) {
+        if (!u->hitbox().intersects(m_player->hitbox()))
+            continue;
+        const PowerKind k = u->kind();
+        switch (k) {
+        case PowerKind::Shield: m_player->giveShield(PowerUps::kShieldTime); break;
+        case PowerKind::Rapid:  m_player->giveRapid(PowerUps::kRapidTime); break;
+        case PowerKind::Heal:   m_player->heal(); break;
+        case PowerKind::Nuke:   m_fight->grantNuke(); break;
+        }
+        u->kill();
+        m_combat->ring(m_world, m_player->center(), PowerUps::color(k), 120, 2.4, 0.3);
+        m_world.add(std::make_unique<FloatingText>(m_player->center() - QPointF(0, 110),
+                                                   QString(PowerUps::name(k)), PowerUps::color(k), 44), 13);
+        Sound::play(Sfx::Combo);
     }
 }
 
@@ -745,6 +797,20 @@ void Game::updateOverlay(double dt)
                    m_tutorial.active() ? shipColor(counterOf(m_tutorial.kind())).lighter(115) : QColor(255, 220, 90));
     else
         m_hud->tip({});
+    // Shield bubble around the player (blinks when about to run out), and the
+    // power-ups that are running, in the HUD.
+    const double shield = m_player ? m_player->shieldLeft() : 0;
+    m_shieldItem->setVisible(shield > 0 && (shield > 2 || qFloor(shield * 8) % 2 == 0));
+    if (shield > 0) {
+        const double r = qMax(m_player->size().width(), m_player->size().height()) * 0.55;
+        m_shieldItem->setRect(QRectF(m_player->center() - QPointF(r, r), QSizeF(2 * r, 2 * r)));
+    }
+    QStringList powers;
+    if (shield > 0)
+        powers << QString("SHIELD %1s").arg(qCeil(shield));
+    if (m_player && m_player->rapidLeft() > 0)
+        powers << QString("RAPID %1s").arg(qCeil(m_player->rapidLeft()));
+    m_hud->powers(powers.join("   "));
     m_wrongPopupCooldown = qMax(0.0, m_wrongPopupCooldown - dt);
     m_hintTime = qMax(0.0, m_hintTime - dt);
     if (m_hintTime > 0 && m_player && m_player->ship() != m_hintShip)

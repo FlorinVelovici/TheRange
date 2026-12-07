@@ -57,3 +57,13 @@ double BossFight::charge() const
 {
     return qBound(0.0, double(m_kills) / m_mode.killsPerNuke, 1.0);
 }
+
+void BossFight::grantNuke()
+{
+    if (m_stage != Stage::Fight)
+        return;
+    if (m_nukes < Balance::kMaxNukes)
+        ++m_nukes;
+    else
+        m_kills = m_mode.killsPerNuke;
+}

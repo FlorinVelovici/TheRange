@@ -4,6 +4,7 @@
 #include "core/Balance.h"
 #include "core/Frame.h"
 #include "core/Input.h"
+#include "systems/PowerUps.h"
 
 Player::Player(QRectF area, int health, double invulnTime)
     : m_area(area), m_maxHealth(health), m_health(health), m_invulnTime(invulnTime)
@@ -48,6 +49,12 @@ void Player::hurt()
 {
     if (isInvulnerable())
         return;
+    if (m_shield > 0) {   // the shield takes it, with a short safety window
+        m_shield = 0;
+        m_shieldBroke = true;
+        m_invuln = 0.6;
+        return;
+    }
     loseHealth();
     m_invuln = m_invulnTime;
 }
@@ -88,10 +95,12 @@ void Player::update(double dt, const Frame &frame)
 
     // Hold to keep firing at the character's rate.
     m_cooldown = qMax(0.0, m_cooldown - dt);
+    m_shield = qMax(0.0, m_shield - dt);
+    m_rapid = qMax(0.0, m_rapid - dt);
     m_fired = false;
     if (input.held(Action::Fire) && m_cooldown <= 0) {
         m_fired = true;
-        m_cooldown = Balance::weapon(m_ship).cooldown;
+        m_cooldown = Balance::weapon(m_ship).cooldown * (m_rapid > 0 ? PowerUps::kRapidFactor : 1.0);
     }
 
     m_anim.update(dt, m_velocity, speed);

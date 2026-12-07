@@ -21,6 +21,7 @@ public:
     // Minions killed by the right character during the fight.
     void addKills(int n);
     bool useNuke();                 // false if none is ready
+    void grantNuke();               // power-up: one more (or a full bar if full)
     int nukes() const { return m_nukes; }
     double charge() const;          // 0..1 towards the next nuke
 

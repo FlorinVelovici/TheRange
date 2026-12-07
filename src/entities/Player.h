@@ -1,5 +1,7 @@
 #pragma once
 #include <QRectF>
+#include <QtGlobal>
+#include <utility>
 #include "core/Types.h"
 #include "entities/Entity.h"
 #include "fx/ProceduralAnim.h"
@@ -30,6 +32,14 @@ public:
     void hurt();            // loses 1 health and blinks for a moment
     void loseHealth();      // loses 1 health without invulnerability (escaped enemy)
     void restoreHealth() { m_health = m_maxHealth; }
+    void heal() { m_health = qMin(m_maxHealth, m_health + 1); }
+
+    // Power-ups. The shield takes the next hit instead of you (not escapes).
+    void giveShield(double seconds) { m_shield = seconds; }
+    void giveRapid(double seconds) { m_rapid = seconds; }
+    double shieldLeft() const { return m_shield; }
+    double rapidLeft() const { return m_rapid; }
+    bool takeShieldBreak() { return std::exchange(m_shieldBroke, false); }   // once per break
 
 private:
     void clampToArea();
@@ -45,4 +55,7 @@ private:
     int m_health;
     double m_invulnTime;
     double m_invuln = 0;
+    double m_shield = 0;
+    double m_rapid = 0;
+    bool m_shieldBroke = false;
 };
