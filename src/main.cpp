@@ -37,6 +37,9 @@ int main(int argc, char *argv[])
     Game game;
     game.setSkipToBoss(args.contains("--boss"));   // straight to the boss, for testing
     game.setStartWithTutorial(args.contains("--tutorial"));
+    const int level = args.indexOf("--level");                // start on a later level, for testing
+    if (level >= 0 && level + 1 < args.size())
+        game.setStartLevel(args[level + 1].toInt());
     if (args.contains("--autoplay"))                // a bot plays: for demos and testing
         game.setAutoplay(0.85, 1234);
     const int diff = args.indexOf("--difficulty");

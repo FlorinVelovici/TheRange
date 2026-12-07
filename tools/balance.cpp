@@ -14,10 +14,11 @@ int main(int argc, char *argv[])
     app.setApplicationName("TheRangeBalance");
     const int runs = argc > 1 ? atoi(argv[1]) : 20;
     const double skill = argc > 2 ? atof(argv[2]) : 0.85;
+    const int level = argc > 3 ? atoi(argv[3]) : 1;   // which level to measure
     constexpr double dt = 1.0 / 60;
     constexpr double maxTime = 15 * 60;
 
-    std::printf("skill %.2f, %d runs per mode\n", skill, runs);
+    std::printf("skill %.2f, %d runs per mode, level %d\n", skill, runs, level);
     std::printf("%-7s %6s %9s %9s %9s %8s %8s\n", "mode", "won", "to boss", "reached", "run", "score", "combo");
     std::printf("        (per run: kills / escaped / ricochets)\n");
     for (int m = 0; m < kDifficultyCount; ++m) {
@@ -29,6 +30,7 @@ int main(int argc, char *argv[])
             Game game;
             game.setDifficulty(Difficulty(m));
             game.setAutoplay(skill, 1000 + r * 7919);
+            game.setStartLevel(level);
             game.startRunNow(1000 + r * 7919);
             while (!game.runOver() && game.runTime() < maxTime)
                 game.simulate(dt);

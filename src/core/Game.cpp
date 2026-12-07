@@ -97,50 +97,85 @@ void Game::start()
 
 void Game::startRun()
 {
-    m_world.clear();
-    const DifficultySettings mode = settingsFor(m_difficulty);
-    m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth, mode.invulnTime), 10);
+    m_score = {};
+    m_runTime = 0;
+    m_bossAt = -1;
+    m_level = m_startLevel;
+    m_endless = false;
+    m_endlessTime = 0;
     const quint32 seed = m_seed ? m_seed : QRandomGenerator::global()->generate();
+    startLevel(seed, ShipType::Speeder);
+    // The first run (or one chosen from the menu) starts with the tutorial.
+    const bool firstTime = !QSettings().value("tutorialDone", false).toBool();
+    m_tutorial = Tutorial(!m_bot && !m_skipToBoss && (m_forceTutorial || firstTime));
+    m_forceTutorial = false;
+    m_combat->setEscapesHurt(!m_tutorial.active());   // learning is free
+}
+
+// The mode's numbers, adjusted for the level being played.
+DifficultySettings Game::levelMode() const
+{
+    DifficultySettings mode = settingsFor(m_difficulty);
+    const LevelInfo level = levelInfo(m_level);
+    mode.enemySpeed *= level.enemySpeed;
+    mode.spawnInterval *= level.spawnInterval;
+    return mode;
+}
+
+// Sets up a level: a fresh world, player at full health, waves, then its boss.
+// The score (and run time) carry over between levels.
+void Game::startLevel(quint32 seed, ShipType ship)
+{
+    m_world.clear();
+    const DifficultySettings mode = levelMode();
+    m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth, mode.invulnTime), 10);
+    m_player->setShip(ship);
     m_spawner = std::make_unique<Spawner>(seed, mode);
     m_combat = std::make_unique<Combat>(seed ^ 0x9e3779b9u, mode);
-    m_score = {};
     DifficultySettings fightMode = mode;
     if (m_skipToBoss)
         fightMode.bossAfterKills = 0;
     m_fight = std::make_unique<BossFight>(fightMode);
     m_boss = nullptr;
-    m_lastKills = 0;
+    m_lastKills = m_score.kills;
+    m_killsOffset = m_score.kills;   // this level's kills bring its boss
+    m_score.combo.reset();
+    m_tutorial = Tutorial(false);
     m_endTimer = 0;
     m_shake = 0;
     m_flash = 0;
     m_escapeFlash = 0;
     m_hitStop = 0;
     m_nukeRequested = false;
-    m_runTime = 0;
     m_lastMultiplier = 1;
     m_lastShip = m_player->ship();
-    m_bossAt = -1;
-    // The first run (or one chosen from the menu) starts with the tutorial.
-    const bool firstTime = !QSettings().value("tutorialDone", false).toBool();
-    m_tutorial = Tutorial(!m_bot && !m_skipToBoss && (m_forceTutorial || firstTime));
-    m_forceTutorial = false;
-    m_tutorialKills = 0;
     m_powerRng = QRandomGenerator(seed ^ 0x51ed27u);
     m_lastChain = 0;
-    m_combat->setEscapesHurt(!m_tutorial.active());   // learning is free
     m_hintTime = 0;
     m_wrongPopupCooldown = 0;
-    m_endless = false;
-    m_endlessTime = 0;
+    m_levelTime = 0;
+
+    const LevelInfo level = levelInfo(m_level);
+    m_background = Art::get(level.background).pixmap;
+    resetCachedContent();   // the background is cached by the view
     m_overlay->hide();
     m_hud->setVisible(true);
     m_hud->reset(mode.playerHealth, mode.name);
+    m_hud->setBossName(level.bossName);
     m_hud->banner({});
     m_hud->tip({});
     m_hud->hint({});
     Sound::playMusic(Music::Main);
     m_input.clear();
+    m_clock.restart();
     m_screen = Screen::Playing;
+}
+
+void Game::startNextLevel()
+{
+    const ShipType ship = m_player->ship();
+    ++m_level;
+    startLevel(QRandomGenerator::global()->generate(), ship);
 }
 
 void Game::tick()
@@ -171,6 +206,7 @@ void Game::tickPlaying(double dt)
         }
     } else {
         m_runTime += dt;
+        m_levelTime += dt;
     }
 
     driveBot(dt);
@@ -221,7 +257,7 @@ void Game::tickPlaying(double dt)
         fire();
         fireNuke();
         const bool waves = m_fight->stage() == BossFight::Stage::Waves;
-        if (m_fight->update(dt, m_score.kills - m_tutorialKills))
+        if (m_fight->update(dt, m_score.kills - m_killsOffset))
             spawnBoss();
         if (waves && m_fight->stage() == BossFight::Stage::Warning) {
             Sound::play(Sfx::BossWarning);
@@ -337,6 +373,7 @@ void Game::activate(int option)
     case OptRestart:      startRun(); break;
     case OptTutorial:     m_forceTutorial = true; startRun(); break;
     case OptEndless:      startEndless(); break;
+    case OptNextLevel:    startNextLevel(); break;
     case OptMode:         setDifficulty(Difficulty((int(m_difficulty) + 1) % kDifficultyCount));
                           m_menu.setLabel(OptMode, modeLabel());
                           m_overlay->refresh(m_menu);
@@ -574,7 +611,12 @@ void Game::showEnd()
     lines << QString("Best combo %1    Time %2").arg(run.bestCombo).arg(formatTime(run.time));
     if (m_endless)
         lines << QString("Lasted %1 in endless").arg(formatTime(m_endlessTime));
+    else if (won)
+        lines << (m_level < kLevelCount ? QString("Level %1 of %2 cleared").arg(m_level).arg(kLevelCount)
+                                        : QString("Every level cleared!"));
     std::vector<MenuModel::Option> options;
+    if (won && m_level < kLevelCount)
+        options.push_back({OptNextLevel, QString("Next level: %1").arg(levelInfo(m_level + 1).name)});
     if (won)
         options.push_back({OptEndless, "Keep going: endless"});
     options.push_back({OptRestart, "Play again"});
@@ -623,7 +665,7 @@ void Game::fire()
 
 void Game::spawnEnemies(double dt)
 {
-    double speed = settingsFor(m_difficulty).enemySpeed;
+    double speed = levelMode().enemySpeed;
     if (m_endless)
         speed *= 1.0 + qMin(Balance::kEndlessMaxSpeedUp, m_endlessTime / Balance::kEndlessRampTime);
     for (auto s : m_spawner->update(dt)) {
@@ -646,7 +688,9 @@ void Game::spawnBoss()
     const DifficultySettings mode = settingsFor(m_difficulty);
     QRandomGenerator rng(quint32(m_score.points) * 2654435761u + quint32(m_runTime * 1000));
     const double x = 400 + rng.bounded(1120);
-    m_boss = m_world.add(std::make_unique<Boss>(mode.bossNukes, mode, rng.generate(), x), 7);
+    const LevelInfo level = levelInfo(m_level);
+    m_boss = m_world.add(std::make_unique<Boss>(mode.bossNukes, levelMode(), rng.generate(), x, level.bossVariant,
+                                                QString(level.bossSprite)), 7);
     m_shake = 10;
     m_bossAt = m_runTime;
     m_combat->setEscapesHurt(false);
@@ -656,7 +700,7 @@ void Game::runBoss()
 {
     if (!m_boss || m_boss->isDead())
         return;
-    const double speed = settingsFor(m_difficulty).enemySpeed;
+    const double speed = levelMode().enemySpeed;
     m_boss->setMinionCount(int(m_world.all<Enemy>().size()));
     for (const auto &s : m_boss->takeSummons())
         m_world.add(std::make_unique<Enemy>(s.kind, s.at, makePattern(s.kind, s.random01, speed)), 8);
@@ -779,7 +823,7 @@ void Game::react(const CombatEvents &ev)
     if (m_tutorial.active()) {
         for (int i = 0; i < ev.kills; ++i)
             m_tutorial.kill();
-        m_tutorialKills += ev.kills;
+        m_killsOffset += ev.kills;
     }
     // Wrong character: say which one would have worked, right where it happened.
     if (!ev.wrongShots.empty()) {
@@ -905,6 +949,8 @@ void Game::updateOverlay(double dt)
         const bool line = m_player->health() > 0;
         m_hud->banner("GAME OVER", line ? "the boss reached the line" : QString("score %1").arg(m_score.points),
                       QColor(255, 80, 100));
+    } else if (stage == BossFight::Stage::Waves && m_level > 1 && m_levelTime < Balance::kLevelBannerTime) {
+        m_hud->banner(QString("LEVEL %1").arg(m_level), levelInfo(m_level).name, QColor(140, 220, 255));
     } else if (stage == BossFight::Stage::Endless && m_endlessTime < 2.5) {
         m_hud->banner("ENDLESS", "health restored - how long can you last?", QColor(255, 220, 90));
     } else {

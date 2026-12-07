@@ -200,6 +200,12 @@ void Hud::powers(const QString &text)
         m_powers->setText(text);
 }
 
+void Hud::setBossName(const QString &name)
+{
+    m_bossName->setText(name);
+    m_bossName->setPos(960 - m_bossName->boundingRect().width() / 2, 14);
+}
+
 void Hud::setVisible(bool on)
 {
     m_root->setVisible(on);

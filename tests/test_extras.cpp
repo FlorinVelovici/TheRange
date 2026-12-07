@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <cmath>
 #include "art/Placeholders.h"
 #include "core/Balance.h"
 #include "core/Difficulty.h"
@@ -13,6 +14,8 @@
 #include "systems/Combat.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
+#include "entities/Boss.h"
+#include "core/Level.h"
 #include "systems/PowerUps.h"
 #include "core/Frame.h"
 #include "core/Input.h"
@@ -198,6 +201,36 @@ private slots:
         f.grantNuke();
         QCOMPARE(f.nukes(), Balance::kMaxNukes);
         QCOMPARE(f.charge(), 1.0);
+    }
+
+    void wardenFiresRingsWithAGapAtYou()
+    {
+        const DifficultySettings mode = settingsFor(Difficulty::Normal);
+        Boss b(6, mode, 5, 960, 2, "warden");
+        b.hit();
+        b.hit();   // phase 2: it attacks
+        QCOMPARE(b.phase(), 2);
+        Input in;
+        const QPointF player(960, 950);
+        std::vector<Boss::Shot> shots;
+        for (int i = 0; i < 60 * 30 && shots.empty(); ++i) {
+            b.update(1.0 / 60, Frame{in, player});
+            shots = b.takeShots();
+        }
+        QVERIFY(shots.size() >= size_t(Balance::kWardenRing - 2));
+        for (const auto &s : shots) {   // nothing flies straight at the player
+            const QPointF to = player - s.from;
+            const double aim = qAtan2(to.y(), to.x()), a = qAtan2(s.velocity.y(), s.velocity.x());
+            QVERIFY(qAbs(std::remainder(a - aim, 2 * M_PI)) >= qDegreesToRadians(Balance::kWardenGap) - 1e-6);
+        }
+    }
+
+    void levelTwoIsHarder()
+    {
+        QCOMPARE(kLevelCount, 2);
+        QVERIFY(levelInfo(2).enemySpeed > levelInfo(1).enemySpeed);
+        QVERIFY(levelInfo(2).spawnInterval < levelInfo(1).spawnInterval);
+        QCOMPARE(levelInfo(2).bossVariant, 2);
     }
 
     void musicLoopsAreWholeBarsAndAudible()

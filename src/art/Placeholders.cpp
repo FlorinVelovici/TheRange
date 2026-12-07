@@ -333,6 +333,34 @@ QPixmap bossEnemy()
     });
 }
 
+// The Warden (level 2): a cyclops eye inside an ice crystal, ringed by shards.
+QPixmap wardenEnemy()
+{
+    return pixelArt(96, 4, [](QPainter &p) {
+        const QColor ice(120, 200, 236), iceLit(200, 240, 255), iceDk(50, 110, 160), deep(24, 50, 90);
+        for (int i = 0; i < 8; ++i) {                                    // shards around it
+            const double a = i * M_PI / 4 + M_PI / 8;
+            const QPoint c(48 + qRound(qCos(a) * 40), 46 + qRound(qSin(a) * 36));
+            const QPoint t(48 + qRound(qCos(a) * 47), 46 + qRound(qSin(a) * 44));
+            const QPoint l(c.x() + qRound(qCos(a + 1.6) * 5), c.y() + qRound(qSin(a + 1.6) * 5));
+            const QPoint r(c.x() + qRound(qCos(a - 1.6) * 5), c.y() + qRound(qSin(a - 1.6) * 5));
+            poly(p, {t, l, r}, i % 2 ? iceDk : ice);
+        }
+        poly(p, {{48, 6}, {76, 24}, {80, 60}, {48, 88}, {16, 60}, {20, 24}}, iceDk);   // crystal
+        poly(p, {{48, 6}, {76, 24}, {72, 56}, {48, 44}}, ice);
+        poly(p, {{48, 6}, {20, 24}, {24, 56}, {48, 44}}, iceLit);
+        poly(p, {{24, 56}, {48, 44}, {72, 56}, {48, 84}}, iceDk.darker(120));
+        px(p, 30, 18, 33, 21, Qt::white);                                 // glints
+        px(p, 64, 26, 65, 29, Qt::white);
+        oval(p, 30, 32, 36, 28, deep);                                    // the eye
+        oval(p, 33, 34, 30, 24, QColor(250, 250, 255));
+        oval(p, 41, 37, 14, 18, QColor(230, 40, 90));                     // iris
+        oval(p, 45, 41, 6, 10, kInk);                                     // pupil
+        px(p, 43, 39, 44, 40, Qt::white);
+        px(p, 30, 32, 66, 33, deep);                                      // brow
+    });
+}
+
 // ---- Power-ups: a gem with an icon, 16x16 at 6x ------------------------
 
 QPixmap powerUp(const QColor &c, const std::function<void(QPainter &)> &icon)
@@ -418,50 +446,104 @@ double ridge(double x, double seed, double base, double amp)
                          + 0.15 * qSin(x * 0.031 + seed * 3.7));
 }
 
-QPixmap smoothBackground()
+// The colours (and a few shapes) of one place.
+struct Scenery
 {
-    return canvas(1920, 1080, [](QPainter &p) {
+    QColor sky[3];
+    QColor moon, crater, smallMoon;
+    QColor mountains[3];
+    QColor ground[2];
+    QColor blobs[2];
+    double ridgeSeed;
+    bool aurora;
+};
+
+const Scenery kRange{{{34, 20, 58}, {92, 56, 104}, {150, 98, 130}},
+                     {236, 210, 220}, {200, 160, 185}, {236, 210, 220, 220},
+                     {{128, 92, 128}, {96, 66, 104}, {74, 52, 84}},
+                     {{122, 58, 80}, {160, 80, 90}},
+                     {{184, 96, 100, 160}, {90, 46, 70, 140}},
+                     1.3, false};
+
+const Scenery kFrozen{{{8, 20, 44}, {26, 62, 96}, {80, 140, 168}},
+                      {214, 238, 248}, {168, 204, 222}, {190, 220, 255, 220},
+                      {{70, 112, 146}, {48, 86, 118}, {34, 64, 92}},
+                      {{120, 160, 182}, {170, 206, 222}},
+                      {{214, 236, 246, 170}, {80, 116, 140, 150}},
+                      4.1, true};
+
+QPixmap smoothBackground(const Scenery &sc)
+{
+    return canvas(1920, 1080, [&sc](QPainter &p) {
         QLinearGradient sky(0, 0, 0, 760);
-        sky.setColorAt(0, QColor(34, 20, 58));
-        sky.setColorAt(0.6, QColor(92, 56, 104));
-        sky.setColorAt(1, QColor(150, 98, 130));
+        sky.setColorAt(0, sc.sky[0]);
+        sky.setColorAt(0.6, sc.sky[1]);
+        sky.setColorAt(1, sc.sky[2]);
         p.fillRect(0, 0, 1920, 760, sky);
 
         quint32 s = 1234567;
         auto rnd = [&s] { s = s * 1664525u + 1013904223u; return (s >> 8) / double(1 << 24); };
         p.setPen(Qt::NoPen);
 
+        if (sc.aurora) {
+            // green-blue curtains across the sky
+            for (int band = 0; band < 3; ++band) {
+                QPainterPath a;
+                const double base = 150 + band * 70;
+                a.moveTo(0, base);
+                for (int x = 0; x <= 1920; x += 16)
+                    a.lineTo(x, base + 50 * qSin(x * 0.004 + band * 1.7) + 20 * qSin(x * 0.013 + band));
+                for (int x = 1920; x >= 0; x -= 16)
+                    a.lineTo(x, base + 90 + 50 * qSin(x * 0.004 + band * 1.7 + 0.4));
+                a.closeSubpath();
+                QLinearGradient g(0, base - 50, 0, base + 140);
+                g.setColorAt(0, QColor(120, 255, 200, 0));
+                g.setColorAt(0.4, QColor(110, 255, 190, band == 1 ? 90 : 60));
+                g.setColorAt(1, QColor(80, 160, 255, 0));
+                p.setBrush(g);
+                p.drawPath(a);
+            }
+        }
+
         // two moons
-        p.setBrush(QColor(236, 210, 220));
-        p.drawEllipse(QPointF(520, 300), 130, 130);
-        p.setBrush(QColor(200, 160, 185));
+        p.setBrush(sc.moon);
+        p.drawEllipse(QPointF(sc.aurora ? 1420 : 520, 300), 130, 130);
+        p.setBrush(sc.crater);
+        const double mx = sc.aurora ? 900 : 0;
         for (QPointF crater : {QPointF(480, 260), QPointF(570, 340), QPointF(530, 380), QPointF(450, 330)})
-            p.drawEllipse(crater, 18, 18);
-        p.setBrush(QColor(236, 210, 220, 220));
-        p.drawEllipse(QPointF(1140, 420), 56, 56);
+            p.drawEllipse(crater + QPointF(mx, 0), 18, 18);
+        p.setBrush(sc.smallMoon);
+        p.drawEllipse(QPointF(sc.aurora ? 640 : 1140, 420), 56, 56);
 
         // three mountain layers, far to near
-        const QColor layers[] = {QColor(128, 92, 128), QColor(96, 66, 104), QColor(74, 52, 84)};
         for (int l = 0; l < 3; ++l) {
             QPainterPath m;
             m.moveTo(0, 1080);
             for (int x = 0; x <= 1920; x += 8)
-                m.lineTo(x, ridge(x, 1.3 + l * 2.7, 520 + l * 80, 90 - l * 15));
+                m.lineTo(x, ridge(x, sc.ridgeSeed + l * 2.7, 520 + l * 80, 90 - l * 15));
             m.lineTo(1920, 1080);
             m.closeSubpath();
-            p.setBrush(layers[l]);
+            p.setBrush(sc.mountains[l]);
             p.drawPath(m);
+            if (sc.aurora && l == 0) {   // snow caps on the far range
+                p.setBrush(QColor(230, 244, 252, 200));
+                for (int x = 0; x <= 1920; x += 8) {
+                    const double y = ridge(x, sc.ridgeSeed, 520, 90);
+                    if (y < 470)
+                        p.drawRect(QRectF(x, y, 8, (470 - y) * 0.6));
+                }
+            }
         }
 
         // ground
         QLinearGradient ground(0, 740, 0, 1080);
-        ground.setColorAt(0, QColor(122, 58, 80));
-        ground.setColorAt(1, QColor(160, 80, 90));
+        ground.setColorAt(0, sc.ground[0]);
+        ground.setColorAt(1, sc.ground[1]);
         p.fillRect(0, 740, 1920, 340, ground);
         for (int i = 0; i < 70; ++i) {
             const double y = 760 + rnd() * 300;
             const double w = 40 + rnd() * 160;
-            p.setBrush(rnd() < 0.5 ? QColor(184, 96, 100, 160) : QColor(90, 46, 70, 140));
+            p.setBrush(rnd() < 0.5 ? sc.blobs[0] : sc.blobs[1]);
             p.drawEllipse(QPointF(rnd() * 1920, y), w, w * 0.12);
         }
     });
@@ -470,10 +552,10 @@ QPixmap smoothBackground()
 // The same landscape as pixel art: drawn smooth, shrunk to a quarter, its
 // colours stepped (banding, like a limited palette), stars added as single
 // pixels, then blown up with hard edges.
-QPixmap background()
+QPixmap background(const Scenery &sc = kRange)
 {
     constexpr int k = 4, w = 1920 / k, h = 1080 / k;
-    QImage img = smoothBackground().toImage().scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+    QImage img = smoothBackground(sc).toImage().scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                      .convertToFormat(QImage::Format_RGB32);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -505,7 +587,7 @@ QStringList names()
     return {"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
             "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
             "small", "medium", "big", "nemesis",
-            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "background",
+            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "background", "background2", "warden",
             "power_shield", "power_rapid", "power_heal", "power_nuke"};
 }
 
@@ -535,6 +617,8 @@ QPixmap draw(const QString &name)
     if (name == "nemesisbullet")   return nuke();
     if (name == "bossorb")         return bossOrb();
     if (name == "background")      return background();
+    if (name == "background2")     return background(kFrozen);
+    if (name == "warden")          return wardenEnemy();
     if (name == "power_shield")    return powerShield();
     if (name == "power_rapid")     return powerRapid();
     if (name == "power_heal")      return powerHeal();

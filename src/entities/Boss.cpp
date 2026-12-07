@@ -1,17 +1,18 @@
 #include "entities/Boss.h"
 #include <QtMath>
 #include <algorithm>
+#include <cmath>
 #include "core/Balance.h"
 #include "core/Frame.h"
 #include "art/Art.h"
 
 using namespace Balance;
 
-Boss::Boss(int hp, const DifficultySettings &mode, quint32 seed, double startX)
-    : m_mode(mode), m_rng(seed), m_hp(hp), m_maxHp(hp)
+Boss::Boss(int hp, const DifficultySettings &mode, quint32 seed, double startX, int variant, const QString &sprite)
+    : m_mode(mode), m_variant(variant), m_sprite(sprite), m_rng(seed), m_hp(hp), m_maxHp(hp)
 {
     const auto stats = enemy(EnemyKind::Boss);
-    setSprite(stats.sprite, stats.size);
+    setSprite(m_sprite, stats.size);
     m_center = {startX, -m_size.height() / 2};
     m_baseY = m_center.y();
     m_pos = m_center - QPointF(m_size.width() / 2, m_size.height() / 2);
@@ -70,10 +71,12 @@ void Boss::summon()
     // Phases 1-2: a pair of one colour, so the right character is obvious.
     // Phase 3: three mixed ones.
     const int p = phase();
-    const int count = p == 3 ? 3 : 2;
+    // The Warden mixes from phase 2 on.
+    const bool mixed = p == 3 || (m_variant == 2 && p == 2);
+    const int count = mixed ? 3 : 2;
     const EnemyKind same = nextKind();
     for (int i = 0; i < count; ++i) {
-        const EnemyKind k = p == 3 ? nextKind() : same;
+        const EnemyKind k = mixed ? nextKind() : same;
         const double dx = (i - (count - 1) / 2.0) * 150;
         const double x = qBound(kSpawnMargin, m_center.x() + dx, kSceneWidth - kSpawnMargin);
         m_summons.push_back({k, {x, m_center.y() + m_size.height() * 0.45}, m_rng.generateDouble()});
@@ -87,6 +90,20 @@ void Boss::fire(QPointF target)
     const double len = qSqrt(d.x() * d.x() + d.y() * d.y());
     d = len > 0 ? d / len : QPointF(0, 1);
     const double speed = kBossOrbSpeed * m_mode.enemySpeed;
+    if (m_variant == 2) {
+        // A ring of orbs with a gap aimed at you: dodge into the gap.
+        const int count = phase() < 3 ? kWardenRing : kWardenRing + 4;
+        const double aim = qAtan2(d.y(), d.x());
+        for (int i = 0; i < count; ++i) {
+            const double a = aim + M_PI * 2 * (i + 0.5) / count;
+            if (qAbs(std::remainder(a - aim, 2 * M_PI)) < qDegreesToRadians(kWardenGap))
+                continue;
+            m_shots.push_back({from, QPointF(qCos(a), qSin(a)) * speed});
+        }
+        if (phase() == 3)   // and one straight at you, slower
+            m_shots.push_back({from, d * speed * 0.8});
+        return;
+    }
     if (phase() < 3) {
         m_shots.push_back({from, d * speed});
         return;
@@ -116,7 +133,7 @@ void Boss::update(double dt, const Frame &frame)
         m_baseY = qMin(m_baseY, kBossLimitY);
 
         const int p = phase();
-        const double speed = kBossSweepSpeed * (p == 3 ? kBossRageSpeed : 1.0);
+        const double speed = kBossSweepSpeed * (p == 3 ? kBossRageSpeed : 1.0) * (m_variant == 2 ? 1.15 : 1.0);
 
         // Smooth zig-zag: turn after a random leg or at the margins.
         m_leg -= dt;
@@ -175,8 +192,8 @@ void Boss::update(double dt, const Frame &frame)
         m_white = white;
         const auto stats = enemy(EnemyKind::Boss);
         if (white)
-            setSprite(Art::whiteOf(Art::get(stats.sprite).pixmap), stats.size);
+            setSprite(Art::whiteOf(Art::get(m_sprite).pixmap), stats.size);
         else
-            setSprite(stats.sprite, stats.size);
+            setSprite(m_sprite, stats.size);
     }
 }

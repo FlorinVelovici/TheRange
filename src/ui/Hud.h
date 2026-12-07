@@ -27,6 +27,7 @@ public:
     // Boss fight: health in segments (one per nuke) and how close it is
     // to the line. Hidden while bossMaxHp is 0.
     void updateBoss(int bossHp, int bossMaxHp, double descent01);
+    void setBossName(const QString &name);
     // Nukes ready and the charge towards the next one. Hidden if !visible.
     void updateNuke(bool visible, int nukes, double charge01, const QString &key = "SHIFT");
     // Big centred text ("BOSS INCOMING", "VICTORY", ...). Empty hides it.

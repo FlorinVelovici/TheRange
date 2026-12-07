@@ -17,7 +17,9 @@ public:
     struct Shot { QPointF from; QPointF velocity; };
     struct Summon { EnemyKind kind; QPointF at; double random01; };
 
-    Boss(int hp, const DifficultySettings &mode, quint32 seed, double startX = 960);
+    // variant 1: Nemesis; 2: the Warden (level 2), which fires rings of orbs.
+    Boss(int hp, const DifficultySettings &mode, quint32 seed, double startX = 960,
+         int variant = 1, const QString &sprite = "nemesis");
 
     void update(double dt, const Frame &frame) override;
 
@@ -46,6 +48,8 @@ private:
     EnemyKind nextKind();
 
     DifficultySettings m_mode;
+    int m_variant = 1;
+    QString m_sprite;
     QRandomGenerator m_rng;
     int m_hp, m_maxHp;
     QPointF m_center;

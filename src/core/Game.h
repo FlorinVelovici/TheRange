@@ -7,6 +7,7 @@
 #include <optional>
 #include "core/Difficulty.h"
 #include "core/Input.h"
+#include "core/Level.h"
 #include "core/World.h"
 #include "systems/BossFight.h"
 #include "systems/Combat.h"
@@ -36,6 +37,7 @@ public:
     void start();                       // opens the main menu (or the boss with --boss)
     void setDifficulty(Difficulty d);   // remembered between runs
     void setSkipToBoss(bool on) { m_skipToBoss = on; }   // --boss: for testing
+    void setStartLevel(int level) { m_startLevel = qBound(1, level, kLevelCount); }   // --level
     void setStartWithTutorial(bool on) { m_forceTutorial = m_tutorialAtStart = on; }   // --tutorial
     // --autoplay: a Bot plays (skill 0..1). Runs with a bot are not recorded.
     void setAutoplay(double skill, quint32 seed);
@@ -67,7 +69,7 @@ private:
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
-                  OptKeyNext, OptResetKeys };
+                  OptKeyNext, OptResetKeys, OptNextLevel };
 
     void tick();
     void tickPlaying(double dt);
@@ -85,6 +87,9 @@ private:
     void resume();
     void showEnd();
     void startEndless();
+    void startLevel(quint32 seed, ShipType ship);
+    void startNextLevel();
+    DifficultySettings levelMode() const;
     QString modeLabel() const;
     void driveBot(double dt);
     void spawnEnemies(double dt);
@@ -142,7 +147,7 @@ private:
     Tutorial m_tutorial;
     bool m_forceTutorial = false;   // chosen from the menu
     bool m_tutorialAtStart = false;
-    int m_tutorialKills = 0;        // don't count towards the boss
+    int m_killsOffset = 0;        // don't count towards the boss
     double m_hintTime = 0;          // "wrong character" help still shown
     ShipType m_hintShip = ShipType::Speeder;
     double m_wrongPopupCooldown = 0;
@@ -150,6 +155,9 @@ private:
     int m_lastChain = 0;
     QGraphicsEllipseItem *m_shieldItem = nullptr;
     std::optional<Action> m_waitingKey;   // Settings: the action being remapped
+    int m_level = 1;
+    int m_startLevel = 1;
+    double m_levelTime = 0;
     bool m_endless = false;         // after a victory: waves until you fall
     double m_endlessTime = 0;
 
