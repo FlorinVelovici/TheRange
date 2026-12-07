@@ -18,6 +18,13 @@ struct Sprite
 
 const Sprite &get(const QString &name);
 
+// Colour-blind help: a white symbol on everything that belongs to a colour
+// (triangle = Speeder / small enemies, square = Bomber / medium, circle =
+// Destroyer / big, and the orbs each one absorbs). Changes the sprites made after it.
+void setSymbols(bool on);
+bool symbols();
+QString cacheTag();   // "" or "#sym": part of every cache key built on get()
+
 // The sprite at exactly `size`, with a coloured outline around its shape:
 // every enemy wears the colour of the character that destroys it, also when
 // the art itself (like the 2019 images) doesn't. Cached.

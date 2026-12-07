@@ -76,6 +76,14 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_shieldItem->setVisible(false);
     m_difficulty = difficultyFromKey(QSettings().value("difficulty").toString());
     loadBindings();
+    {
+        QSettings settings;
+        Art::setSymbols(settings.value("symbols", false).toBool());
+        m_speedPercent = settings.value("gameSpeed", 100).toInt();
+        if (m_speedPercent != 85 && m_speedPercent != 70)
+            m_speedPercent = 100;
+        m_shakeOn = settings.value("shake", true).toBool();
+    }
 
     m_timer.setTimerType(Qt::PreciseTimer);
     m_timer.setInterval(1000 / Balance::kTargetFps);
@@ -206,7 +214,8 @@ void Game::leaveDaily()
 
 void Game::tick()
 {
-    const double dt = qMin(m_clock.restart() / 1000.0, Balance::kMaxFrameDt);
+    const double real = qMin(m_clock.restart() / 1000.0, Balance::kMaxFrameDt);
+    const double dt = m_screen == Screen::Playing && !m_bot ? real * m_speedPercent / 100.0 : real;
     m_time += dt;
     applyTouch();
     if (m_screen == Screen::Playing)

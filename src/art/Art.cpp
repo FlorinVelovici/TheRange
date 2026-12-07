@@ -26,10 +26,48 @@ QString originalAlias(const QString &name)
 
 namespace Art {
 
+namespace {
+bool g_symbols = false;
+
+// Which colour group a sprite belongs to (-1: none).
+int symbolGroup(const QString &name)
+{
+    const QString base = name.section('@', 0, 0);
+    if (base == "speeder" || base == "small" || base == "orb_speeder")       return 0;
+    if (base == "bomber" || base == "medium" || base == "orb_bomber")        return 1;
+    if (base == "destroyer" || base == "big" || base == "orb_destroyer")     return 2;
+    return -1;
+}
+
+QPixmap withSymbol(const QPixmap &in, int group)
+{
+    QPixmap out = in;
+    QPainter p(&out);
+    p.setRenderHint(QPainter::Antialiasing);
+    const double b = qMax(12.0, qMin(out.width(), out.height()) * 0.36);
+    const QRectF r(out.width() - b - b * 0.08, b * 0.08, b, b);
+    p.setPen(QPen(QColor(10, 10, 20), b * 0.16, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::white);
+    const QRectF in2 = r.adjusted(b * 0.12, b * 0.12, -b * 0.12, -b * 0.12);
+    switch (group) {
+    case 0: p.drawPolygon(QPolygonF({QPointF(in2.center().x(), in2.top()), in2.bottomRight(), in2.bottomLeft()})); break;
+    case 1: p.drawRect(in2.adjusted(b * 0.05, b * 0.05, -b * 0.05, -b * 0.05)); break;
+    default: p.drawEllipse(in2); break;
+    }
+    return out;
+}
+} // namespace
+
+void setSymbols(bool on) { g_symbols = on; }
+bool symbols() { return g_symbols; }
+QString cacheTag() { return g_symbols ? QStringLiteral("#sym") : QString(); }
+
 const Sprite &get(const QString &name)
 {
     static QHash<QString, Sprite> cache;
-    auto it = cache.find(name);
+    const int group = g_symbols ? symbolGroup(name) : -1;
+    const QString key = group >= 0 ? name + cacheTag() : name;
+    auto it = cache.find(key);
     if (it != cache.end())
         return *it;
 
@@ -44,7 +82,9 @@ const Sprite &get(const QString &name)
     } else {
         s.pixmap = Placeholders::draw(name);
     }
-    return *cache.insert(name, s);
+    if (group >= 0 && !s.pixmap.isNull())
+        s.pixmap = withSymbol(s.pixmap, group);
+    return *cache.insert(key, s);
 }
 
 QPixmap whiteOf(const QPixmap &pixmap)
@@ -66,7 +106,8 @@ QPixmap whiteOf(const QPixmap &pixmap)
 QPixmap outlined(const QString &name, const QColor &color, QSize size)
 {
     static QHash<QString, QPixmap> cache;
-    const QString key = QString("%1|%2|%3x%4").arg(name).arg(color.rgba()).arg(size.width()).arg(size.height());
+    const QString key = QString("%1|%2|%3x%4%5").arg(name).arg(color.rgba()).arg(size.width()).arg(size.height())
+                            .arg(cacheTag());
     if (auto it = cache.find(key); it != cache.end())
         return *it;
 

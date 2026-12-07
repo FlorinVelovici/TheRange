@@ -75,7 +75,7 @@ private:
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
-                  OptKeyNext, OptResetKeys, OptNextLevel, OptDaily };
+                  OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake };
 
     void tick();
     void tickPlaying(double dt);
@@ -168,6 +168,10 @@ private:
     void applyTouch();
     void releaseTouch();
     QString pressText(ShipType ship) const;   // "press 1" or "tap the cyan button"
+    // Accessibility (Settings).
+    int m_speedPercent = 100;     // game speed while playing: 100, 85 or 70
+    bool m_shakeOn = true;
+    void changeAccessibility(int option, int step);
     std::optional<Action> m_waitingKey;   // Settings: the action being remapped
     // Daily challenge: fixed seed of the day, Normal mode, its own best score.
     bool m_daily = false;

@@ -77,6 +77,8 @@ void Game::tickMenu()
         const int id = m_menu.selectedId();
         if (step != 0 && id == OptMusicVolume)
             Sound::setMusicVolume(Sound::musicVolume() + step);
+        if (step != 0 && (id == OptSymbols || id == OptSpeed || id == OptShake))
+            changeAccessibility(id, step);
         if (step != 0 && id == OptEffectsVolume) {
             Sound::setEffectsVolume(Sound::effectsVolume() + step);
             Sound::play(Sfx::ShootBomber);   // hear the new level
@@ -129,6 +131,12 @@ void Game::activate(int option)
                           m_overlay->refresh(m_menu);
                           break;
     case OptEffectsVolume: Sound::setEffectsVolume(Sound::effectsVolume() >= 10 ? 0 : Sound::effectsVolume() + 1);
+                          m_menu.setLabel(option, settingsLabel(option));
+                          m_overlay->refresh(m_menu);
+                          break;
+    case OptSymbols:
+    case OptSpeed:
+    case OptShake:        changeAccessibility(option, 1);
                           m_menu.setLabel(option, settingsLabel(option));
                           m_overlay->refresh(m_menu);
                           break;
@@ -252,6 +260,31 @@ void Game::loadBindings()
     }
 }
 
+void Game::changeAccessibility(int option, int step)
+{
+    QSettings settings;
+    switch (option) {
+    case OptSymbols:
+        Art::setSymbols(!Art::symbols());
+        settings.setValue("symbols", Art::symbols());
+        break;
+    case OptSpeed: {
+        static const int kSpeeds[] = {70, 85, 100};
+        int i = m_speedPercent == 70 ? 0 : m_speedPercent == 85 ? 1 : 2;
+        i = (i + (step > 0 ? 1 : 2)) % 3;
+        m_speedPercent = kSpeeds[i];
+        settings.setValue("gameSpeed", m_speedPercent);
+        break;
+    }
+    case OptShake:
+        m_shakeOn = !m_shakeOn;
+        settings.setValue("shake", m_shakeOn);
+        break;
+    default:
+        break;
+    }
+}
+
 QString Game::settingsLabel(int option) const
 {
     auto volume = [](const char *what, int v) {
@@ -268,6 +301,9 @@ QString Game::settingsLabel(int option) const
     case OptKeyNuke:       return key("Nuke", Action::Nuke, option);
     case OptKeyPrev:       return key("Previous character", Action::PrevShip, option);
     case OptKeyNext:       return key("Next character", Action::SwitchShip, option);
+    case OptSymbols:       return QString("Colour-blind symbols:   <  %1  >").arg(Art::symbols() ? "On" : "Off");
+    case OptSpeed:         return QString("Game speed:   <  %1%  >").arg(m_speedPercent);
+    case OptShake:         return QString("Screen shake:   <  %1  >").arg(m_shakeOn ? "On" : "Off");
     default:               return {};
     }
 }
@@ -277,13 +313,14 @@ void Game::showSettings()
     m_screen = Screen::Settings;
     m_waitingKey.reset();
     std::vector<MenuModel::Option> options;
-    for (int id : {OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev, OptKeyNext})
+    for (int id : {OptMusicVolume, OptEffectsVolume, OptSymbols, OptSpeed, OptShake,
+                   OptKeyFire, OptKeyNuke, OptKeyPrev, OptKeyNext})
         options.push_back({id, settingsLabel(id)});
     options.push_back({OptResetKeys, "Reset controls"});
     options.push_back({OptBack, "Back"});
     m_menu = MenuModel(std::move(options));
     const QString help = Sound::available()
-        ? "A / D changes the volume. Enter on a control, then press the new key.\n"
+        ? "A / D changes a value. Enter on a control, then press the new key.\n"
           "Moving, 1 / 2 / 3 and the menus keep their keys."
         : "Enter on a control, then press the new key.\n"
           "Moving, 1 / 2 / 3 and the menus keep their keys. (No sound in this build.)";

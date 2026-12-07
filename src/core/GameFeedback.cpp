@@ -238,7 +238,7 @@ void Game::updateOverlay(double dt)
     m_escapeFlash = qMax(0.0, m_escapeFlash - dt);
     m_escapeItem->setOpacity(m_escapeFlash / 0.45);
     m_shake *= qExp(-7.0 * dt);
-    if (m_shake < 0.5)
+    if (m_shake < 0.5 || !m_shakeOn)
         m_shake = 0;
     auto *rng = QRandomGenerator::global();
     const QPointF offset = m_shake > 0 ? QPointF((rng->generateDouble() * 2 - 1) * m_shake,

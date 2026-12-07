@@ -47,6 +47,7 @@ The original 2019 version is kept at the tag [`original-2019`](../../tree/origin
 | Difficulty (main menu) | `A` / `D`, or `1` / `2` / `3` |
 | Sound and music on / off | `M` |
 | Volume, remap fire / nuke / switch | main menu → Settings |
+| Colour-blind symbols, game speed (100 / 85 / 70%), screen shake | main menu → Settings |
 
 On a phone or tablet the controls appear on screen at the first touch: a stick anywhere on the left half, and three coloured buttons on the right. Holding a button turns you into that character and fires, so one thumb switches and shoots.
 | Debug overlay (FPS) | `F3` |

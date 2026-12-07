@@ -14,7 +14,7 @@ namespace {
 QPixmap scaledPixmap(const QString &name, QSizeF size)
 {
     static QHash<QString, QPixmap> cache;
-    const QString key = QString("%1@%2x%3").arg(name).arg(size.width()).arg(size.height());
+    const QString key = QString("%1@%2x%3%4").arg(name).arg(size.width()).arg(size.height()).arg(Art::cacheTag());
     auto it = cache.find(key);
     if (it == cache.end())
         it = cache.insert(key, Art::get(name).pixmap.scaled(size.toSize(), Qt::KeepAspectRatio,
