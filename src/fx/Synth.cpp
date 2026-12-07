@@ -96,7 +96,7 @@ const char *name(Sfx s)
     static const char *names[kSfxCount] = {
         "shoot_speeder", "shoot_bomber", "shoot_destroyer", "ricochet", "hit", "explode", "big_explode",
         "hurt", "switch", "nuke_launch", "nuke_impact", "boss_warning", "boss_charge", "boss_death",
-        "victory", "game_over", "menu_move", "menu_select", "combo",
+        "victory", "game_over", "menu_move", "menu_select", "combo", "absorb",
     };
     return names[int(s)];
 }
@@ -194,6 +194,10 @@ std::vector<qint16> render(Sfx sfx)
     case Sfx::Combo:            // bright chime
         m.add(v(Wave::Sine, 1568, 1568, 0.25, 0.25, 2));
         m.add(v(Wave::Sine, 2093, 2093, 0.3, 0.2, 2, 0.06));
+        break;
+    case Sfx::Absorb:           // soft falling "gulp"
+        m.add(v(Wave::Sine, 1200, 420, 0.12, 0.3, 1));
+        m.add(v(Wave::Triangle, 600, 300, 0.1, 0.15, 1, 0.02));
         break;
     }
     return m.done();

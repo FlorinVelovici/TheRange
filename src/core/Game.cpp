@@ -274,6 +274,7 @@ void Game::tickPlaying(double dt)
         runBoss();
         const CombatEvents ev = m_combat->resolve(m_world, *m_player, m_score);
         m_fight->addKills(m_score.kills - m_lastKills);
+        m_fight->addAbsorbs(ev.absorbed);
         m_lastKills = m_score.kills;
         react(ev);
         dropPowerUp(ev);
@@ -373,7 +374,7 @@ void Game::runBoss()
     for (const auto &s : m_boss->takeSummons())
         m_world.add(std::make_unique<Enemy>(s.kind, s.at, makePattern(s.kind, s.random01, speed)), 8);
     for (const auto &s : m_boss->takeShots())
-        m_world.add(std::make_unique<EnemyShot>(s.from, s.velocity), 11);
+        m_world.add(std::make_unique<EnemyShot>(s.from, s.velocity, s.color), 11);
     if (m_boss->startedWindupThisFrame()) {
         Sound::play(Sfx::BossCharge);
         // A growing glow at its mouth: the warning before every attack.
@@ -427,7 +428,7 @@ void Game::driveBot(double dt)
     for (Enemy *e : m_world.all<Enemy>())
         s.enemies.push_back({e->center(), e->velocity(), e->kind(), e->size().width() * 0.35, e->serial()});
     for (EnemyShot *o : m_world.all<EnemyShot>())
-        s.orbs.push_back({o->center(), o->velocity(), EnemyKind::Boss, o->size().width() * 0.35});
+        s.orbs.push_back({o->center(), o->velocity(), EnemyKind::Boss, o->size().width() * 0.35, 0, int(o->color())});
     if (m_boss && !m_boss->isDead() && !m_boss->entering())
         s.boss = m_boss->center();
     s.nukes = m_fight->nukes();

@@ -45,6 +45,8 @@ void Game::react(const CombatEvents &ev)
         Sound::play(Sfx::Ricochet);
     if (ev.playerHit)
         Sound::play(Sfx::Hurt);
+    if (ev.absorbed > 0)
+        Sound::play(Sfx::Absorb);
     if (ev.nukeHits > 0 && !ev.bossKilled)
         Sound::play(Sfx::NukeImpact);
     if (ev.bossKilled)
@@ -183,7 +185,7 @@ void Game::updateOverlay(double dt)
         const bool on = qFloor(m_time * 4) % 2 == 0;
         m_hud->banner(on ? "BOSS INCOMING" : "", "get ready", QColor(255, 80, 100));
     } else if (stage == BossFight::Stage::Fight && m_boss && m_boss->entering()) {
-        m_hud->banner({}, QString("kill minions with the right character to charge the NUKE (%1)")
+        m_hud->banner({}, QString("orbs of your colour are ABSORBED and charge the NUKE (%1) - so do minion kills")
                               .arg(m_input.keysFor(Action::Nuke).toUpper()));
     } else if (stage == BossFight::Stage::Won) {
         m_hud->banner("VICTORY", QString("score %1").arg(m_score.points), QColor(255, 220, 90));

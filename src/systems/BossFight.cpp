@@ -53,6 +53,15 @@ bool BossFight::useNuke()
     return true;
 }
 
+void BossFight::addAbsorbs(int n)
+{
+    if (m_stage != Stage::Fight)
+        return;
+    m_absorbs += n;
+    addKills(m_absorbs / Balance::kAbsorbsPerKill);
+    m_absorbs %= Balance::kAbsorbsPerKill;
+}
+
 double BossFight::charge() const
 {
     return qBound(0.0, double(m_kills) / m_mode.killsPerNuke, 1.0);

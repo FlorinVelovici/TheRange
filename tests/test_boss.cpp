@@ -168,11 +168,64 @@ private slots:
         Player *player = world.add(std::make_unique<Player>(Balance::playerArea(), settingsFor(Difficulty::Normal).playerHealth));
         Combat combat(1, normal());
         Score score;
-        auto *orb = world.add(std::make_unique<EnemyShot>(player->center(), QPointF(0, 400)));
+        player->setShip(ShipType::Speeder);
+        auto *orb = world.add(std::make_unique<EnemyShot>(player->center(), QPointF(0, 400), ShipType::Bomber));
         const CombatEvents ev = combat.resolve(world, *player, score);
         QVERIFY(orb->isDead());
         QVERIFY(ev.playerHit);
         QCOMPARE(player->health(), normal().playerHealth - 1);
+    }
+
+    void orbsOfYourColourAreAbsorbed()
+    {
+        World world;
+        Player *player = world.add(std::make_unique<Player>(Balance::playerArea(), settingsFor(Difficulty::Normal).playerHealth));
+        player->setShip(ShipType::Bomber);
+        Combat combat(1, normal());
+        Score score;
+        auto *orb = world.add(std::make_unique<EnemyShot>(player->center(), QPointF(0, 400), ShipType::Bomber));
+        const CombatEvents ev = combat.resolve(world, *player, score);
+        QVERIFY(orb->isDead());
+        QVERIFY(!ev.playerHit);
+        QCOMPARE(ev.absorbed, 1);
+        QCOMPARE(player->health(), normal().playerHealth);
+        QVERIFY(score.points > 0);
+    }
+
+    void absorbsChargeTheNuke()
+    {
+        DifficultySettings mode = normal();
+        mode.bossAfterKills = 0;
+        BossFight fight(mode);
+        fight.update(0.01, 0);
+        while (fight.stage() != BossFight::Stage::Fight)
+            fight.update(0.1, 0);
+        const int start = fight.nukes();   // the fight starts with one ready
+        fight.addAbsorbs(Balance::kAbsorbsPerKill * mode.killsPerNuke - 1);
+        QCOMPARE(fight.nukes(), start);
+        fight.addAbsorbs(1);
+        QCOMPARE(fight.nukes(), start + 1);
+    }
+
+    void phaseThreeFanHasOneOrbOfEachColour()
+    {
+        Boss b(6, normal(), 3);
+        b.hit();
+        b.hit();
+        b.hit();
+        b.hit();
+        QCOMPARE(b.phase(), 3);
+        Input in;
+        std::vector<Boss::Shot> shots;
+        for (int i = 0; i < 60 * 30 && shots.empty(); ++i) {
+            b.update(1.0 / 60, Frame{in, QPointF(960, 950)});
+            shots = b.takeShots();
+        }
+        QCOMPARE(shots.size(), size_t(3));
+        QSet<int> colours;
+        for (const auto &s : shots)
+            colours.insert(int(s.color));
+        QCOMPARE(colours.size(), 3);
     }
 };
 

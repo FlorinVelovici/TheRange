@@ -20,6 +20,7 @@ public:
 
     // Minions killed by the right character during the fight.
     void addKills(int n);
+    void addAbsorbs(int n);         // orbs of your colour: kAbsorbsPerKill of them count as a kill
     bool useNuke();                 // false if none is ready
     void grantNuke();               // power-up: one more (or a full bar if full)
     int nukes() const { return m_nukes; }
@@ -36,4 +37,5 @@ private:
     double m_warning = 0;
     int m_nukes = 0;
     int m_kills = 0;   // towards the next nuke
+    int m_absorbs = 0;
 };

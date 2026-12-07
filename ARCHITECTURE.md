@@ -99,6 +99,7 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 - **Combo** — kill-uri rapide (sub 3 s între ele) cu personajul potrivit cresc multiplicatorul: x2 după 4, până la x4. Un ricoșeu sau o lovitură îl rup, deci combo-ul răsplătește exact ideea jocului: schimbat repede și corect.
 - **Tutorial** — la primul joc (sau din meniu): câte un singur tip de inamic, cu personajul care îl omoară, până faci 2 kill-uri (sau trec 30 s), apoi „Now they come mixed”. Cât ține, inamicii scăpați nu costă viață, iar kill-urile nu se numără pentru boss. Se ține minte în `QSettings` („tutorialDone”).
 - **Ajutor la ricoșeu** — un glonț ricoșat spune cine l-ar fi omorât: deasupra inamicului apare „BOMBER [2]”, iar deasupra cardului personajului apare „Wrong character! Use the BOMBER: press 2”, până schimbi.
+- **Absorbție** (ideea din Ikaruga) — globurile boss-ului au culoarea unui personaj. Unul de culoarea ta e absorbit: nu te lovește, dă 5 puncte, iar 5 absorbții încarcă nuke-ul cât un kill. Nemesis trage în faza 2 două globuri de culori diferite și în faza 3 un evantai cu toate trei. Warden-ul trage un inel cu trei arce colorate. Boss-urile atacă mai des decât înainte, ca să compenseze.
 - **PowerUps** — la fiecare 15 kill-uri dintr-un combo neîntrerupt cade un power-up din ultimul inamic: scut (ia următoarea lovitură, nu și inamicii scăpați), foc rapid 8 s, +1 viață (doar dacă lipsește ceva), +1 nuke (doar în lupta cu boss-ul). Cad încet; le iei atingându-le.
 - **Niveluri** (`core/Level.h`) — nivelul 1, „The Range”, cu Nemesis; nivelul 2, „Frozen Wastes”: fundal înghețat cu auroră, inamici cu 15% mai rapizi, spawn mai des și **The Warden**, care trage inele de 14 globuri cu o deschidere spre tine (te ferești intrând în ea) și amestecă minionii din faza 2. Scorul trece dintr-un nivel în altul, viața se reface.
 - **Setări** — volum 0–10 pentru muzică și efecte; Fire, Nuke, personajul anterior/următor se pot remapa (`Input::rebind`): o tastă luată de altă acțiune remapabilă face schimb, una fixă (mișcare, 1/2/3, M) e refuzată. Totul se salvează în `QSettings`, iar orice text care numește o tastă o ia din binding-uri.
@@ -187,8 +188,8 @@ Numerele din `Balance.h` și `Difficulty.h` au fost reglate cu `therange_balance
 
 | Mod (nivelul 1) | Botul câștigă | Ajunge la boss |
 |---|---|---|
-| Easy | 96% | 100% |
-| Normal | 36% | 100% |
+| Easy | 100% | 100% |
+| Normal | 44% | 100% |
 | Hard | 7% | 58% |
 
 Simularea e reproductibilă: aceleași seed-uri dau exact aceleași cifre. (Un timp nu a fost: botul își ținea minte ținta după adresa din memorie a inamicului, iar un inamic nou putea primi aceeași adresă. Acum fiecare inamic are un număr de serie.) Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compari modurile între ele și să vezi efectul unei schimbări; un playtest real rămâne ultimul cuvânt.

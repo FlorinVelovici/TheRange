@@ -14,7 +14,7 @@
 class Boss : public Entity
 {
 public:
-    struct Shot { QPointF from; QPointF velocity; };
+    struct Shot { QPointF from; QPointF velocity; ShipType color = ShipType::Speeder; };
     struct Summon { EnemyKind kind; QPointF at; double random01; };
 
     // variant 1: Nemesis; 2: the Warden (level 2), which fires rings of orbs.

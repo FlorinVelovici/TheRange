@@ -130,9 +130,20 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
         }
     }
 
-    // Boss orbs vs the player.
+    // Boss orbs vs the player: your own colour is absorbed.
     for (EnemyShot *o : world.all<EnemyShot>()) {
-        if (!o->isDead() && o->hitbox().intersects(player.hitbox()) && !player.isInvulnerable()) {
+        if (o->isDead() || !o->hitbox().intersects(player.hitbox()))
+            continue;
+        if (o->color() == player.ship()) {
+            o->kill();
+            ++ev.absorbed;
+            ++score.absorbed;
+            score.points += qRound(Balance::kAbsorbScore * m_mode.scoreMultiplier);
+            ring(world, player.center(), shipColor(o->color()), 90, 2.2, 0.3);
+            burst(world, o->center(), shipColor(o->color()).lighter(130), 8, 220, 10);
+            continue;
+        }
+        if (!player.isInvulnerable()) {
             player.hurt();
             ++score.hurtByOrbs;
             o->kill();

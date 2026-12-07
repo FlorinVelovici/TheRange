@@ -19,6 +19,7 @@ struct Score
     int escaped = 0;
     int hurtByEnemies = 0;   // for balancing: what costs the player health
     int hurtByOrbs = 0;
+    int absorbed = 0;
     int nukesFired = 0;
     int nukeHits = 0;
     Combo combo;
@@ -36,6 +37,7 @@ struct CombatEvents
     int hits = 0;        // damaged but not dead
     int ricochets = 0;
     int orbsDestroyed = 0;
+    int absorbed = 0;    // orbs of the player's colour
     int escaped = 0;
     std::vector<QPointF> escapedAt;   // where they left the screen
     struct WrongShot { QPointF at; ShipType needed; };

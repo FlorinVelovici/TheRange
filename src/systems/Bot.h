@@ -20,7 +20,7 @@ public:
         ShipType ship;
         double playerSpeed;
         double playerRadius = 50;   // half the hitbox width
-        struct Thing { QPointF at; QPointF velocity; EnemyKind kind; double radius; quint64 id = 0; };
+        struct Thing { QPointF at; QPointF velocity; EnemyKind kind; double radius; quint64 id = 0; int color = -1; };
         std::vector<Thing> enemies;
         std::vector<Thing> orbs;
         std::optional<QPointF> boss;

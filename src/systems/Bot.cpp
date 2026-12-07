@@ -103,7 +103,8 @@ void Bot::drive(Input &input, const Seen &s, double dt)
                 }
             };
             for (const auto &o : s.orbs)
-                check(o);
+                if (o.color != int(s.ship))   // its own colour is absorbed
+                    check(o);
             for (const auto &e : s.enemies)
                 if (!canStand(e))
                     check(e);

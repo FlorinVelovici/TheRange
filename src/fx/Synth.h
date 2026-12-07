@@ -8,9 +8,9 @@
 enum class Sfx {
     ShootSpeeder, ShootBomber, ShootDestroyer, Ricochet, Hit, Explode, BigExplode,
     Hurt, Switch, NukeLaunch, NukeImpact, BossWarning, BossCharge, BossDeath,
-    Victory, GameOver, MenuMove, MenuSelect, Combo,
+    Victory, GameOver, MenuMove, MenuSelect, Combo, Absorb,
 };
-constexpr int kSfxCount = int(Sfx::Combo) + 1;
+constexpr int kSfxCount = int(Sfx::Absorb) + 1;
 
 // Background music: short loops, also made in code.
 enum class Music { None, Main, Boss };

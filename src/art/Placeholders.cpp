@@ -428,6 +428,17 @@ QPixmap nuke()
     });
 }
 
+// Boss orbs in a character's colour (the one that absorbs them).
+QPixmap colorOrb(const QColor &c)
+{
+    return pixelArt(16, 4, [&c](QPainter &p) {
+        oval(p, 1, 1, 14, 14, c.lighter(135));
+        oval(p, 3, 3, 10, 10, c.darker(170));
+        oval(p, 5, 5, 6, 6, c);
+        px(p, 5, 5, 2, 2, QColor(255, 255, 255));
+    });
+}
+
 QPixmap bossOrb()
 {
     return pixelArt(16, 4, [](QPainter &p) {
@@ -587,7 +598,7 @@ QStringList names()
     return {"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
             "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
             "small", "medium", "big", "nemesis",
-            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "background", "background2", "warden",
+            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "warden",
             "power_shield", "power_rapid", "power_heal", "power_nuke"};
 }
 
@@ -616,6 +627,9 @@ QPixmap draw(const QString &name)
     if (name == "destroyerbullet") return bolt(kDestroyer, 18, 48);
     if (name == "nemesisbullet")   return nuke();
     if (name == "bossorb")         return bossOrb();
+    if (name == "orb_speeder")     return colorOrb(kSpeeder);
+    if (name == "orb_bomber")      return colorOrb(kBomber);
+    if (name == "orb_destroyer")   return colorOrb(kDestroyer);
     if (name == "background")      return background();
     if (name == "background2")     return background(kFrozen);
     if (name == "warden")          return wardenEnemy();

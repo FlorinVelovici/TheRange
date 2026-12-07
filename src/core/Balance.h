@@ -122,11 +122,15 @@ constexpr double kBossOrbSpeed    = 430.0;
 constexpr double kBossFanAngle    = 17.0;    // degrees between the 3 orbs of phase 3
 constexpr double kBossSummonP1    = 2.6;     // seconds between minion groups
 constexpr double kBossSummonP3    = 2.1;
-constexpr double kBossAttackP2    = 3.0;     // seconds between attacks
-constexpr double kBossAttackP3    = 2.4;
+constexpr double kBossAttackP2    = 2.4;     // seconds between attacks
+constexpr double kBossAttackP3    = 1.9;
 constexpr double kNukeSpeed       = 820.0;
 constexpr int    kMaxNukes        = 2;       // stored at once
 constexpr double kVictoryTime     = 3.0;     // seconds of explosion before the end screen
+// Boss orbs come in the characters' colours: touching one of your own colour
+// absorbs it (no damage) and charges the nuke, like a kill does per this many.
+constexpr int kAbsorbsPerKill     = 5;
+constexpr int kAbsorbScore        = 5;
 constexpr int kWardenRing         = 14;     // level 2 boss: orbs per ring
 constexpr double kWardenGap       = 26.0;   // degrees of the gap aimed at you
 constexpr double kLevelBannerTime = 3.0;

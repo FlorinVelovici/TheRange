@@ -90,28 +90,39 @@ void Boss::fire(QPointF target)
     const double len = qSqrt(d.x() * d.x() + d.y() * d.y());
     d = len > 0 ? d / len : QPointF(0, 1);
     const double speed = kBossOrbSpeed * m_mode.enemySpeed;
+    // Orbs wear a character's colour: be that character and they are absorbed.
+    const auto colorAt = [](int i) { return ShipType(((i % 3) + 3) % 3); };
+    const int volley = int(m_rng.bounded(3));
     if (m_variant == 2) {
-        // A ring of orbs with a gap aimed at you: dodge into the gap.
+        // A ring of orbs with a gap aimed at you: dodge into the gap, or turn
+        // into the colour of the arc coming at you. Three arcs, one per colour.
         const int count = phase() < 3 ? kWardenRing : kWardenRing + 4;
         const double aim = qAtan2(d.y(), d.x());
         for (int i = 0; i < count; ++i) {
             const double a = aim + M_PI * 2 * (i + 0.5) / count;
             if (qAbs(std::remainder(a - aim, 2 * M_PI)) < qDegreesToRadians(kWardenGap))
                 continue;
-            m_shots.push_back({from, QPointF(qCos(a), qSin(a)) * speed});
+            m_shots.push_back({from, QPointF(qCos(a), qSin(a)) * speed, colorAt(volley + i * 3 / count)});
         }
         if (phase() == 3)   // and one straight at you, slower
-            m_shots.push_back({from, d * speed * 0.8});
+            m_shots.push_back({from, d * speed * 0.8, colorAt(volley + 1)});
         return;
     }
     if (phase() < 3) {
-        m_shots.push_back({from, d * speed});
+        // Phase 2: two orbs side by side in different colours - absorb one,
+        // so stand on the right side as the right character.
+        const double base = qAtan2(d.y(), d.x());
+        for (int i = 0; i < 2; ++i) {
+            const double a = base + qDegreesToRadians(kBossFanAngle * (i - 0.5) * 0.6);
+            m_shots.push_back({from, QPointF(qCos(a), qSin(a)) * speed, colorAt(volley + i)});
+        }
         return;
     }
+    // Phase 3: a fan of three, one of each colour - only one can be absorbed.
     const double base = qAtan2(d.y(), d.x());
     for (int i = -1; i <= 1; ++i) {
         const double a = base + qDegreesToRadians(kBossFanAngle * i);
-        m_shots.push_back({from, QPointF(qCos(a), qSin(a)) * speed});
+        m_shots.push_back({from, QPointF(qCos(a), qSin(a)) * speed, colorAt(volley + i + 1)});
     }
 }
 
