@@ -4,6 +4,7 @@
 #include <QGraphicsView>
 #include <QTimer>
 #include <memory>
+#include <optional>
 #include "core/Difficulty.h"
 #include "core/Input.h"
 #include "core/World.h"
@@ -62,9 +63,11 @@ protected:
 
 private:
     // What is on screen. Only Playing runs the game; the others are menus.
-    enum class Screen { Menu, Instructions, Records, Playing, Paused, Ended };
+    enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended };
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
-                  OptResume, OptRestart, OptMainMenu, OptBack, OptEndless };
+                  OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
+                  OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
+                  OptKeyNext, OptResetKeys };
 
     void tick();
     void tickPlaying(double dt);
@@ -74,6 +77,10 @@ private:
     void showMenu();
     void showInstructions();
     void showRecords();
+    void showSettings();
+    QString settingsLabel(int option) const;
+    void loadBindings();
+    void captureKey(int key);   // while waiting for a key to remap
     void pause();
     void resume();
     void showEnd();
@@ -142,6 +149,7 @@ private:
     QRandomGenerator m_powerRng;
     int m_lastChain = 0;
     QGraphicsEllipseItem *m_shieldItem = nullptr;
+    std::optional<Action> m_waitingKey;   // Settings: the action being remapped
     bool m_endless = false;         // after a victory: waves until you fall
     double m_endlessTime = 0;
 

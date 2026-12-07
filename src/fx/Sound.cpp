@@ -5,7 +5,12 @@
 
 namespace {
 bool g_forceMute = false;
+constexpr float kMusicMax = 0.40f, kEffectsMax = 0.75f;   // at volume 10
+int storedVolume(const char *key, int fallback) { return qBound(0, QSettings().value(key, fallback).toInt(), 10); }
 } // namespace
+
+int Sound::musicVolume() { return storedVolume("musicVolume", 7); }
+int Sound::effectsVolume() { return storedVolume("effectsVolume", 7); }
 
 bool Sound::dump(const QString &dir)
 {
@@ -73,7 +78,7 @@ void init()
         for (int v = 0; v < voices; ++v) {
             auto e = std::make_unique<QSoundEffect>();
             e->setSource(QUrl::fromLocalFile(path));
-            e->setVolume(0.55f);
+            e->setVolume(kEffectsMax * effectsVolume() / 10.0f);
             g_bank->effects[i].push_back(std::move(e));
         }
     }
@@ -87,7 +92,7 @@ void init()
         auto e = std::make_unique<QSoundEffect>();
         e->setSource(QUrl::fromLocalFile(path));
         e->setLoopCount(QSoundEffect::Infinite);
-        e->setVolume(0.28f);
+        e->setVolume(kMusicMax * musicVolume() / 10.0f);
         g_bank->music[int(m)] = std::move(e);
     }
 }
@@ -131,6 +136,24 @@ void setMuted(bool on)
     QSettings().setValue("muted", on);
 }
 
+void setMusicVolume(int v)
+{
+    QSettings().setValue("musicVolume", qBound(0, v, 10));
+    if (g_bank)
+        for (auto &e : g_bank->music)
+            if (e)
+                e->setVolume(kMusicMax * musicVolume() / 10.0f);
+}
+
+void setEffectsVolume(int v)
+{
+    QSettings().setValue("effectsVolume", qBound(0, v, 10));
+    if (g_bank)
+        for (auto &list : g_bank->effects)
+            for (auto &e : list)
+                e->setVolume(kEffectsMax * effectsVolume() / 10.0f);
+}
+
 bool muted() { return g_bank ? g_bank->muted : QSettings().value("muted", false).toBool(); }
 bool available() { return true; }
 
@@ -142,6 +165,8 @@ namespace Sound {
 void init() {}
 void play(Sfx) {}
 void playMusic(Music) {}
+void setMusicVolume(int v) { QSettings().setValue("musicVolume", qBound(0, v, 10)); }
+void setEffectsVolume(int v) { QSettings().setValue("effectsVolume", qBound(0, v, 10)); }
 void setMuted(bool on) { QSettings().setValue("muted", on); }
 bool muted() { return QSettings().value("muted", false).toBool(); }
 bool available() { return false; }

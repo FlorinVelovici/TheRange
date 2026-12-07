@@ -24,6 +24,18 @@ public:
     // Human-readable bindings, used for the instructions text so it can
     // never disagree with what the game actually does.
     QString keysFor(Action a) const;
+    int primaryKey(Action a) const;   // the first bound key (the Bot presses it)
+
+    // Remapping (Settings screen). Only these actions can be changed; menus,
+    // movement and 1/2/3 stay fixed so the game can never become unusable.
+    static bool rebindable(Action a);
+    static QList<Action> rebindableActions();
+    static QString settingsKey(Action a);   // "fire", "nuke", ...
+    QList<int> binding(Action a) const { return m_bindings.value(a); }
+    // Puts `key` on `a`. A key already used by another remappable action is
+    // swapped with it; one used by a fixed gameplay key is refused (false).
+    bool rebind(Action a, int key);
+    void resetBindings();
 
 private:
     QHash<Action, QList<int>> m_bindings;

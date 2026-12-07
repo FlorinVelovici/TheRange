@@ -14,6 +14,11 @@ void setMuted(bool muted);   // remembered between runs
 void forceMute();            // --mute: silent for this run only, nothing saved
 bool dump(const QString &dir);   // writes every effect as a .wav
 bool muted();
+// 0..10, remembered between runs.
+void setMusicVolume(int v);
+void setEffectsVolume(int v);
+int musicVolume();
+int effectsVolume();
 bool available();
 
 } // namespace Sound

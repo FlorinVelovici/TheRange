@@ -28,7 +28,7 @@ public:
     // to the line. Hidden while bossMaxHp is 0.
     void updateBoss(int bossHp, int bossMaxHp, double descent01);
     // Nukes ready and the charge towards the next one. Hidden if !visible.
-    void updateNuke(bool visible, int nukes, double charge01);
+    void updateNuke(bool visible, int nukes, double charge01, const QString &key = "SHIFT");
     // Big centred text ("BOSS INCOMING", "VICTORY", ...). Empty hides it.
     void banner(const QString &title, const QString &subtitle = {}, const QColor &color = Qt::white);
     // Smaller text at the top (tutorial). Empty hides it.

@@ -35,11 +35,11 @@ QString Tutorial::title() const
         .arg(QString(enemyName(kind())).toUpper(), QString(shipName(s)).toUpper());
 }
 
-QString Tutorial::subtitle() const
+QString Tutorial::subtitle(const QString &fire, const QString &switchKeys) const
 {
     if (!active())
         return "an enemy that reaches the ground costs a life";
     const ShipType s = counterOf(kind());
-    return QString("press %1 (or Q / E) for the %2, hold SPACE to fire   %3/%4")
-        .arg(int(s) + 1).arg(shipName(s)).arg(m_kills).arg(kKillsPerStep);
+    return QString("press %1 (or %2) for the %3, hold %4 to fire   %5/%6")
+        .arg(int(s) + 1).arg(switchKeys, shipName(s), fire.toUpper()).arg(m_kills).arg(kKillsPerStep);
 }

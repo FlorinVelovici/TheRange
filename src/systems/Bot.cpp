@@ -127,18 +127,18 @@ void Bot::drive(Input &input, const Seen &s, double dt)
     // Movement: go to the safest spot near the target.
     const double dx = m_goalX - s.player.x();
     const double dir = qAbs(dx) > 14 ? (dx > 0 ? 1 : -1) : 0;
-    hold(input, Qt::Key_D, dir > 0);
-    hold(input, Qt::Key_A, dir < 0);
+    hold(input, input.primaryKey(Action::Right), dir > 0);
+    hold(input, input.primaryKey(Action::Left), dir < 0);
     // Stay low: the most time to react.
-    hold(input, Qt::Key_S, s.player.y() < Balance::kSceneHeight - 160);
-    hold(input, Qt::Key_W, false);
+    hold(input, input.primaryKey(Action::Down), s.player.y() < Balance::kSceneHeight - 160);
+    hold(input, input.primaryKey(Action::Up), false);
 
     // Switch character (one tap at a time).
     if (m_switchHeld) {
-        hold(input, Qt::Key_E, false);
+        hold(input, input.primaryKey(Action::SwitchShip), false);
         m_switchHeld = false;
     } else if (m_wantShip && *m_wantShip != s.ship && m_switchCooldown <= 0 && m_targetIndex >= 0) {
-        hold(input, Qt::Key_E, true);
+        hold(input, input.primaryKey(Action::SwitchShip), true);
         m_switchHeld = true;
         m_switchCooldown = 0.05 + (1.0 - m_skill) * 0.2;
     }
@@ -147,15 +147,15 @@ void Bot::drive(Input &input, const Seen &s, double dt)
     bool fire = false;
     if (m_targetIndex >= 0 && m_targetIndex < int(s.enemies.size()) && m_wantShip)
         fire = s.ship == *m_wantShip && qAbs(m_target.x() - s.player.x()) < 45;
-    hold(input, Qt::Key_Space, fire);
+    hold(input, input.primaryKey(Action::Fire), fire);
 
     // Nuke when lined up under the boss.
     if (m_nukeHeld) {
-        hold(input, Qt::Key_Shift, false);
+        hold(input, input.primaryKey(Action::Nuke), false);
         m_nukeHeld = false;
     } else if (m_targetIndex == -2 && s.nukes > 0 && qAbs(m_target.x() - s.player.x()) < 40
                && (qAbs(m_bossVx) < 120 || m_skill < 0.9 || s.nukes > 1)) {
-        hold(input, Qt::Key_Shift, true);
+        hold(input, input.primaryKey(Action::Nuke), true);
         m_nukeHeld = true;
     }
 }

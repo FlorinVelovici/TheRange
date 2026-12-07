@@ -24,7 +24,8 @@ public:
     bool finishedThisFrame() const { return m_finished; }
 
     QString title() const;
-    QString subtitle() const;
+    // fire, switch: key names to show (they can be remapped)
+    QString subtitle(const QString &fire = "Space", const QString &switchKeys = "Q / E") const;
 
 private:
     static constexpr int kSteps = 3;   // Small, Medium, Big

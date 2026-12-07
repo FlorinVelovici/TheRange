@@ -73,6 +73,7 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_shieldItem->setZValue(11);
     m_shieldItem->setVisible(false);
     m_difficulty = difficultyFromKey(QSettings().value("difficulty").toString());
+    loadBindings();
 
     m_timer.setTimerType(Qt::PreciseTimer);
     m_timer.setInterval(1000 / Balance::kTargetFps);
@@ -296,6 +297,17 @@ void Game::tickMenu()
                 setDifficulty(mode);
         m_menu.setLabel(OptMode, modeLabel());
     }
+    if (m_screen == Screen::Settings) {
+        const int step = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
+        const int id = m_menu.selectedId();
+        if (step != 0 && id == OptMusicVolume)
+            Sound::setMusicVolume(Sound::musicVolume() + step);
+        if (step != 0 && id == OptEffectsVolume) {
+            Sound::setEffectsVolume(Sound::effectsVolume() + step);
+            Sound::play(Sfx::ShootBomber);   // hear the new level
+        }
+        m_menu.setLabel(id, settingsLabel(id));
+    }
     m_overlay->refresh(m_menu);
 
     // Space fires during play and confirms in menus: on the end screen, wait a
@@ -307,7 +319,8 @@ void Game::tickMenu()
         switch (m_screen) {
         case Screen::Paused:       activate(OptResume); break;
         case Screen::Instructions:
-        case Screen::Records:      activate(OptBack); break;
+        case Screen::Records:
+        case Screen::Settings:     activate(OptBack); break;
         case Screen::Ended:        activate(OptMainMenu); break;
         case Screen::Menu:
         case Screen::Playing:      break;
@@ -333,8 +346,39 @@ void Game::activate(int option)
     case OptExit:         close(); break;
     case OptResume:       resume(); break;
     case OptMainMenu:     showMenu(); break;
+    case OptSettings:     showSettings(); break;
+    case OptMusicVolume:  Sound::setMusicVolume(Sound::musicVolume() >= 10 ? 0 : Sound::musicVolume() + 1);
+                          m_menu.setLabel(option, settingsLabel(option));
+                          m_overlay->refresh(m_menu);
+                          break;
+    case OptEffectsVolume: Sound::setEffectsVolume(Sound::effectsVolume() >= 10 ? 0 : Sound::effectsVolume() + 1);
+                          m_menu.setLabel(option, settingsLabel(option));
+                          m_overlay->refresh(m_menu);
+                          break;
+    case OptKeyFire:
+    case OptKeyNuke:
+    case OptKeyPrev:
+    case OptKeyNext: {
+        const Action a = option == OptKeyFire ? Action::Fire : option == OptKeyNuke ? Action::Nuke
+                       : option == OptKeyPrev ? Action::PrevShip : Action::SwitchShip;
+        m_waitingKey = a;
+        m_menu.setLabel(option, settingsLabel(option));
+        m_overlay->refresh(m_menu);
+        break;
+    }
+    case OptResetKeys: {
+        m_input.resetBindings();
+        QSettings settings;
+        settings.remove("keys");
+        const int selected = m_menu.selectedIndex();
+        showSettings();
+        m_menu.select(selected);
+        m_overlay->refresh(m_menu);
+        break;
+    }
     case OptBack: {
-        const int from = m_screen == Screen::Records ? OptRecords : OptInstructions;
+        const int from = m_screen == Screen::Records ? OptRecords
+                       : m_screen == Screen::Settings ? OptSettings : OptInstructions;
         showMenu();
         m_menu.selectId(from);
         m_overlay->refresh(m_menu);
@@ -359,7 +403,8 @@ void Game::showMenu()
     m_hud->setVisible(false);
     Sound::playMusic(Music::Main);
     std::vector<MenuModel::Option> options{{OptPlay, "Play"}, {OptTutorial, "Tutorial"}, {OptMode, modeLabel()},
-                                           {OptInstructions, "Instructions"}, {OptRecords, "Records"}};
+                                           {OptInstructions, "Instructions"}, {OptRecords, "Records"},
+                                           {OptSettings, "Settings"}};
 #ifndef Q_OS_WASM
     options.push_back({OptExit, "Exit"});   // a web page can't close itself
 #endif
@@ -383,7 +428,8 @@ void Game::showInstructions()
                 "Charge nukes by killing its minions with the right character.\n\n")
         + QStringList{QString("Move").leftJustified(20) + first(Action::Up) + " " + first(Action::Left) + " "
                           + first(Action::Down) + " " + first(Action::Right) + " / arrow keys",
-                      line("Fire", Action::Fire), QString("Switch character").leftJustified(20) + "E next,  Q back",
+                      line("Fire", Action::Fire), QString("Switch character").leftJustified(20) + m_input.keysFor(Action::SwitchShip) + " next,  "
+                          + m_input.keysFor(Action::PrevShip) + " back",
                       QString("Pick character").leftJustified(20) + "1 Speeder  2 Bomber  3 Destroyer",
                       line("Nuke (boss)", Action::Nuke), line("Pause", Action::Pause), line("Sound on / off", Action::Mute)}
               .join("\n");
@@ -411,6 +457,77 @@ void Game::showRecords()
     }
     m_menu = MenuModel({{OptBack, "Back"}});
     m_overlay->show("RECORDS", QColor(255, 200, 90), lines.join("\n"), m_menu);
+}
+
+// ---- Settings ---------------------------------------------------------------
+
+void Game::loadBindings()
+{
+    QSettings settings;
+    for (Action a : Input::rebindableActions()) {
+        const int key = settings.value("keys/" + Input::settingsKey(a), 0).toInt();
+        if (key != 0)
+            m_input.rebind(a, key);
+    }
+}
+
+QString Game::settingsLabel(int option) const
+{
+    auto volume = [](const char *what, int v) {
+        return QString("%1:   <  %2 / 10  >").arg(what).arg(v);
+    };
+    auto key = [this](const char *what, Action a, int opt) {
+        const bool waiting = m_waitingKey && *m_waitingKey == a && m_menu.selectedId() == opt;
+        return QString("%1:   %2").arg(what, waiting ? QString("press a key...") : m_input.keysFor(a));
+    };
+    switch (option) {
+    case OptMusicVolume:   return volume("Music", Sound::musicVolume());
+    case OptEffectsVolume: return volume("Effects", Sound::effectsVolume());
+    case OptKeyFire:       return key("Fire", Action::Fire, option);
+    case OptKeyNuke:       return key("Nuke", Action::Nuke, option);
+    case OptKeyPrev:       return key("Previous character", Action::PrevShip, option);
+    case OptKeyNext:       return key("Next character", Action::SwitchShip, option);
+    default:               return {};
+    }
+}
+
+void Game::showSettings()
+{
+    m_screen = Screen::Settings;
+    m_waitingKey.reset();
+    std::vector<MenuModel::Option> options;
+    for (int id : {OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev, OptKeyNext})
+        options.push_back({id, settingsLabel(id)});
+    options.push_back({OptResetKeys, "Reset controls"});
+    options.push_back({OptBack, "Back"});
+    m_menu = MenuModel(std::move(options));
+    const QString help = Sound::available()
+        ? "A / D changes the volume. Enter on a control, then press the new key.\n"
+          "Moving, 1 / 2 / 3 and the menus keep their keys."
+        : "Enter on a control, then press the new key.\n"
+          "Moving, 1 / 2 / 3 and the menus keep their keys. (No sound in this build.)";
+    m_overlay->show("SETTINGS", QColor(120, 220, 255), help, m_menu);
+}
+
+void Game::captureKey(int key)
+{
+    const Action a = *m_waitingKey;
+    m_waitingKey.reset();
+    if (key != Qt::Key_Escape) {
+        if (m_input.rebind(a, key)) {
+            QSettings settings;
+            for (Action b : Input::rebindableActions())   // a swap may have moved another one
+                settings.setValue("keys/" + Input::settingsKey(b), m_input.primaryKey(b));
+            Sound::play(Sfx::MenuSelect);
+        } else {
+            Sound::play(Sfx::Ricochet);   // a fixed key: refused
+        }
+    }
+    m_input.clear();
+    const int selected = m_menu.selectedIndex();
+    showSettings();
+    m_menu.select(selected);
+    m_overlay->refresh(m_menu);
 }
 
 void Game::pause()
@@ -773,13 +890,15 @@ void Game::updateOverlay(double dt)
         m_hud->updateBoss(m_boss->hp(), m_boss->maxHp(), m_boss->descent01());
     else
         m_hud->updateBoss(0, 0, 0);
-    m_hud->updateNuke(stage == BossFight::Stage::Fight, m_fight->nukes(), m_fight->charge());
+    m_hud->updateNuke(stage == BossFight::Stage::Fight, m_fight->nukes(), m_fight->charge(),
+                      m_input.keysFor(Action::Nuke));
 
     if (stage == BossFight::Stage::Warning) {
         const bool on = qFloor(m_time * 4) % 2 == 0;
         m_hud->banner(on ? "BOSS INCOMING" : "", "get ready", QColor(255, 80, 100));
     } else if (stage == BossFight::Stage::Fight && m_boss && m_boss->entering()) {
-        m_hud->banner({}, "kill minions with the right character to charge the NUKE (SHIFT)");
+        m_hud->banner({}, QString("kill minions with the right character to charge the NUKE (%1)")
+                              .arg(m_input.keysFor(Action::Nuke).toUpper()));
     } else if (stage == BossFight::Stage::Won) {
         m_hud->banner("VICTORY", QString("score %1").arg(m_score.points), QColor(255, 220, 90));
     } else if (stage == BossFight::Stage::Lost) {
@@ -793,7 +912,9 @@ void Game::updateOverlay(double dt)
     }
 
     if (m_tutorial.showing() && stage == BossFight::Stage::Waves)
-        m_hud->tip(m_tutorial.title(), m_tutorial.subtitle(),
+        m_hud->tip(m_tutorial.title(),
+                   m_tutorial.subtitle(m_input.keysFor(Action::Fire),
+                                       m_input.keysFor(Action::PrevShip) + " / " + m_input.keysFor(Action::SwitchShip)),
                    m_tutorial.active() ? shipColor(counterOf(m_tutorial.kind())).lighter(115) : QColor(255, 220, 90));
     else
         m_hud->tip({});
@@ -870,6 +991,10 @@ void Game::keyPressEvent(QKeyEvent *event)
 {
     if (event->isAutoRepeat())
         return;
+    if (m_waitingKey) {
+        captureKey(event->key());
+        return;
+    }
     if (event->key() == Qt::Key_F3)
         m_debug->setVisible(!m_debug->isVisible());
     m_input.keyDown(event->key());

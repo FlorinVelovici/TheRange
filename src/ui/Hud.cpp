@@ -134,13 +134,13 @@ void Hud::updateBoss(int hp, int maxHp, double descent01)
     m_descent->setBrush(descent01 > 0.75 ? QColor(255, 60, 60) : QColor(255, 200, 80));
 }
 
-void Hud::updateNuke(bool visible, int nukes, double charge01)
+void Hud::updateNuke(bool visible, int nukes, double charge01, const QString &key)
 {
     for (auto *item : std::initializer_list<QGraphicsItem *>{m_nukeCard, m_nukeText, m_nukeBarBack, m_nukeBar})
         item->setVisible(visible);
     if (!visible)
         return;
-    m_nukeText->setText(nukes > 0 ? QString("NUKE x%1   SHIFT").arg(nukes) : QString("NUKE charging"));
+    m_nukeText->setText(nukes > 0 ? QString("NUKE x%1   %2").arg(nukes).arg(key.toUpper()) : QString("NUKE charging"));
     m_nukeText->setBrush(nukes > 0 ? QColor(255, 210, 120) : QColor(200, 170, 160));
     m_nukeBar->setRect(440, 1020, 290 * qBound(0.0, charge01, 1.0), 18);
 }

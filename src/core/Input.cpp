@@ -4,6 +4,11 @@
 
 Input::Input()
 {
+    resetBindings();
+}
+
+void Input::resetBindings()
+{
     m_bindings = {
         {Action::Left,       {Qt::Key_A, Qt::Key_Left}},
         {Action::Right,      {Qt::Key_D, Qt::Key_Right}},
@@ -71,4 +76,48 @@ QString Input::keysFor(Action a) const
     for (int key : m_bindings.value(a))
         names << QKeySequence(key).toString();
     return names.join(" / ");
+}
+
+int Input::primaryKey(Action a) const
+{
+    const QList<int> keys = m_bindings.value(a);
+    return keys.isEmpty() ? 0 : keys.front();
+}
+
+bool Input::rebindable(Action a)
+{
+    return rebindableActions().contains(a);
+}
+
+QList<Action> Input::rebindableActions()
+{
+    return {Action::Fire, Action::Nuke, Action::PrevShip, Action::SwitchShip};
+}
+
+QString Input::settingsKey(Action a)
+{
+    switch (a) {
+    case Action::Fire:       return "fire";
+    case Action::Nuke:       return "nuke";
+    case Action::PrevShip:   return "previous";
+    case Action::SwitchShip: return "next";
+    default:                 return {};
+    }
+}
+
+bool Input::rebind(Action a, int key)
+{
+    if (!rebindable(a) || key == 0)
+        return false;
+    // Fixed gameplay keys can't be taken (Pause may share Esc with Back).
+    for (Action fixed : {Action::Left, Action::Right, Action::Up, Action::Down, Action::Speeder,
+                         Action::Bomber, Action::Destroyer, Action::Mute})
+        if (m_bindings.value(fixed).contains(key))
+            return false;
+    const QList<int> old = m_bindings.value(a);
+    for (Action other : rebindableActions())
+        if (other != a && m_bindings.value(other).contains(key))
+            m_bindings[other] = old;   // swap
+    m_bindings[a] = {key};
+    return true;
 }

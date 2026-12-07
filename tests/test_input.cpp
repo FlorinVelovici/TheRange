@@ -63,6 +63,24 @@ private slots:
         QCOMPARE(in.keysFor(Action::Fire), QString("Space"));
         QCOMPARE(in.keysFor(Action::Nuke), QString("Shift"));
     }
+
+    void remapSwapsAndRefusesFixedKeys()
+    {
+        Input in;
+        QVERIFY(in.rebind(Action::Fire, Qt::Key_J));
+        QCOMPARE(in.primaryKey(Action::Fire), int(Qt::Key_J));
+        QVERIFY(in.rebind(Action::Nuke, Qt::Key_J));            // taken by Fire: swapped
+        QCOMPARE(in.primaryKey(Action::Nuke), int(Qt::Key_J));
+        QCOMPARE(in.primaryKey(Action::Fire), int(Qt::Key_Shift));
+        QVERIFY(!in.rebind(Action::Fire, Qt::Key_W));           // movement stays
+        QVERIFY(!in.rebind(Action::Fire, Qt::Key_1));           // so do 1 / 2 / 3
+        QVERIFY(!in.rebind(Action::Left, Qt::Key_J));           // and moving can't be remapped
+        in.keyDown(Qt::Key_J);
+        QVERIFY(in.pressed(Action::Nuke));
+        in.resetBindings();
+        QCOMPARE(in.primaryKey(Action::Fire), int(Qt::Key_Space));
+        QCOMPARE(in.primaryKey(Action::Nuke), int(Qt::Key_Shift));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestInput)
