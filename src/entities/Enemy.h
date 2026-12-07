@@ -16,8 +16,12 @@ public:
     void damage(int amount);           // kills at 0 hp; flashes otherwise
     const MovementPattern &movement() const { return *m_movement; }
     QPointF velocity() const { return m_velocity; }
+    // Unique for the whole program: unlike the address, never reused by a
+    // later enemy (the Bot remembers its target by this).
+    quint64 serial() const { return m_serial; }
 
 private:
+    quint64 m_serial;
     EnemyKind m_kind;
     int m_hp;
     QPointF m_center;

@@ -84,9 +84,9 @@ Other options:
 
 | Mode | Level 1: bot wins | Level 2: bot wins |
 |---|---|---|
-| Easy | 92% | 98% |
-| Normal | 31% | 23% |
-| Hard | 11% | 1% |
+| Easy | 96% | 99% |
+| Normal | 36% | 25% |
+| Hard | 7% | 2% |
 
 
 ## Roadmap

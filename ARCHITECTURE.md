@@ -60,7 +60,7 @@ Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pent
 - **Entity** (bază) — poziție, viteză, hitbox, flag `dead`, `update(dt)`. **Conține** un `QGraphicsPixmapItem` (compoziție), nu moștenește din el și nici din `QObject`.
 - **Player** — `ShipType` curent (`Speeder`, `Bomber`, `Destroyer`), schimbare cu tastă, cooldown la tras, vieți, scurtă invincibilitate după lovitură.
 - **Enemy** — `EnemyKind` (`Small`, `Medium`, `Big`), `hp`, un `MovementPattern`.
-- **Boss** — entitate separată (nu e `Enemy`), cu viața egală cu numărul de nuke-uri al modului (4 / 5 / 5). Intră de sus, apoi face zig-zag-ul din original, dar lin, și coboară încet: dacă ajunge la linie, pierzi. Nu creează nimic singur: cere minioni și globuri, iar `Game` le adaugă în `World`. Are trei faze, după viață:
+- **Boss** — entitate separată (nu e `Enemy`), cu viața egală cu numărul de nuke-uri al modului (4 / 6 / 6). Intră de sus, apoi face zig-zag-ul din original, dar lin, și coboară încet: dacă ajunge la linie, pierzi. Nu creează nimic singur: cere minioni și globuri, iar `Game` le adaugă în `World`. Are trei faze, după viață:
 
   | Faza | Viață | Ce face |
   |---|---|---|
@@ -93,7 +93,7 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
   // Destroyer → Big, Bomber → Medium, Speeder → Small
   ```
   Glonț potrivit → `hp--` (și moare la 0). Glonț nepotrivit → **ricoșează** cu o scânteie și nu face nimic.
-- **BossFight** — fluxul în jurul boss-ului, ca logică pură: valuri → avertisment „BOSS INCOMING” (2 s, fără valuri noi) → luptă → victorie sau înfrângere. Boss-ul apare **o singură dată**. După victorie poți continua în **endless**: viața se reface, valurile revin, iar spawn-ul și viteza inamicilor cresc timp de 150 s, până pierzi. Tot aici se încarcă nuke-ul: începi lupta cu unul, apoi fiecare 2 / 3 / 2 minioni omorâți cu personajul potrivit (Easy / Normal / Hard) dau încă unul (maxim 2 păstrate).
+- **BossFight** — fluxul în jurul boss-ului, ca logică pură: valuri → avertisment „BOSS INCOMING” (2 s, fără valuri noi) → luptă → victorie sau înfrângere. Boss-ul apare **o singură dată**. După victorie poți continua în **endless**: viața se reface, valurile revin, iar spawn-ul și viteza inamicilor cresc timp de 150 s, până pierzi. Tot aici se încarcă nuke-ul: începi lupta cu unul, apoi fiecare 2 / 4 / 3 minioni omorâți cu personajul potrivit (Easy / Normal / Hard) dau încă unul (maxim 2 păstrate).
 - **Spawner** — valuri definite ca date (ce, câți, unde, ce mișcare), dificultate crescătoare, boss **o singură dată** când se atinge pragul.
 - **Score** — puncte, kill-uri, ricoșeuri, inamici scăpați și, pentru echilibrare, ce anume te-a lovit.
 - **Combo** — kill-uri rapide (sub 3 s între ele) cu personajul potrivit cresc multiplicatorul: x2 după 4, până la x4. Un ricoșeu sau o lovitură îl rup, deci combo-ul răsplătește exact ideea jocului: schimbat repede și corect.
@@ -187,11 +187,11 @@ Numerele din `Balance.h` și `Difficulty.h` au fost reglate cu `therange_balance
 
 | Mod (nivelul 1) | Botul câștigă | Ajunge la boss |
 |---|---|---|
-| Easy | 92% | 100% |
-| Normal | 31% | 100% |
-| Hard | 11% | 58% |
+| Easy | 96% | 100% |
+| Normal | 36% | 100% |
+| Hard | 7% | 58% |
 
-Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compari modurile între ele și să vezi efectul unei schimbări; un playtest real rămâne ultimul cuvânt.
+Simularea e reproductibilă: aceleași seed-uri dau exact aceleași cifre. (Un timp nu a fost: botul își ținea minte ținta după adresa din memorie a inamicului, iar un inamic nou putea primi aceeași adresă. Acum fiecare inamic are un număr de serie.) Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compari modurile între ele și să vezi efectul unei schimbări; un playtest real rămâne ultimul cuvânt.
 
 ## Browser
 

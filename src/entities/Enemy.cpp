@@ -4,8 +4,16 @@
 #include "art/Art.h"
 #include "systems/Rules.h"
 
+namespace {
+quint64 nextSerial()
+{
+    static quint64 next = 0;
+    return ++next;
+}
+} // namespace
+
 Enemy::Enemy(EnemyKind kind, QPointF center, std::unique_ptr<MovementPattern> movement)
-    : m_kind(kind), m_hp(Balance::enemy(kind).hp), m_center(center), m_movement(std::move(movement))
+    : m_serial(nextSerial()), m_kind(kind), m_hp(Balance::enemy(kind).hp), m_center(center), m_movement(std::move(movement))
 {
     const auto stats = Balance::enemy(kind);
     // Outlined in the colour of the character that destroys it.

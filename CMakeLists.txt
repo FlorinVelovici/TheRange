@@ -21,6 +21,9 @@ add_library(therange_core STATIC
     src/core/Input.h        src/core/Input.cpp
     src/core/World.h        src/core/World.cpp
     src/core/Game.h         src/core/Game.cpp
+    src/core/GameMenus.cpp
+    src/core/GameFeedback.cpp
+    src/core/GameView.cpp
     src/entities/Entity.h   src/entities/Entity.cpp
     src/entities/Player.h   src/entities/Player.cpp
     src/fx/ProceduralAnim.h src/fx/ProceduralAnim.cpp

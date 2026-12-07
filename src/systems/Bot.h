@@ -20,7 +20,7 @@ public:
         ShipType ship;
         double playerSpeed;
         double playerRadius = 50;   // half the hitbox width
-        struct Thing { QPointF at; QPointF velocity; EnemyKind kind; double radius; quintptr id = 0; };
+        struct Thing { QPointF at; QPointF velocity; EnemyKind kind; double radius; quint64 id = 0; };
         std::vector<Thing> enemies;
         std::vector<Thing> orbs;
         std::optional<QPointF> boss;
@@ -38,7 +38,7 @@ private:
     double m_skill;
     double m_think = 0;           // seconds until the next decision
     int m_targetIndex = -1;
-    quintptr m_targetId = 0;
+    quint64 m_targetId = 0;
     double m_wrongTimer = 0;      // a wrong pick is noticed after this
     QPointF m_target;
     std::optional<ShipType> m_wantShip;

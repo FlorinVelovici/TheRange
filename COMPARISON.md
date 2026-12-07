@@ -64,6 +64,6 @@ With a bot at the same skill on every mode, after tuning (level 1):
 
 | Mode | Bot wins | Reaches the boss |
 |---|---|---|
-| Easy | 92% | 100% |
-| Normal | 31% | 100% |
-| Hard | 11% | 58% |
+| Easy | 96% | 100% |
+| Normal | 36% | 100% |
+| Hard | 7% | 58% |
