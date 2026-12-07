@@ -5,7 +5,6 @@
 
 namespace {
 bool g_forceMute = false;
-constexpr float kMusicMax = 0.40f, kEffectsMax = 0.75f;   // at volume 10
 int storedVolume(const char *key, int fallback) { return qBound(0, QSettings().value(key, fallback).toInt(), 10); }
 } // namespace
 
@@ -41,6 +40,7 @@ void Sound::forceMute()
 #include <vector>
 
 namespace {
+constexpr float kMusicMax = 0.40f, kEffectsMax = 0.75f;   // at volume 10
 constexpr int kVoices = 4;   // the same effect can overlap this many times
 
 struct Bank
