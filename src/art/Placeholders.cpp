@@ -638,6 +638,8 @@ double ridge(double x, double seed, double base, double amp)
 }
 
 // The colours (and a few shapes) of one place.
+enum class Place { Range, Frozen, Swamp, Volcano, Void };
+
 struct Scenery
 {
     QColor sky[3];
@@ -646,7 +648,7 @@ struct Scenery
     QColor ground[2];
     QColor blobs[2];
     double ridgeSeed;
-    bool aurora;
+    Place place;
 };
 
 const Scenery kRange{{{34, 20, 58}, {92, 56, 104}, {150, 98, 130}},
@@ -654,14 +656,38 @@ const Scenery kRange{{{34, 20, 58}, {92, 56, 104}, {150, 98, 130}},
                      {{128, 92, 128}, {96, 66, 104}, {74, 52, 84}},
                      {{122, 58, 80}, {160, 80, 90}},
                      {{184, 96, 100, 160}, {90, 46, 70, 140}},
-                     1.3, false};
+                     1.3, Place::Range};
 
 const Scenery kFrozen{{{8, 20, 44}, {26, 62, 96}, {80, 140, 168}},
                       {214, 238, 248}, {168, 204, 222}, {190, 220, 255, 220},
                       {{70, 112, 146}, {48, 86, 118}, {34, 64, 92}},
                       {{120, 160, 182}, {170, 206, 222}},
                       {{214, 236, 246, 170}, {80, 116, 140, 150}},
-                      4.1, true};
+                      4.1, Place::Frozen};
+
+// Toxic Swamp: a sickly green sky, dead trees, glowing pools.
+const Scenery kSwamp{{{10, 24, 20}, {34, 66, 44}, {104, 138, 70}},
+                     {214, 236, 150}, {170, 200, 110}, {190, 230, 160, 200},
+                     {{44, 72, 52}, {30, 54, 40}, {20, 40, 30}},
+                     {{36, 58, 34}, {58, 80, 40}},
+                     {{120, 230, 70, 150}, {24, 40, 26, 160}},
+                     2.6, Place::Swamp};
+
+// Volcano: a black and red sky, a burning cone, lava in the cracks.
+const Scenery kVolcano{{{14, 4, 8}, {60, 14, 16}, {150, 52, 24}},
+                       {255, 190, 120}, {230, 130, 80}, {255, 120, 60, 200},
+                       {{58, 26, 30}, {40, 18, 22}, {26, 12, 16}},
+                       {{34, 20, 22}, {58, 30, 26}},
+                       {{255, 110, 30, 170}, {20, 10, 12, 170}},
+                       5.3, Place::Volcano};
+
+// The Void: deep space, nebulae, a ringed planet; you stand on floating rock.
+const Scenery kVoid{{{4, 2, 12}, {20, 8, 40}, {48, 20, 80}},
+                    {170, 140, 255}, {120, 90, 210}, {120, 230, 255, 210},
+                    {{40, 24, 70}, {28, 16, 52}, {18, 10, 36}},
+                    {{30, 18, 52}, {54, 30, 84}},
+                    {{170, 120, 255, 140}, {10, 6, 24, 170}},
+                    7.7, Place::Void};
 
 QPixmap smoothBackground(const Scenery &sc)
 {
@@ -676,7 +702,7 @@ QPixmap smoothBackground(const Scenery &sc)
         auto rnd = [&s] { s = s * 1664525u + 1013904223u; return (s >> 8) / double(1 << 24); };
         p.setPen(Qt::NoPen);
 
-        if (sc.aurora) {
+        if (sc.place == Place::Frozen) {
             // green-blue curtains across the sky
             for (int band = 0; band < 3; ++band) {
                 QPainterPath a;
@@ -695,33 +721,108 @@ QPixmap smoothBackground(const Scenery &sc)
                 p.drawPath(a);
             }
         }
+        if (sc.place == Place::Void) {
+            // nebulae: soft clouds of colour
+            const struct { QPointF at; double r; QColor c; } clouds[] = {
+                {{420, 260}, 420, QColor(150, 60, 200, 110)}, {{1300, 180}, 360, QColor(40, 120, 220, 100)},
+                {{1650, 420}, 300, QColor(220, 70, 150, 90)}, {{800, 480}, 380, QColor(60, 200, 200, 60)}};
+            for (const auto &c : clouds) {
+                QRadialGradient g(c.at, c.r);
+                g.setColorAt(0, c.c);
+                g.setColorAt(1, QColor(c.c.red(), c.c.green(), c.c.blue(), 0));
+                p.setBrush(g);
+                p.drawEllipse(c.at, c.r * 1.3, c.r);
+            }
+        }
+        if (sc.place == Place::Volcano) {
+            // smoke rising from the crater, lit from below
+            for (int i = 0; i < 14; ++i) {
+                const QPointF c(1380 + qSin(i * 0.9) * 40 + i * 26, 300 - i * 26);
+                QRadialGradient g(c, 70 + i * 9);
+                g.setColorAt(0, QColor(70, 34, 30, 150));
+                g.setColorAt(1, QColor(40, 16, 16, 0));
+                p.setBrush(g);
+                p.drawEllipse(c, 70 + i * 9, 60 + i * 7);
+            }
+        }
 
-        // two moons
+        // moons (a ringed planet in the Void, a red sun behind the volcano)
+        const bool right = sc.place == Place::Frozen || sc.place == Place::Swamp;
+        const QPointF moon(right ? 1420 : sc.place == Place::Volcano ? 560 : 520, sc.place == Place::Void ? 250 : 300);
+        if (sc.place == Place::Volcano) {
+            QRadialGradient g(moon, 260);
+            g.setColorAt(0, QColor(255, 150, 80, 160));
+            g.setColorAt(1, QColor(255, 80, 40, 0));
+            p.setBrush(g);
+            p.drawEllipse(moon, 260, 260);
+        }
         p.setBrush(sc.moon);
-        p.drawEllipse(QPointF(sc.aurora ? 1420 : 520, 300), 130, 130);
+        p.drawEllipse(moon, 130, 130);
         p.setBrush(sc.crater);
-        const double mx = sc.aurora ? 900 : 0;
-        for (QPointF crater : {QPointF(480, 260), QPointF(570, 340), QPointF(530, 380), QPointF(450, 330)})
-            p.drawEllipse(crater + QPointF(mx, 0), 18, 18);
+        for (QPointF crater : {QPointF(-40, -40), QPointF(50, 40), QPointF(10, 80), QPointF(-70, 30)})
+            p.drawEllipse(moon + crater, 18, 18);
+        if (sc.place == Place::Void) {   // the ring, in front of the planet's lower half
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(200, 180, 255, 200), 14));
+            p.drawArc(QRectF(moon.x() - 230, moon.y() - 40, 460, 80), 180 * 16, 180 * 16);
+            p.setPen(Qt::NoPen);
+        }
         p.setBrush(sc.smallMoon);
-        p.drawEllipse(QPointF(sc.aurora ? 640 : 1140, 420), 56, 56);
+        p.drawEllipse(QPointF(right ? 640 : 1140, 420), 56, 56);
 
         // three mountain layers, far to near
         for (int l = 0; l < 3; ++l) {
             QPainterPath m;
             m.moveTo(0, 1080);
+            const double amp = sc.place == Place::Void ? 40 - l * 8 : 90 - l * 15;
             for (int x = 0; x <= 1920; x += 8)
-                m.lineTo(x, ridge(x, sc.ridgeSeed + l * 2.7, 520 + l * 80, 90 - l * 15));
+                m.lineTo(x, ridge(x, sc.ridgeSeed + l * 2.7, 520 + l * 80, amp));
             m.lineTo(1920, 1080);
             m.closeSubpath();
             p.setBrush(sc.mountains[l]);
             p.drawPath(m);
-            if (sc.aurora && l == 0) {   // snow caps on the far range
+            if (sc.place == Place::Frozen && l == 0) {   // snow caps on the far range
                 p.setBrush(QColor(230, 244, 252, 200));
                 for (int x = 0; x <= 1920; x += 8) {
                     const double y = ridge(x, sc.ridgeSeed, 520, 90);
                     if (y < 470)
                         p.drawRect(QRectF(x, y, 8, (470 - y) * 0.6));
+                }
+            }
+            if (sc.place == Place::Volcano && l == 0) {
+                // the volcano itself, glowing at the top, lava running down
+                p.setBrush(QColor(48, 20, 24));
+                p.drawPolygon(QPolygonF({QPointF(1080, 760), QPointF(1340, 330), QPointF(1440, 330), QPointF(1760, 760)}));
+                QLinearGradient lava(0, 320, 0, 700);
+                lava.setColorAt(0, QColor(255, 220, 120));
+                lava.setColorAt(1, QColor(255, 80, 20, 40));
+                p.setBrush(lava);
+                p.drawEllipse(QPointF(1390, 334), 52, 14);
+                for (int i = 0; i < 3; ++i) {
+                    QPainterPath r;
+                    const double x0 = 1360 + i * 30;
+                    r.moveTo(x0, 336);
+                    for (int y = 336; y <= 700; y += 12)
+                        r.lineTo(x0 + (i - 1) * (y - 336) * 0.55 + 10 * qSin(y * 0.05 + i), y);
+                    p.setBrush(Qt::NoBrush);
+                    p.setPen(QPen(lava, 9 - i * 2, Qt::SolidLine, Qt::RoundCap));
+                    p.drawPath(r);
+                    p.setPen(Qt::NoPen);
+                }
+            }
+            if (sc.place == Place::Swamp && l == 1) {
+                // dead trees between the hills
+                for (int i = 0; i < 9; ++i) {
+                    const double x = 80 + i * 215 + rnd() * 80;
+                    const double base = ridge(x, sc.ridgeSeed + 2.7, 600, 75) + 20;
+                    const double h = 150 + rnd() * 120;
+                    p.setPen(QPen(QColor(16, 30, 22), 12, Qt::SolidLine, Qt::RoundCap));
+                    p.drawLine(QPointF(x, base), QPointF(x + 6, base - h));
+                    p.setPen(QPen(QColor(16, 30, 22), 6, Qt::SolidLine, Qt::RoundCap));
+                    p.drawLine(QPointF(x + 4, base - h * 0.6), QPointF(x - 40, base - h * 0.85));
+                    p.drawLine(QPointF(x + 5, base - h * 0.75), QPointF(x + 46, base - h * 0.95));
+                    p.drawLine(QPointF(x - 40, base - h * 0.85), QPointF(x - 52, base - h * 0.8));
+                    p.setPen(Qt::NoPen);
                 }
             }
         }
@@ -730,12 +831,61 @@ QPixmap smoothBackground(const Scenery &sc)
         QLinearGradient ground(0, 740, 0, 1080);
         ground.setColorAt(0, sc.ground[0]);
         ground.setColorAt(1, sc.ground[1]);
-        p.fillRect(0, 740, 1920, 340, ground);
+        if (sc.place == Place::Void) {
+            // a floating slab of rock with a lit edge, and space below it
+            p.fillRect(0, 760, 1920, 320, sc.sky[0]);
+            QPainterPath slab;
+            slab.moveTo(0, 750);
+            slab.lineTo(1920, 750);
+            for (int x = 1920; x >= 0; x -= 40)
+                slab.lineTo(x, 1060 + 18 * qSin(x * 0.02) + 10 * qSin(x * 0.07));
+            slab.closeSubpath();
+            p.setBrush(ground);
+            p.drawPath(slab);
+            p.setBrush(QColor(170, 130, 255, 120));
+            p.drawRect(QRectF(0, 746, 1920, 8));
+        } else {
+            p.fillRect(0, 740, 1920, 340, ground);
+        }
         for (int i = 0; i < 70; ++i) {
             const double y = 760 + rnd() * 300;
             const double w = 40 + rnd() * 160;
             p.setBrush(rnd() < 0.5 ? sc.blobs[0] : sc.blobs[1]);
             p.drawEllipse(QPointF(rnd() * 1920, y), w, w * 0.12);
+        }
+        if (sc.place == Place::Volcano) {
+            // cracks with lava in them
+            p.setBrush(Qt::NoBrush);
+            for (int i = 0; i < 12; ++i) {
+                QPainterPath c;
+                double x = rnd() * 1920, y = 780 + rnd() * 280;
+                c.moveTo(x, y);
+                for (int k = 0; k < 6; ++k) {
+                    x += 30 + rnd() * 40;
+                    y += (rnd() - 0.5) * 30;
+                    c.lineTo(x, y);
+                }
+                p.setPen(QPen(QColor(255, 120, 30, 120), 10, Qt::SolidLine, Qt::RoundCap));
+                p.drawPath(c);
+                p.setPen(QPen(QColor(255, 220, 120), 3, Qt::SolidLine, Qt::RoundCap));
+                p.drawPath(c);
+            }
+            p.setPen(Qt::NoPen);
+        }
+        if (sc.place == Place::Swamp) {
+            // bubbles on the pools
+            for (int i = 0; i < 40; ++i) {
+                p.setBrush(QColor(190, 255, 120, 120 + int(rnd() * 100)));
+                p.drawEllipse(QPointF(rnd() * 1920, 770 + rnd() * 290), 4 + rnd() * 6, 4 + rnd() * 6);
+            }
+        }
+        if (sc.place == Place::Void) {
+            // crystals growing out of the rock
+            for (int i = 0; i < 10; ++i) {
+                const double x = 60 + i * 190 + rnd() * 60, y = 760 + rnd() * 40, h = 30 + rnd() * 50;
+                p.setBrush(i % 2 ? QColor(120, 230, 255, 200) : QColor(200, 140, 255, 200));
+                p.drawPolygon(QPolygonF({QPointF(x - 10, y), QPointF(x, y - h), QPointF(x + 10, y)}));
+            }
         }
     });
 }
@@ -778,7 +928,7 @@ QStringList names()
     return {"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
             "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
             "small", "medium", "big", "nemesis",
-            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "warden",
+            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "background3", "background4", "background5", "warden",
             "power_shield", "power_rapid", "power_heal", "power_nuke",
             "swarmer", "shifter", "shooter", "armor", "armor_core", "splitter", "spawnling", "generator", "escort",
             "phantom", "meteor_speeder", "meteor_bomber", "meteor_destroyer"};
@@ -814,6 +964,9 @@ QPixmap draw(const QString &name)
     if (name == "orb_destroyer")   return colorOrb(kDestroyer);
     if (name == "background")      return background();
     if (name == "background2")     return background(kFrozen);
+    if (name == "background3")     return background(kSwamp);
+    if (name == "background4")     return background(kVolcano);
+    if (name == "background5")     return background(kVoid);
     if (name == "warden")          return wardenEnemy();
     if (name == "power_shield")    return powerShield();
     if (name == "power_rapid")     return powerRapid();
