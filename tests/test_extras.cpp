@@ -362,12 +362,14 @@ private slots:
         QCOMPARE(shot->pierce(), 0);
     }
 
-    void levelTwoIsHarder()
+    void laterLevelsAreHarder()
     {
-        QCOMPARE(kLevelCount, 2);
-        QVERIFY(levelInfo(2).enemySpeed > levelInfo(1).enemySpeed);
-        QVERIFY(levelInfo(2).spawnInterval < levelInfo(1).spawnInterval);
-        QCOMPARE(levelInfo(2).bossVariant, 2);
+        QCOMPARE(kLevelCount, 25);
+        for (int i = 2; i <= kLevelCount; ++i) {
+            QVERIFY(levelInfo(i).enemySpeed > levelInfo(i - 1).enemySpeed);
+            QVERIFY(levelInfo(i).spawnInterval < levelInfo(i - 1).spawnInterval);
+        }
+        QCOMPARE(levelInfo(10).bossVariant, 2);   // the Warden still guards the Frozen Wastes
     }
 
     void musicLoopsAreWholeBarsAndAudible()

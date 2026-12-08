@@ -1,6 +1,7 @@
 #include "systems/Records.h"
 #include <QDate>
 #include <QSettings>
+#include "core/Level.h"
 
 namespace {
 QString bestKey(Difficulty d) { return "records/best_" + difficultyKey(d); }
@@ -82,4 +83,49 @@ bool Records::submitDaily(const QDate &day, int points)
 int Records::dailyBest(const QDate &day) const
 {
     return m_settings.value(dailyKey(day), 0).toInt();
+}
+
+// ---- Levels ------------------------------------------------------------------
+
+namespace {
+QString levelKey(int level, const char *what) { return QString("levels/%1/%2").arg(level).arg(what); }
+} // namespace
+
+int LevelProgress::unlocked() const
+{
+    return qBound(1, m_settings.value("levels/unlocked", 1).toInt(), kLevelCount);
+}
+
+int LevelProgress::best(int level) const
+{
+    return m_settings.value(levelKey(level, "best"), 0).toInt();
+}
+
+int LevelProgress::stars(int level) const
+{
+    return qBound(0, m_settings.value(levelKey(level, "stars"), 0).toInt(), 3);
+}
+
+int LevelProgress::totalStars() const
+{
+    int total = 0;
+    for (int i = 1; i <= kLevelCount; ++i)
+        total += stars(i);
+    return total;
+}
+
+bool LevelProgress::clear(int level, int points, int stars)
+{
+    if (level < 1 || level > kLevelCount)
+        return false;
+    if (points > best(level))
+        m_settings.setValue(levelKey(level, "best"), points);
+    if (stars > this->stars(level))
+        m_settings.setValue(levelKey(level, "stars"), qBound(1, stars, 3));
+    const int next = qMin(kLevelCount, level + 1);
+    const bool opened = next > unlocked();
+    if (opened)
+        m_settings.setValue("levels/unlocked", next);
+    m_settings.sync();
+    return opened;
 }

@@ -180,6 +180,18 @@ void Game::updateOverlay(double dt)
         m_hud->updateBoss(m_boss->hp(), m_boss->maxHp(), m_boss->descent01());
     else
         m_hud->updateBoss(0, 0, 0);
+    // Progress of the level: kills towards its target, or towards the boss.
+    if (stage == BossFight::Stage::Waves && !m_tutorial.active() && !m_endless) {
+        const LevelInfo &info = levelInfo(m_level);
+        const int kills = m_score.kills - m_killsOffset;
+        const int target = info.isBoss() ? levelMode().bossAfterKills : info.killTarget;
+        m_hud->progress(info.isBoss() ? QString("LEVEL %1   %2 comes in %3 kills").arg(m_level).arg(info.bossName)
+                                            .arg(qMax(0, target - kills))
+                                      : QString("LEVEL %1   %2 / %3").arg(m_level).arg(qMin(kills, target)).arg(target),
+                        double(kills) / qMax(1, target));
+    } else {
+        m_hud->progress({});
+    }
     m_hud->updateNuke(stage == BossFight::Stage::Fight, m_fight->nukes(), m_fight->charge(),
                       m_touchMode ? QString("button") : m_input.keysFor(Action::Nuke));
 
@@ -196,21 +208,37 @@ void Game::updateOverlay(double dt)
     } else if (stage == BossFight::Stage::Fight && m_boss && m_boss->entering()) {
         m_hud->banner({}, QString("orbs of your colour are ABSORBED and charge the NUKE (%1) - so do minion kills")
                               .arg(m_touchMode ? QString("button") : m_input.keysFor(Action::Nuke).toUpper()));
+    } else if (stage == BossFight::Stage::Won && !m_endless && !levelInfo(m_level).isBoss()) {
+        m_hud->banner("LEVEL CLEAR", QString("score %1").arg(m_score.points), QColor(140, 240, 170));
     } else if (stage == BossFight::Stage::Won) {
         m_hud->banner("VICTORY", QString("score %1").arg(m_score.points), QColor(255, 220, 90));
     } else if (stage == BossFight::Stage::Lost) {
         const bool line = m_player->health() > 0;
         m_hud->banner("GAME OVER", line ? "the boss reached the line" : QString("score %1").arg(m_score.points),
                       QColor(255, 80, 100));
-    } else if (stage == BossFight::Stage::Waves && m_level > 1 && m_levelTime < Balance::kLevelBannerTime) {
-        m_hud->banner(QString("LEVEL %1").arg(m_level), levelInfo(m_level).name, QColor(140, 220, 255));
+    } else if (stage == BossFight::Stage::Waves && !m_tutorial.showing() && m_levelTime < Balance::kLevelBannerTime) {
+        const LevelInfo &level = levelInfo(m_level);
+        m_hud->banner(QString("LEVEL %1").arg(m_level),
+                      QString("%1  -  %2").arg(worldName(level.world), level.isBoss() ? level.bossName : level.name),
+                      QColor(140, 220, 255));
     } else if (stage == BossFight::Stage::Endless && m_endlessTime < 2.5) {
         m_hud->banner("ENDLESS", "health restored - how long can you last?", QColor(255, 220, 90));
     } else {
         m_hud->banner({});
     }
 
-    if (m_tutorial.showing() && stage == BossFight::Stage::Waves)
+    // A level that brings a new mechanic says so, once its banner is gone;
+    // the boss says how it fights while it flies in.
+    const LevelInfo &level = levelInfo(m_level);
+    const bool newMechanic = level.introduces != MechNone && stage == BossFight::Stage::Waves
+                             && m_levelTime >= Balance::kLevelBannerTime
+                             && m_levelTime < Balance::kLevelBannerTime + Balance::kMechanicTipTime;
+    if (newMechanic) {
+        const MechanicInfo info = mechanicInfo(Mechanic(level.introduces));
+        m_hud->tip(QString("NEW: %1").arg(info.title), info.tip, QColor(255, 220, 90));
+    } else if (stage == BossFight::Stage::Fight && m_boss && m_boss->entering() && *level.bossTip) {
+        m_hud->tip(level.bossName, level.bossTip, QColor(255, 120, 140));
+    } else if (m_tutorial.showing() && stage == BossFight::Stage::Waves)
         m_hud->tip(m_tutorial.title(),
                    m_tutorial.subtitle(m_input.keysFor(Action::Fire),
                                        m_input.keysFor(Action::PrevShip) + " / " + m_input.keysFor(Action::SwitchShip),

@@ -59,6 +59,14 @@ void Game::keyReleaseEvent(QKeyEvent *event)
 
 void Game::mouseMoveEvent(QMouseEvent *event)
 {
+    if (m_screen == Screen::Levels) {
+        const int level = m_levelView->levelAt(mapToScene(event->position().toPoint()));
+        if (level > 0 && level != m_grid.selected()) {
+            m_grid.select(level);
+            m_levelView->refresh(m_grid);
+        }
+        return;
+    }
     const int i = m_overlay->optionAt(mapToScene(event->position().toPoint()));
     if (i >= 0 && i != m_menu.selectedIndex()) {
         m_menu.select(i);
@@ -71,6 +79,16 @@ void Game::mousePressEvent(QMouseEvent *event)
     if (event->button() != Qt::LeftButton)
         return;
     const QPointF at = mapToScene(event->position().toPoint());
+    if (m_screen == Screen::Levels) {
+        if (m_levelView->backAt(at)) {
+            activate(OptBack);
+        } else if (const int level = m_levelView->levelAt(at)) {
+            m_grid.select(level);
+            m_levelView->refresh(m_grid);
+            playLevel(level);
+        }
+        return;
+    }
     const int i = m_overlay->optionAt(at);
     if (i >= 0) {
         m_menu.select(i);

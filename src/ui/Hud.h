@@ -38,6 +38,11 @@ public:
     void hint(const QString &text, const QColor &color = Qt::white);
     // Running power-ups ("SHIELD 8s   RAPID 3s"), under the combo.
     void powers(const QString &text);
+    // Wave levels: "LEVEL 3  12 / 20" and a bar, top centre. Empty hides it.
+    void progress(const QString &text, double fraction01 = 0);
+    // Overheat: the heat of each character's gun (0..1), over the card.
+    // Hidden unless `visible`.
+    void heat(bool visible, const double heat01[3], const bool overheated[3], int current);
 
 private:
     template <typename T>
@@ -76,4 +81,10 @@ private:
     QGraphicsRectItem *m_hintBack;
     QGraphicsSimpleTextItem *m_hint;
     QGraphicsSimpleTextItem *m_powers;
+    QGraphicsSimpleTextItem *m_progress;
+    QGraphicsRectItem *m_progressBack;
+    QGraphicsRectItem *m_progressBar;
+    QList<QGraphicsRectItem *> m_heatBacks;
+    QList<QGraphicsRectItem *> m_heatBars;
+    QGraphicsSimpleTextItem *m_heatText;
 };

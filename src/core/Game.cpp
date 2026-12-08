@@ -38,6 +38,7 @@
 #include <QStringList>
 #include <QRandomGenerator>
 #include <QSettings>
+#include <limits>
 
 Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
 {
@@ -65,6 +66,7 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
 
     m_hud = std::make_unique<Hud>(&m_scene);
     m_overlay = std::make_unique<Overlay>(&m_scene);
+    m_levelView = std::make_unique<LevelSelectView>(&m_scene);
     viewport()->setMouseTracking(true);
     viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
@@ -158,6 +160,8 @@ void Game::start()
         viewport()->update();   // the first frame starts the loop
     if (m_skipToBoss || m_bot || m_tutorialAtStart)
         startRun();   // tests and the autoplay demo skip the menu
+    else if (m_openLevels)
+        showLevels();
     else
         showMenu();
 }
@@ -168,6 +172,8 @@ void Game::startRun()
     m_runTime = 0;
     m_bossAt = -1;
     m_level = m_startLevel;
+    if (m_skipToBoss && !levelInfo(m_level).isBoss())
+        m_level = bossLevelOf(m_level);   // --boss: this world's boss
     m_endless = false;
     m_upgrades.reset();
     m_nextUpgrade = 0;
@@ -177,7 +183,7 @@ void Game::startRun()
     startLevel(seed, ShipType::Speeder);
     // The first run (or one chosen from the menu) starts with the tutorial.
     const bool firstTime = !QSettings().value("tutorialDone", false).toBool();
-    m_tutorial = Tutorial(!m_bot && !m_skipToBoss && !m_daily && (m_forceTutorial || firstTime));
+    m_tutorial = Tutorial(!m_bot && !m_skipToBoss && !m_daily && m_level == 1 && (m_forceTutorial || firstTime));
     m_forceTutorial = false;
     m_combat->setEscapesHurt(!m_tutorial.active());   // learning is free
 }
@@ -204,8 +210,11 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_player->setShip(ship);
     m_spawner = std::make_unique<Spawner>(seed, mode);
     m_combat = std::make_unique<Combat>(seed ^ 0x9e3779b9u, mode);
+    const LevelInfo &level = levelInfo(m_level);
     DifficultySettings fightMode = mode;
-    if (m_skipToBoss)
+    if (!level.isBoss())
+        fightMode.bossAfterKills = std::numeric_limits<int>::max();   // waves until the kill target
+    else if (m_skipToBoss)
         fightMode.bossAfterKills = 0;
     m_fight = std::make_unique<BossFight>(fightMode);
     m_boss = nullptr;
@@ -229,8 +238,9 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_lastHurtBy.clear();
     m_bossPhase = 0;
     m_phaseBanner = 0;
+    m_levelStartPoints = m_score.points;
+    m_levelStartKills = m_score.kills;
 
-    const LevelInfo level = levelInfo(m_level);
     m_background = Art::get(level.background).pixmap;
     resetCachedContent();   // the background is cached by the view
     m_overlay->hide();
@@ -241,6 +251,8 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_hud->banner({});
     m_hud->tip({});
     m_hud->hint({});
+    m_hud->progress({});
+    m_levelView->hide();
     Sound::playMusic(Music::Main);
     m_input.clear();
     m_clock.restart();
@@ -420,6 +432,11 @@ void Game::tickPlaying(double dt)
                 return;
         }
         collectPowerUps();
+        // A wave level is cleared by its kill target.
+        const LevelInfo &level = levelInfo(m_level);
+        if (!level.isBoss() && m_fight->stage() == BossFight::Stage::Waves && !m_tutorial.active()
+            && m_score.kills - m_killsOffset >= level.killTarget && m_player->health() > 0)
+            clearLevel();
         spawnStepDust();
         if (m_boss && m_boss->isDead())
             m_boss = nullptr;   // the World deletes it in sweep()
@@ -434,6 +451,21 @@ void Game::tickPlaying(double dt)
 
     m_hud->update(*m_player, m_score);
     updateOverlay(dt);
+}
+
+void Game::clearLevel()
+{
+    // Whatever is still flying goes up in sparks: the level is over.
+    for (Enemy *e : m_world.all<Enemy>()) {
+        m_combat->burst(m_world, e->center(), QColor(255, 220, 60), 14, 460, 16);
+        e->kill();
+    }
+    for (EnemyShot *o : m_world.all<EnemyShot>())
+        o->kill();
+    m_combat->ring(m_world, m_player->center(), QColor(255, 230, 120), 160, 6.0, 0.6);
+    m_flash = 0.25;
+    endRun(true);
+    m_endTimer = Balance::kLevelClearTime;
 }
 
 void Game::startEndless()

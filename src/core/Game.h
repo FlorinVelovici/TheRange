@@ -22,6 +22,7 @@
 #include "systems/Bot.h"
 #include "systems/Records.h"
 #include "ui/MenuModel.h"
+#include "ui/LevelSelect.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
 
@@ -51,6 +52,7 @@ public:
     void setSkipToBoss(bool on) { m_skipToBoss = on; }   // --boss: for testing
     void setTouchMode(bool on);   // --touch: show the touch controls without a touch screen
     void setStartLevel(int level) { m_startLevel = qBound(1, level, kLevelCount); }   // --level
+    void setOpenLevels(bool on) { m_openLevels = on; }   // --levels: start on the level select
     void setStartWithTutorial(bool on) { m_forceTutorial = m_tutorialAtStart = on; }   // --tutorial
     // --autoplay: a Bot plays (skill 0..1). Runs with a bot are not recorded.
     void setAutoplay(double skill, quint32 seed);
@@ -81,12 +83,12 @@ protected:
 
 private:
     // What is on screen. Only Playing runs the game; the others are menus.
-    enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended, Choosing };
+    enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended, Choosing, Levels };
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
                   OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake,
-                  OptUpgrade0, OptUpgrade1, OptUpgrade2 };
+                  OptUpgrade0, OptUpgrade1, OptUpgrade2, OptLevels };
 
     void tick();
     void tickPlaying(double dt);
@@ -106,6 +108,10 @@ private:
     void startEndless();
     void startLevel(quint32 seed, ShipType ship);
     void startNextLevel();
+    void showLevels();
+    void tickLevels();
+    void playLevel(int level);   // from the level select: a new run on that level
+    void clearLevel();           // a wave level's kill target reached
     DifficultySettings levelMode() const;
     QString modeLabel() const;
     void driveBot(double dt);
@@ -213,6 +219,11 @@ private:
     double m_phaseBanner = 0;   // what took the last life
     int m_level = 1;
     int m_startLevel = 1;
+    bool m_openLevels = false;
+    int m_levelStartPoints = 0;     // the score when this level began
+    int m_levelStartKills = 0;
+    std::unique_ptr<LevelSelectView> m_levelView;
+    LevelGridModel m_grid;
     double m_levelTime = 0;
     bool m_endless = false;         // after a victory: waves until you fall
     double m_endlessTime = 0;

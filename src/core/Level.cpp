@@ -1,0 +1,108 @@
+#include "core/Level.h"
+#include <QtGlobal>
+
+namespace {
+
+// The gentle ramp under every level: a bit faster and a bit denser each time.
+constexpr double speedAt(int n) { return 1.0 + 0.011 * (n - 1); }
+constexpr double paceAt(int n) { return 1.0 - 0.008 * (n - 1); }
+
+constexpr const char *kNemesisTip = "NEMESIS: aimed orbs in pairs, then fans of three - be the colour that comes at you";
+constexpr const char *kWardenTip = "THE WARDEN: rings of orbs with a gap aimed at you - slip into the gap, or soak the arc";
+constexpr const char *kHiveTip = "THE HIVE: spirals with one arm per colour, and a brood that splits";
+constexpr const char *kPrismTip = "PRISM: walls in three colours - stand under your own colour, or switch to it";
+constexpr const char *kChromaTip = "CHROMA: everything you have learned, mirrored and faster";
+
+#define WAVE(n, w, name, bg, mech, intro, kills) \
+    LevelInfo{n, w, name, bg, "", "", 0, mech, intro, kills, speedAt(n), paceAt(n), 1.0, ""}
+#define BOSS(n, w, name, bg, boss, sprite, variant, mech, descent, tip) \
+    LevelInfo{n, w, name, bg, boss, sprite, variant, mech, MechNone, 0, speedAt(n), paceAt(n), descent, tip}
+
+const LevelInfo kLevels[kLevelCount] = {
+    // World 1: The Range. The basics, then one idea at a time.
+    WAVE(1, 1, "First Contact", "background", MechNone, MechNone, 18),
+    WAVE(2, 1, "Swarm", "background", MechSwarm, MechSwarm, 20),
+    WAVE(3, 1, "Shifting Colours", "background", MechShifter, MechShifter, 20),
+    WAVE(4, 1, "Return Fire", "background", MechShooter, MechShooter, 22),
+    BOSS(5, 1, "Nemesis", "background", "NEMESIS", "nemesis", 1, MechNone, 1.0, kNemesisTip),
+    // World 2: Frozen Wastes. The wind, and armour.
+    WAVE(6, 2, "Blizzard", "background2", MechWind, MechWind, 22),
+    WAVE(7, 2, "Ice Armour", "background2", MechArmor, MechArmor, 22),
+    WAVE(8, 2, "Whiteout", "background2", MechWind | MechShifter | MechSwarm, MechNone, 24),
+    WAVE(9, 2, "Glacier Guard", "background2", MechArmor | MechShooter, MechNone, 24),
+    BOSS(10, 2, "The Warden", "background2", "THE WARDEN", "warden", 2, MechWind, 1.15, kWardenTip),
+    // World 3: Toxic Swamp. Things that split, things that protect.
+    WAVE(11, 3, "Spawning Pools", "background3", MechSplitter, MechSplitter, 24),
+    WAVE(12, 3, "Hive Guard", "background3", MechEscort, MechEscort, 24),
+    WAVE(13, 3, "Brood", "background3", MechSplitter | MechSwarm | MechShooter, MechNone, 26),
+    WAVE(14, 3, "Infestation", "background3", MechEscort | MechShifter | MechSplitter, MechNone, 26),
+    BOSS(15, 3, "The Hive", "background3", "THE HIVE", "hive", 3, MechNone, 1.2, kHiveTip),
+    // World 4: Volcano. Hot guns and falling rocks.
+    WAVE(16, 4, "Overheat", "background4", MechHeat, MechHeat, 26),
+    WAVE(17, 4, "Ashfall", "background4", MechMeteor, MechMeteor, 26),
+    WAVE(18, 4, "Magma Shells", "background4", MechHeat | MechArmor | MechSwarm, MechNone, 28),
+    WAVE(19, 4, "Eruption", "background4", MechMeteor | MechShooter | MechSplitter, MechNone, 28),
+    BOSS(20, 4, "Prism", "background4", "PRISM", "prism", 4, MechHeat, 1.25, kPrismTip),
+    // World 5: The Void. In the dark, everything at once.
+    WAVE(21, 5, "Lights Out", "background5", MechDark, MechDark, 26),
+    WAVE(22, 5, "Phantoms", "background5", MechDark | MechShifter | MechSwarm, MechNone, 28),
+    WAVE(23, 5, "Event Horizon", "background5", MechWind | MechMeteor | MechEscort, MechNone, 28),
+    WAVE(24, 5, "Last Stand", "background5", MechDark | MechArmor | MechSplitter | MechShooter | MechHeat, MechNone, 30),
+    BOSS(25, 5, "Chroma", "background5", "CHROMA", "chroma", 5, MechNone, 1.3, kChromaTip),
+};
+
+#undef WAVE
+#undef BOSS
+
+} // namespace
+
+const LevelInfo &levelInfo(int level)
+{
+    return kLevels[qBound(1, level, kLevelCount) - 1];
+}
+
+const char *worldName(int world)
+{
+    static const char *const kNames[kWorldCount] = {"The Range", "Frozen Wastes", "Toxic Swamp", "Volcano", "The Void"};
+    return kNames[qBound(1, world, kWorldCount) - 1];
+}
+
+int bossLevelOf(int level)
+{
+    return levelInfo(level).world * kLevelsPerWorld;
+}
+
+int starsFor(int health, int maxHealth)
+{
+    if (maxHealth <= 0 || health >= maxHealth)
+        return 3;
+    return health * 2 >= maxHealth ? 2 : 1;
+}
+
+MechanicInfo mechanicInfo(Mechanic m)
+{
+    switch (m) {
+    case MechSwarm:    return {"Swarms", "SWARM",
+                               "they come in formation, all one colour: switch once and sweep the line"};
+    case MechShifter:  return {"Shifters", "SHIFTERS",
+                               "these crystals change colour on the way down - they blink the next one first"};
+    case MechShooter:  return {"Shooters", "SHOOTERS",
+                               "they fire orbs of their own colour: be that colour and you absorb them"};
+    case MechWind:     return {"Wind", "WIND",
+                               "gusts push you sideways - the arrows show where the next one blows"};
+    case MechArmor:    return {"Armour", "ARMOUR",
+                               "break the shell with its colour, then the core needs another"};
+    case MechSplitter: return {"Splitters", "SPLITTERS",
+                               "they burst into two of the next colour: be ready to switch"};
+    case MechEscort:   return {"Escorts", "ESCORTS",
+                               "shielded while their generator lives: kill the pylon first"};
+    case MechHeat:     return {"Overheat", "OVERHEAT",
+                               "each gun heats up as it fires: rotate characters to keep shooting"};
+    case MechMeteor:   return {"Meteors", "METEORS",
+                               "rocks fall on the glowing marks: your colour is absorbed, the others hurt"};
+    case MechDark:     return {"Darkness", "DARKNESS",
+                               "colours show only inside your light: read them late, switch fast"};
+    case MechNone:     break;
+    }
+    return {"", "", ""};
+}

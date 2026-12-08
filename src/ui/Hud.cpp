@@ -110,8 +110,29 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
     m_powers = own(text(scene, 28, true, {34, 192}));
     m_powers->setBrush(QColor(140, 230, 255));
 
+    m_progress = own(text(scene, 30, true, {0, 18}));
+    m_progressBack = own(scene->addRect(710, 60, 500, 12, QPen(QColor(20, 10, 30), 3), QColor(40, 20, 50, 180)));
+    m_progressBack->setZValue(kZ);
+    m_progressBar = own(scene->addRect(710, 60, 0, 12, QPen(Qt::NoPen), QColor(140, 230, 160)));
+    m_progressBar->setZValue(kZ);
+    // Heat bars: one per character, just above the character card.
+    for (int i = 0; i < 3; ++i) {
+        auto *back = own(scene->addRect(780 + i * 120, 1022, 100, 18, QPen(QColor(20, 10, 30), 3), QColor(40, 20, 40, 200)));
+        back->setZValue(kZ);
+        m_heatBacks << back;
+        auto *bar = own(scene->addRect(780 + i * 120, 1022, 0, 18, QPen(Qt::NoPen), shipColor(ShipType(i))));
+        bar->setZValue(kZ);
+        m_heatBars << bar;
+    }
+    m_heatText = own(text(scene, 26, true, {780, 980}));
+    m_heatText->setText("HEAT");
+
     updateBoss(0, 0, 0);
     updateNuke(false, 0, 0);
+    progress({});
+    const double none[3] = {0, 0, 0};
+    const bool cool[3] = {false, false, false};
+    heat(false, none, cool, 0);
     banner({});
     tip({});
     hint({});
@@ -257,4 +278,37 @@ void Hud::update(const Player &player, const Score &score)
         const QString art = Balance::enemy(target).sprite;
         m_targetIcon->setPixmap(Art::get(art).pixmap.scaled(72, 72, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
+}
+
+void Hud::progress(const QString &text, double fraction01)
+{
+    const bool on = !text.isEmpty();
+    m_progress->setVisible(on);
+    m_progressBack->setVisible(on);
+    m_progressBar->setVisible(on);
+    if (!on)
+        return;
+    if (m_progress->text() != text) {
+        m_progress->setText(text);
+        m_progress->setPos(960 - m_progress->boundingRect().width() / 2, 18);
+    }
+    m_progressBar->setRect(710, 60, 500 * qBound(0.0, fraction01, 1.0), 12);
+}
+
+void Hud::heat(bool visible, const double heat01[3], const bool overheated[3], int current)
+{
+    m_heatText->setVisible(visible);
+    for (int i = 0; i < 3; ++i) {
+        m_heatBacks[i]->setVisible(visible);
+        m_heatBars[i]->setVisible(visible);
+        if (!visible)
+            continue;
+        m_heatBars[i]->setRect(780 + i * 120, 1022, 100 * qBound(0.0, heat01[i], 1.0), 18);
+        m_heatBars[i]->setBrush(overheated[i] ? QColor(255, 60, 60) : shipColor(ShipType(i)));
+        m_heatBacks[i]->setPen(QPen(i == current ? QColor(255, 255, 255) : QColor(20, 10, 30), 3));
+    }
+    if (visible)
+        m_heatText->setText(overheated[current] ? "OVERHEATED - switch!" : "HEAT");
+    if (visible)
+        m_heatText->setBrush(overheated[current] ? QColor(255, 90, 80) : QColor(255, 200, 150));
 }

@@ -18,6 +18,7 @@ add_library(therange_core STATIC
     src/art/Placeholders.h  src/art/Placeholders.cpp
     src/core/Balance.h
     src/core/Types.h
+    src/core/Level.h        src/core/Level.cpp
     src/core/Input.h        src/core/Input.cpp
     src/core/Gamepad.h      src/core/Gamepad.cpp
     src/core/World.h        src/core/World.cpp
@@ -56,6 +57,7 @@ add_library(therange_core STATIC
     src/systems/Records.h   src/systems/Records.cpp
     src/ui/MenuModel.h
     src/ui/Overlay.h        src/ui/Overlay.cpp
+    src/ui/LevelSelect.h    src/ui/LevelSelect.cpp
 )
 target_include_directories(therange_core PUBLIC src)
 target_link_libraries(therange_core PUBLIC Qt6::Widgets)
@@ -110,7 +112,7 @@ qt_add_executable(therange_balance tools/balance.cpp)
 target_link_libraries(therange_balance PRIVATE therange_core)
 
 enable_testing()
-foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu test_juice test_extras)
+foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu test_juice test_extras test_levels)
     qt_add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE therange_core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})

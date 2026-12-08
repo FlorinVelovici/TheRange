@@ -44,4 +44,24 @@ private:
     QSettings &m_settings;
 };
 
+// Which levels are open, and the best score and stars of each, saved with
+// QSettings (levels/unlocked, levels/<n>/best, levels/<n>/stars).
+class LevelProgress
+{
+public:
+    explicit LevelProgress(QSettings &settings) : m_settings(settings) {}
+
+    int unlocked() const;              // the highest level you may play (1 at first)
+    bool isUnlocked(int level) const { return level >= 1 && level <= unlocked(); }
+    int best(int level) const;
+    int stars(int level) const;        // 0 = never cleared
+    int totalStars() const;
+    // A cleared level: keeps the best score and stars and opens the next one.
+    // Returns true if that opened a level for the first time.
+    bool clear(int level, int points, int stars);
+
+private:
+    QSettings &m_settings;
+};
+
 QString formatTime(double seconds);   // "2:05"

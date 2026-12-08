@@ -46,6 +46,10 @@ void Game::tickMenu()
         startRun();
         return;
     }
+    if (m_screen == Screen::Levels) {
+        tickLevels();
+        return;
+    }
     if (m_input.pressed(Action::Up)) {
         m_menu.move(-1);
         Sound::play(Sfx::MenuMove);
@@ -99,6 +103,7 @@ void Game::tickMenu()
         case Screen::Ended:        activate(OptMainMenu); break;
         case Screen::Menu:
         case Screen::Playing:
+        case Screen::Levels:
         case Screen::Choosing:     break;
         }
     }
@@ -109,10 +114,20 @@ void Game::activate(int option)
     Sound::play(Sfx::MenuSelect);
     m_input.clear();   // the key that chose this must not also act on the next screen
     switch (option) {
-    case OptPlay:         leaveDaily(); startRun(); break;
-    case OptRestart:      startRun(); break;   // a daily run restarts as the daily
+    case OptPlay: {       // the highest level you have opened
+        leaveDaily();
+        QSettings settings;
+        m_startLevel = LevelProgress(settings).unlocked();
+        startRun();
+        break;
+    }
+    case OptRestart:      if (!m_daily)
+                              m_startLevel = m_level;   // retry this level
+                          startRun();                   // a daily run restarts as the daily
+                          break;
+    case OptLevels:       showLevels(); break;
     case OptDaily:        startDaily(); break;
-    case OptTutorial:     leaveDaily(); m_forceTutorial = true; startRun(); break;
+    case OptTutorial:     leaveDaily(); m_forceTutorial = true; m_startLevel = 1; startRun(); break;
     case OptEndless:      startEndless(); break;
     case OptNextLevel:    startNextLevel(); break;
     case OptUpgrade0:
@@ -165,7 +180,8 @@ void Game::activate(int option)
     }
     case OptBack: {
         const int from = m_screen == Screen::Records ? OptRecords
-                       : m_screen == Screen::Settings ? OptSettings : OptInstructions;
+                       : m_screen == Screen::Settings ? OptSettings
+                       : m_screen == Screen::Levels ? OptLevels : OptInstructions;
         showMenu();
         m_menu.selectId(from);
         m_overlay->refresh(m_menu);
@@ -188,11 +204,14 @@ void Game::showMenu()
     setSceneRect(m_scene.sceneRect());
     fitInView(sceneRect(), Qt::KeepAspectRatio);
     m_hud->setVisible(false);
+    m_levelView->hide();
     Sound::playMusic(Music::Main);
     leaveDaily();
     QSettings settings;
     const int today = Records(settings).dailyBest(QDateTime::currentDateTimeUtc().date());
-    std::vector<MenuModel::Option> options{{OptPlay, "Play"},
+    const int open = LevelProgress(settings).unlocked();
+    std::vector<MenuModel::Option> options{{OptPlay, open > 1 ? QString("Play  (level %1)").arg(open) : QString("Play")},
+                                           {OptLevels, "Levels"},
                                            {OptDaily, today > 0 ? QString("Daily challenge  (best today %1)").arg(today)
                                                                 : QString("Daily challenge")},
                                            {OptTutorial, "Tutorial"}, {OptMode, modeLabel()},
@@ -422,7 +441,25 @@ void Game::showEnd()
     QSettings settings;
     Records records(settings);
     const bool counts = !m_skipToBoss && !m_bot;   // test runs are not records
+    const LevelInfo &level = levelInfo(m_level);
     QStringList lines;
+    // A cleared level (not the endless that may follow a boss) earns stars
+    // by the health left, and opens the next one.
+    const bool cleared = won && !m_endless;
+    int stars = 0;
+    bool opened = false;
+    if (cleared) {
+        stars = starsFor(m_player ? m_player->health() : 0, m_player ? m_player->maxHealth() : 1);
+        if (counts && !m_daily)
+            opened = LevelProgress(settings).clear(m_level, m_score.points - m_levelStartPoints, stars);
+        lines << QString("Level %1: %2   %3").arg(m_level).arg(level.isBoss() ? QString(level.bossName) : QString(level.name))
+                     .arg(QString(stars >= 1 ? "*" : "-") + (stars >= 2 ? " *" : " -") + (stars >= 3 ? " *" : " -"));
+        lines << (stars == 3 ? QString("3 stars: no life lost") : stars == 2 ? QString("2 stars: half your health or more left")
+                                                                              : QString("1 star: cleared - lose less health for more"));
+        if (opened && m_level < kLevelCount)
+            lines << QString("Level %1 is open!").arg(m_level + 1);
+        lines << "";
+    }
     lines << QString("Score  %1").arg(run.points);
     if (m_daily) {
         const int previous = records.dailyBest(m_dailyDay);
@@ -443,9 +480,8 @@ void Game::showEnd()
                  .arg(formatTime(run.time));
     if (m_endless)
         lines << QString("Lasted %1 in endless").arg(formatTime(m_endlessTime));
-    else if (won)
-        lines << (m_level < kLevelCount ? QString("Level %1 of %2 cleared").arg(m_level).arg(kLevelCount)
-                                        : QString("Every level cleared!"));
+    else if (won && m_level == kLevelCount)
+        lines << QString("Every level cleared!");
     if (!won && !m_endless) {
         if (m_player && m_player->health() > 0)
             lines << "Lost to: the boss reached the line";
@@ -457,11 +493,72 @@ void Game::showEnd()
     std::vector<MenuModel::Option> options;
     if (won && m_level < kLevelCount)
         options.push_back({OptNextLevel, QString("Next level: %1").arg(levelInfo(m_level + 1).name)});
-    if (won)
+    if (won && level.isBoss())
         options.push_back({OptEndless, "Keep going: endless"});
-    options.push_back({OptRestart, "Play again"});
+    options.push_back({OptRestart, m_daily ? QString("Play again") : QString("Play level %1 again").arg(m_level)});
+    if (!m_daily)
+        options.push_back({OptLevels, "Levels"});
     options.push_back({OptMainMenu, "Main menu"});
     m_menu = MenuModel(std::move(options));
-    const QString title = m_endless ? "ENDLESS OVER" : won ? "VICTORY" : "GAME OVER";
+    const QString title = m_endless ? "ENDLESS OVER" : won ? (level.isBoss() ? "VICTORY" : "LEVEL CLEAR") : "GAME OVER";
     m_overlay->show(title, won || m_endless ? QColor(255, 220, 90) : QColor(255, 80, 100), lines.join("\n"), m_menu);
+}
+
+// ---- Level select --------------------------------------------------------------
+
+void Game::showLevels()
+{
+    m_screen = Screen::Levels;
+    m_world.clear();
+    m_player = nullptr;
+    m_boss = nullptr;
+    m_shake = 0;
+    m_flash = 0;
+    m_flashItem->setOpacity(0);
+    m_escapeItem->setOpacity(0);
+    m_shieldItem->setVisible(false);
+    setSceneRect(m_scene.sceneRect());
+    fitInView(sceneRect(), Qt::KeepAspectRatio);
+    m_overlay->hide();
+    m_hud->setVisible(false);
+    Sound::playMusic(Music::Main);
+    QSettings settings;
+    LevelProgress progress(settings);
+    const int selected = m_grid.selected() > 1 && progress.isUnlocked(m_grid.selected()) ? m_grid.selected()
+                                                                                         : progress.unlocked();
+    m_grid = LevelGridModel(progress.unlocked(), selected);
+    QList<LevelSelectView::CellInfo> cells;
+    for (int i = 1; i <= kLevelCount; ++i)
+        cells << LevelSelectView::CellInfo{progress.stars(i), progress.best(i)};
+    m_levelView->show(m_grid, cells, progress.totalStars());
+}
+
+void Game::tickLevels()
+{
+    const int dx = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
+    const int dy = int(m_input.pressed(Action::Down)) - int(m_input.pressed(Action::Up));
+    if (dx != 0 || dy != 0) {
+        m_grid.move(dx, dy);
+        m_levelView->refresh(m_grid);
+        Sound::play(Sfx::MenuMove);
+    }
+    if (m_input.pressed(Action::Mute))
+        Sound::setMuted(!Sound::muted());
+    if (m_input.pressed(Action::Confirm))
+        playLevel(m_grid.selected());
+    else if (m_input.pressed(Action::Back))
+        activate(OptBack);
+}
+
+void Game::playLevel(int level)
+{
+    if (!m_grid.canPlay(level)) {
+        Sound::play(Sfx::Ricochet);   // locked
+        return;
+    }
+    Sound::play(Sfx::MenuSelect);
+    leaveDaily();
+    m_levelView->hide();
+    m_startLevel = level;
+    startRun();
 }
