@@ -59,6 +59,14 @@ add_library(therange_core STATIC
 )
 target_include_directories(therange_core PUBLIC src)
 target_link_libraries(therange_core PUBLIC Qt6::Widgets)
+# Desktop: draw through OpenGL so frames follow the screen's refresh (vsync).
+if(NOT EMSCRIPTEN)
+    find_package(Qt6 QUIET COMPONENTS OpenGLWidgets)
+    if(Qt6OpenGLWidgets_FOUND)
+        target_link_libraries(therange_core PUBLIC Qt6::OpenGLWidgets)
+        target_compile_definitions(therange_core PRIVATE THERANGE_GL)
+    endif()
+endif()
 
 # Sound needs Qt Multimedia; without it the game is silent but otherwise the same.
 option(THERANGE_SOUND "Play sound effects (needs Qt Multimedia)" ON)

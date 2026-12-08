@@ -1,4 +1,9 @@
 #include "core/Game.h"
+#ifdef THERANGE_GL
+#include <QOpenGLWidget>
+#include <QSurfaceFormat>
+#endif
+#include <cstdio>
 #include <QDateTime>
 #include <QApplication>
 #include <QFont>
@@ -95,10 +100,51 @@ Game::~Game()
     m_world.clear();   // entities delete their sprites before the scene goes
 }
 
+void Game::useVsync()
+{
+#ifdef THERANGE_GL
+    auto *gl = new QOpenGLWidget;
+    QSurfaceFormat format = gl->format();
+    format.setSwapInterval(1);
+    gl->setFormat(format);
+    setViewport(gl);   // the view owns it
+    setViewportUpdateMode(QGraphicsView::FullViewportUpdate);
+    viewport()->setMouseTracking(true);
+    viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
+    // After each frame is on screen, step the game and ask for the next one.
+    connect(gl, &QOpenGLWidget::frameSwapped, this, [this] {
+        tick();
+        viewport()->update();
+    });
+    m_vsync = true;
+    // Safety net: if no frame comes (window hidden), keep time moving slowly.
+    m_timer.setInterval(250);
+    disconnect(&m_timer, &QTimer::timeout, this, &Game::tick);
+    connect(&m_timer, &QTimer::timeout, this, [this] {
+        if (m_clock.elapsed() > 200)
+            viewport()->update();
+    });
+#endif
+}
+
+void Game::toggleFullScreen()
+{
+    const bool full = !isFullScreen();
+    if (full) {
+        showFullScreen();
+    } else {
+        showNormal();
+        resize(1280, 720);
+    }
+    QSettings().setValue("fullscreen", full);
+}
+
 void Game::start()
 {
     m_clock.start();
     m_timer.start();
+    if (m_vsync)
+        viewport()->update();   // the first frame starts the loop
     if (m_skipToBoss || m_bot || m_tutorialAtStart)
         startRun();   // tests and the autoplay demo skip the menu
     else
@@ -222,7 +268,17 @@ void Game::leaveDaily()
 
 void Game::tick()
 {
+    QElapsedTimer work;
+    work.start();
+    const qint64 gapNs = m_clock.nsecsElapsed();
     const double real = qMin(m_clock.restart() / 1000.0, Balance::kMaxFrameDt);
+    if (m_profile) {
+        const double gap = gapNs / 1e6;
+        m_profGapSum += gap;
+        m_profMaxGap = qMax(m_profMaxGap, gap);
+        m_profLate += gap > 20.0;
+        ++m_profFrames;
+    }
     const double dt = m_screen == Screen::Playing && !m_bot ? real * m_speedPercent / 100.0 : real;
     m_time += dt;
     applyTouch();
@@ -238,6 +294,19 @@ void Game::tick()
         tickMenu();
     updateDebugText(dt);
     m_input.endFrame();
+    if (m_profile) {
+        m_profTick += work.nsecsElapsed() / 1e6;
+        if (!m_profileClock.isValid())
+            m_profileClock.start();
+        if (m_profileClock.elapsed() > 2000 && m_profFrames > 0) {
+            std::fprintf(stderr, "frames %d  gap avg %.1f max %.1f ms  late(>20ms) %d  tick %.2f ms  paint %.2f ms (%d)\n",
+                         m_profFrames, m_profGapSum / m_profFrames, m_profMaxGap, m_profLate,
+                         m_profTick / m_profFrames, m_profPaints ? m_profPaint / m_profPaints : 0.0, m_profPaints);
+            m_profFrames = m_profPaints = m_profLate = 0;
+            m_profTick = m_profPaint = m_profMaxGap = m_profGapSum = 0;
+            m_profileClock.restart();
+        }
+    }
 }
 
 void Game::tickPlaying(double dt)

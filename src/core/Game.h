@@ -42,7 +42,11 @@ public:
     explicit Game(QWidget *parent = nullptr);
     ~Game() override;
 
-    void start();                       // opens the main menu (or the boss with --boss)
+    void start();
+    // Desktop: an OpenGL viewport, and one game step per frame the screen
+    // shows (vsync) instead of a 16 ms timer that drifts against 60 Hz.
+    void useVsync();
+    void toggleFullScreen();   // F11, remembered                       // opens the main menu (or the boss with --boss)
     void setDifficulty(Difficulty d);   // remembered between runs
     void setSkipToBoss(bool on) { m_skipToBoss = on; }   // --boss: for testing
     void setTouchMode(bool on);   // --touch: show the touch controls without a touch screen
@@ -67,6 +71,7 @@ protected:
     void keyReleaseEvent(QKeyEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;
     bool viewportEvent(QEvent *event) override;   // touch screens
+    void paintEvent(QPaintEvent *event) override;   // timed with THERANGE_PROFILE=1
     void mouseMoveEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
@@ -122,6 +127,7 @@ private:
     World m_world;
     Input m_input;
     QTimer m_timer;
+    bool m_vsync = false;
     QElapsedTimer m_clock;
     Player *m_player = nullptr;
 
@@ -168,6 +174,11 @@ private:
     // Touch screens: on-screen stick and buttons, turned into key presses.
     TouchControls m_touch;
     Gamepad m_pad;
+    // THERANGE_PROFILE=1: frame timing printed every 2 s.
+    bool m_profile = qEnvironmentVariableIsSet("THERANGE_PROFILE");
+    QElapsedTimer m_profileClock;
+    double m_profTick = 0, m_profPaint = 0, m_profMaxGap = 0, m_profGapSum = 0;
+    int m_profFrames = 0, m_profPaints = 0, m_profLate = 0;
     bool m_padActive = false;      // the last input came from the controller
     TouchOverlay *m_touchItem = nullptr;
     bool m_touchMode = false;      // set by the first touch (or --touch)

@@ -253,8 +253,12 @@ void Game::updateOverlay(double dt)
     const QPointF offset = m_shake > 0 ? QPointF((rng->generateDouble() * 2 - 1) * m_shake,
                                                  (rng->generateDouble() * 2 - 1) * m_shake)
                                        : QPointF();
-    setSceneRect(m_scene.sceneRect().translated(offset));
-    fitInView(sceneRect(), Qt::KeepAspectRatio);
+    // Moving the view resets the cached background: only when shaking.
+    const QRectF wanted = m_scene.sceneRect().translated(offset);
+    if (wanted != sceneRect()) {
+        setSceneRect(wanted);
+        fitInView(sceneRect(), Qt::KeepAspectRatio);
+    }
 }
 
 void Game::spawnStepDust()

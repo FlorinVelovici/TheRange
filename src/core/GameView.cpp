@@ -42,6 +42,10 @@ void Game::keyPressEvent(QKeyEvent *event)
         return;
     }
     m_padActive = false;   // hints name keys again
+    if (event->key() == Qt::Key_F11) {
+        toggleFullScreen();
+        return;
+    }
     if (event->key() == Qt::Key_F3)
         m_debug->setVisible(!m_debug->isVisible());
     m_input.keyDown(event->key());
@@ -145,6 +149,19 @@ QString Game::pressText(ShipType ship) const
         return QString("press %1 on the controller").arg(kPad[int(ship)]);
     return m_touchMode ? QString("tap the %1 button").arg(kColours[int(ship)])
                        : QString("press %1").arg(int(ship) + 1);
+}
+
+void Game::paintEvent(QPaintEvent *event)
+{
+    if (!m_profile) {
+        QGraphicsView::paintEvent(event);
+        return;
+    }
+    QElapsedTimer t;
+    t.start();
+    QGraphicsView::paintEvent(event);
+    m_profPaint += t.nsecsElapsed() / 1e6;
+    ++m_profPaints;
 }
 
 void Game::focusOutEvent(QFocusEvent *event)

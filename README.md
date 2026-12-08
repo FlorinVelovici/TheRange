@@ -51,6 +51,7 @@ The original 2019 version is kept at the tag [`original-2019`](../../tree/origin
 | Difficulty (main menu) | `A` / `D`, or `1` / `2` / `3` |
 | Sound and music on / off | `M` |
 | Play again at once (end screen, pause) | `R` |
+| Fullscreen / window (remembered) | `F11` |
 | Gamepad | stick or D-pad move, X / B / Y = Speeder / Bomber / Destroyer (and fire), A fire, LB / RB switch, trigger = nuke, Start pause |
 | Volume, remap fire / nuke / switch | main menu → Settings |
 | Colour-blind symbols, game speed (100 / 85 / 70%), screen shake | main menu → Settings |
@@ -88,6 +89,7 @@ Other options:
 | `--mute` | no sound for this run |
 | `--boss` | straight to the boss fight (testing) |
 | `--tutorial` | start with the tutorial |
+| `--no-vsync` | the old 16 ms timer instead of following the screen |
 | `--touch` | show the touch controls on a desktop |
 | `--level 2` | start on the second level (testing) |
 | `--record <dir> --record-seconds <s>` | save frames at 20 FPS (for the animation above) |

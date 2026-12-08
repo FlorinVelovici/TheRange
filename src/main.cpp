@@ -1,5 +1,7 @@
 #include <QApplication>
 #include <QTimer>
+#include <QGuiApplication>
+#include <QSettings>
 #include <QDir>
 #include <memory>
 #include <cstdio>
@@ -49,10 +51,14 @@ int main(int argc, char *argv[])
     const int diff = args.indexOf("--difficulty");
     if (diff >= 0 && diff + 1 < args.size())
         game.setDifficulty(difficultyFromKey(args[diff + 1]));
-    if (app.arguments().contains("--windowed"))
-        game.resize(1280, 720), game.show();
-    else
+    if (QGuiApplication::platformName() != "offscreen" && !args.contains("--no-vsync"))
+        game.useVsync();
+    // Fullscreen unless --windowed, or F11 last turned it off.
+    const bool full = !args.contains("--windowed") && QSettings().value("fullscreen", true).toBool();
+    if (full)
         game.showFullScreen();
+    else
+        game.resize(1280, 720), game.show();
     game.start();
 
     // --shot <file.png> [--shot-at <seconds>]: save a screenshot and exit
