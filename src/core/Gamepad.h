@@ -33,5 +33,5 @@ public:
 
 private:
     struct Impl;
-    Impl *d;
+    [[maybe_unused]] Impl *d;   // unused where the browser keeps the state
 };
