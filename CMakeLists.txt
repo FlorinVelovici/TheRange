@@ -45,6 +45,7 @@ add_library(therange_core STATIC
     src/ui/Hud.h            src/ui/Hud.cpp
     src/systems/BossFight.h src/systems/BossFight.cpp
     src/systems/Tutorial.cpp
+    src/systems/Upgrades.h  src/systems/Upgrades.cpp
     src/systems/TouchControls.h src/systems/TouchControls.cpp
     src/ui/TouchOverlay.h   src/ui/TouchOverlay.cpp
     src/systems/PowerUps.cpp

@@ -9,6 +9,9 @@
 #include "core/Input.h"
 #include "core/Level.h"
 #include "systems/TouchControls.h"
+#include "systems/Upgrades.h"
+#include <QRandomGenerator>
+#include <vector>
 #include "core/Gamepad.h"
 #include "ui/TouchOverlay.h"
 #include <QSet>
@@ -72,11 +75,12 @@ protected:
 
 private:
     // What is on screen. Only Playing runs the game; the others are menus.
-    enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended };
+    enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended, Choosing };
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
-                  OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake };
+                  OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake,
+                  OptUpgrade0, OptUpgrade1, OptUpgrade2 };
 
     void tick();
     void tickPlaying(double dt);
@@ -182,6 +186,14 @@ private:
     void startDaily();
     void leaveDaily();
     quint32 levelSeed() const;   // the daily seed for the current level
+    // Upgrades chosen during the run (1 of 3 at kill milestones).
+    Upgrades m_upgrades;
+    int m_nextUpgrade = 0;             // index of the next milestone
+    std::vector<Upgrade> m_offer;
+    QRandomGenerator m_upgradeRng;
+    void offerUpgrade();
+    void chooseUpgrade(int i);
+    void applyUpgrades();
     QString m_lastHurtBy;
     int m_bossPhase = 0;          // to announce phase changes
     double m_phaseBanner = 0;   // what took the last life

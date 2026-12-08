@@ -57,10 +57,13 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
         if (p->isInert())
             continue;
         for (Enemy *e : enemies) {
-            if (e->isDead() || !p->hitbox().intersects(e->hitbox()))
+            if (e->isDead() || e == p->lastHit() || !p->hitbox().intersects(e->hitbox()))
                 continue;
             if (canDamage(p->from(), e->kind())) {
-                p->kill();
+                if (p->pierce() > 0)
+                    p->pierced(e);
+                else
+                    p->kill();
                 e->damage(1);
                 if (e->isDead()) {
                     const QColor c = enemyColor(e->kind());
@@ -79,7 +82,7 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
                                                             : QString("+%1").arg(pts),
                                          c.lighter(130)});
                     if (const int bonus = score.chain.kill(counterOf(e->kind()))) {
-                        const int chainPts = qRound(bonus * m_mode.scoreMultiplier);
+                        const int chainPts = qRound(bonus * m_mode.scoreMultiplier * m_chainFactor);
                         score.points += chainPts;
                         ++ev.chains;
                         ev.popups.push_back({e->center() + QPointF(0, -70),
@@ -98,7 +101,8 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
                 ++score.ricochets;
                 ++ev.ricochets;
                 ev.wrongShots.push_back({e->center(), counterOf(e->kind())});
-                score.combo.reset();   // wrong character: the combo is gone
+                if (!m_forgiving)
+                    score.combo.reset();   // wrong character: the combo is gone
             }
             break;
         }

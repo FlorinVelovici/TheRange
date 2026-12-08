@@ -112,8 +112,11 @@ void Game::startRun()
     m_bossAt = -1;
     m_level = m_startLevel;
     m_endless = false;
+    m_upgrades.reset();
+    m_nextUpgrade = 0;
     m_endlessTime = 0;
     const quint32 seed = m_daily ? levelSeed() : m_seed ? m_seed : QRandomGenerator::global()->generate();
+    m_upgradeRng = QRandomGenerator(seed ^ 0xa5u);
     startLevel(seed, ShipType::Speeder);
     // The first run (or one chosen from the menu) starts with the tutorial.
     const bool firstTime = !QSettings().value("tutorialDone", false).toBool();
@@ -139,7 +142,8 @@ void Game::startLevel(quint32 seed, ShipType ship)
 {
     m_world.clear();
     const DifficultySettings mode = levelMode();
-    m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth, mode.invulnTime), 10);
+    m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth + m_upgrades.extraHealth(),
+                                                    mode.invulnTime), 10);
     m_player->setShip(ship);
     m_spawner = std::make_unique<Spawner>(seed, mode);
     m_combat = std::make_unique<Combat>(seed ^ 0x9e3779b9u, mode);
@@ -174,7 +178,8 @@ void Game::startLevel(quint32 seed, ShipType ship)
     resetCachedContent();   // the background is cached by the view
     m_overlay->hide();
     m_hud->setVisible(true);
-    m_hud->reset(mode.playerHealth, m_daily ? QString("Daily") : QString(mode.name), m_touchMode);
+    applyUpgrades();
+    m_hud->reset(m_player->maxHealth(), m_daily ? QString("Daily") : QString(mode.name), m_touchMode);
     m_hud->setBossName(level.bossName);
     m_hud->banner({});
     m_hud->tip({});
@@ -324,10 +329,16 @@ void Game::tickPlaying(double dt)
                          : m_score.hurtByEnemies > before.hurtByEnemies   ? "an enemy that touched you"
                                                                           : "an enemy that reached the ground";
         m_fight->addKills(m_score.kills - m_lastKills);
-        m_fight->addAbsorbs(ev.absorbed);
+        m_fight->addAbsorbs(ev.absorbed * m_upgrades.absorbFactor());
         m_lastKills = m_score.kills;
         react(ev);
         dropPowerUp(ev);
+        if (!m_tutorial.active() && m_score.kills >= Upgrades::killsFor(m_nextUpgrade)
+            && stage != BossFight::Stage::Won && stage != BossFight::Stage::Lost && m_player->health() > 0) {
+            offerUpgrade();
+            if (m_screen == Screen::Choosing)
+                return;
+        }
         collectPowerUps();
         spawnStepDust();
         if (m_boss && m_boss->isDead())
@@ -370,7 +381,8 @@ void Game::fire()
 {
     if (!m_player->firedThisFrame())
         return;
-    m_world.add(std::make_unique<Projectile>(m_player->ship(), m_player->muzzle()), 9);
+    m_world.add(std::make_unique<Projectile>(m_player->ship(), m_player->muzzle()), 9)
+        ->setPierce(m_upgrades.pierce());
     const Sfx shots[] = {Sfx::ShootSpeeder, Sfx::ShootBomber, Sfx::ShootDestroyer};
     Sound::play(shots[int(m_player->ship())]);
     // Muzzle flash.
@@ -547,4 +559,65 @@ void Game::updateDebugText(double dt)
                              .arg(m_world.entities().size())
                              .arg(m_spawner ? m_spawner->interval() : 0.0, 0, 'f', 2)
                              .arg(m_score.kills).arg(m_score.ricochets).arg(m_score.escaped));
+}
+
+// ---- Upgrades ----------------------------------------------------------------
+
+void Game::applyUpgrades()
+{
+    m_player->setCooldownFactor(m_upgrades.cooldownFactor());
+    m_player->setSpeedFactor(m_upgrades.speedFactor());
+    m_score.combo.setBonus(m_upgrades.comboWindowBonus());
+    m_combat->setChainFactor(m_upgrades.chainFactor());
+    m_combat->setForgiving(m_upgrades.forgiving());
+}
+
+// At a kill milestone the action stops and you pick 1 of 3.
+void Game::offerUpgrade()
+{
+    m_offer = m_upgrades.offer(m_upgradeRng);
+    ++m_nextUpgrade;
+    if (m_offer.empty())
+        return;
+    if (m_bot) {   // the bot (and the balance tool) take the first
+        chooseUpgrade(0);
+        return;
+    }
+    m_screen = Screen::Choosing;
+    m_input.clear();
+    std::vector<MenuModel::Option> options;
+    QStringList lines;
+    for (size_t i = 0; i < m_offer.size(); ++i) {
+        const UpgradeInfo info = Upgrades::info(m_offer[i]);
+        const int have = m_upgrades.stacks(m_offer[i]);
+        options.push_back({OptUpgrade0 + int(i), QString("%1  %2%3").arg(i + 1).arg(info.name)
+                                                     .arg(have > 0 ? QString("  (%1/%2)").arg(have + 1).arg(info.maxStacks)
+                                                                   : QString())});
+        lines << QString("%1  %2: %3").arg(i + 1).arg(info.name, info.text);
+    }
+    m_menu = MenuModel(std::move(options));
+    m_overlay->show("CHOOSE AN UPGRADE", QColor(255, 220, 90), lines.join("\n"), m_menu);
+    m_hud->tip({});
+    m_hud->hint({});
+    Sound::play(Sfx::Combo);
+}
+
+void Game::chooseUpgrade(int i)
+{
+    if (i < 0 || i >= int(m_offer.size()))
+        return;
+    const Upgrade u = m_offer[size_t(i)];
+    m_upgrades.take(u);
+    if (u == Upgrade::ThickSkin) {
+        m_player->addMaxHealth(1);
+        m_hud->reset(m_player->maxHealth(), m_daily ? QString("Daily") : QString(levelMode().name), m_touchMode);
+    }
+    applyUpgrades();
+    m_offer.clear();
+    if (m_screen == Screen::Choosing) {
+        m_screen = Screen::Playing;
+        m_overlay->hide();
+        m_input.clear();
+        m_clock.restart();
+    }
 }

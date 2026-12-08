@@ -14,6 +14,8 @@
 #include "systems/Combat.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
+#include "systems/Upgrades.h"
+#include "entities/Projectile.h"
 #include "systems/ColorChain.h"
 #include "systems/Records.h"
 #include <QDate>
@@ -306,6 +308,58 @@ private slots:
         QCOMPARE(c.level(), 0);
         QCOMPARE(c.count(), 1);
         QCOMPARE(c.best(), 2);
+    }
+
+    void upgradesOfferDistinctAndStopAtMax()
+    {
+        Upgrades u;
+        QRandomGenerator rng(3);
+        auto offer = u.offer(rng);
+        QCOMPARE(offer.size(), size_t(3));
+        QVERIFY(offer[0] != offer[1] && offer[1] != offer[2] && offer[0] != offer[2]);
+        u.take(Upgrade::Forgiving);
+        u.take(Upgrade::Forgiving);   // max 1
+        QCOMPARE(u.stacks(Upgrade::Forgiving), 1);
+        for (int i = 0; i < 50; ++i)
+            for (Upgrade o : u.offer(rng))
+                QVERIFY(o != Upgrade::Forgiving);   // maxed out: never offered again
+        // Take everything: nothing is left to offer.
+        for (int i = 0; i < kUpgradeCount; ++i)
+            for (int k = 0; k < 3; ++k)
+                u.take(Upgrade(i));
+        QVERIFY(u.offer(rng).empty());
+        QVERIFY(Upgrades::killsFor(1) > Upgrades::killsFor(0));
+    }
+
+    void upgradeEffects()
+    {
+        Upgrades u;
+        QCOMPARE(u.cooldownFactor(), 1.0);
+        u.take(Upgrade::QuickHands);
+        QVERIFY(u.cooldownFactor() < 1.0);
+        u.take(Upgrade::Absorber);
+        QCOMPARE(u.absorbFactor(), 2);
+        u.take(Upgrade::SteadyCombo);
+        Combo c;
+        c.setBonus(u.comboWindowBonus());
+        c.kill();
+        c.update(Combo::kWindow + 0.5);   // past the normal window
+        QCOMPARE(c.chain(), 1);           // still alive with the bonus
+    }
+
+    void piercingShotsGoThroughOneMore()
+    {
+        World world;
+        Player *player = world.add(std::make_unique<Player>(Balance::playerArea(), 5), 1);
+        Combat combat(1, settingsFor(Difficulty::Normal));
+        Score score;
+        auto *shot = world.add(std::make_unique<Projectile>(ShipType::Speeder, QPointF(500, 500)), 1);
+        shot->setPierce(1);
+        world.add(std::make_unique<Enemy>(EnemyKind::Small, QPointF(500, 500), nullptr), 1);
+        combat.resolve(world, *player, score);
+        QCOMPARE(score.kills, 1);
+        QVERIFY(!shot->isDead());   // went through
+        QCOMPARE(shot->pierce(), 0);
     }
 
     void levelTwoIsHarder()

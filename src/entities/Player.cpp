@@ -86,7 +86,7 @@ void Player::update(double dt, const Frame &frame)
     if (len > 0)
         dir /= len;
 
-    const double speed = Balance::ship(m_ship).speed;
+    const double speed = Balance::ship(m_ship).speed * m_speedFactor;
     const QPointF before = m_pos;
     m_pos += dir * speed * dt;
     clampToArea();
@@ -100,7 +100,8 @@ void Player::update(double dt, const Frame &frame)
     m_fired = false;
     if (input.held(Action::Fire) && m_cooldown <= 0) {
         m_fired = true;
-        m_cooldown = Balance::weapon(m_ship).cooldown * (m_rapid > 0 ? PowerUps::kRapidFactor : 1.0);
+        m_cooldown = Balance::weapon(m_ship).cooldown * m_cooldownFactor
+                     * (m_rapid > 0 ? PowerUps::kRapidFactor : 1.0);
     }
 
     m_anim.update(dt, m_velocity, speed);

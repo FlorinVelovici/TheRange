@@ -100,6 +100,7 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 - **Tutorial** — la primul joc (sau din meniu): câte un singur tip de inamic, cu personajul care îl omoară, până faci 2 kill-uri (sau trec 30 s), apoi „Now they come mixed”. Cât ține, inamicii scăpați nu costă viață, iar kill-urile nu se numără pentru boss. Se ține minte în `QSettings` („tutorialDone”).
 - **Ajutor la ricoșeu** — un glonț ricoșat spune cine l-ar fi omorât: deasupra inamicului apare „BOMBER [2]”, iar deasupra cardului personajului apare „Wrong character! Use the BOMBER: press 2”, până schimbi.
 - **Semnalele boss-ului** — culorile atacului se aleg la începutul încărcării (`Boss::upcomingColors`) și apar ca puncte colorate sub gura lui. Ai deci 0,6 s să devii personajul potrivit ca să absorbi. Schimbarea de fază vine cu banner („PHASE 2: it attacks now”, „PHASE 3: rage”), sunet, inel și tremurat.
+- **Upgrades** (`systems/Upgrades`) — la 15, 37, 67, 105... kill-uri jocul se oprește și alegi 1 din 3 (tastele 1/2/3, Enter, atingere, gamepad). Sunt 8 upgrade-uri, fiecare cu un maxim: foc +25%, viteză +12%, +1 viață, combo cu +1,5 s, lanțuri +50%, ricoșeul nu mai rupe combo-ul, absorbție dublă, gloanțe care străpung. Rămân până la sfârșitul rundei, inclusiv pe nivelul 2. Botul ia mereu prima variantă, ca echilibrarea să rămână reproductibilă.
 - **ColorChain** (tot din Ikaruga) — 3 kill-uri la rând de aceeași culoare fac un lanț: +100, apoi 200, 400... până la 3200. O culoare diferită în mijlocul celor trei rupe seria. Combo-ul răsplătește viteza, lanțul răsplătește planificarea. Indicatorul e lângă cartonașul personajului.
 - **Absorbție** (ideea din Ikaruga) — globurile boss-ului au culoarea unui personaj. Unul de culoarea ta e absorbit: nu te lovește, dă 5 puncte, iar 5 absorbții încarcă nuke-ul cât un kill. Nemesis trage în faza 2 două globuri de culori diferite și în faza 3 un evantai cu toate trei. Warden-ul trage un inel cu trei arce colorate. Boss-urile atacă mai des decât înainte, ca să compenseze.
 - **Sunet în browser** — Qt Multimedia nu e folosit în varianta web. `fx/Sound.cpp` are acolo un backend propriu pe Web Audio (`EM_JS`): mostrele din Synth devin direct AudioBuffer-e, fără fișiere. Browserul pornește sunetul abia după primul click, atingere sau tastă, așa că contextul audio e reluat atunci.
@@ -195,8 +196,8 @@ Numerele din `Balance.h` și `Difficulty.h` au fost reglate cu `therange_balance
 | Mod (nivelul 1) | Botul câștigă | Ajunge la boss |
 |---|---|---|
 | Easy | 100% | 100% |
-| Normal | 44% | 100% |
-| Hard | 7% | 58% |
+| Normal | 45% | 100% |
+| Hard | 11% | 58% |
 
 Simularea e reproductibilă: aceleași seed-uri dau exact aceleași cifre. (Un timp nu a fost: botul își ținea minte ținta după adresa din memorie a inamicului, iar un inamic nou putea primi aceeași adresă. Acum fiecare inamic are un număr de serie.) Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compari modurile între ele și să vezi efectul unei schimbări; un playtest real rămâne ultimul cuvânt.
 

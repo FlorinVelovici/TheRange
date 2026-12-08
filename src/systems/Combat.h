@@ -58,6 +58,9 @@ public:
 
     // During the boss fight escaped minions don't cost health (see Balance).
     void setEscapesHurt(bool on) { m_escapesHurt = on; }
+    // Upgrades.
+    void setChainFactor(double f) { m_chainFactor = f; }
+    void setForgiving(bool on) { m_forgiving = on; }
 
     CombatEvents resolve(World &world, Player &player, Score &score);
     void burst(World &world, QPointF at, const QColor &color, int count, double speed, double size);
@@ -68,4 +71,6 @@ private:
     QRandomGenerator m_rng;
     DifficultySettings m_mode;
     bool m_escapesHurt = true;
+    double m_chainFactor = 1.0;
+    bool m_forgiving = false;
 };

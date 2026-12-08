@@ -56,6 +56,14 @@ void Game::tickMenu()
     }
     if (m_input.pressed(Action::Mute))
         Sound::setMuted(!Sound::muted());
+    if (m_screen == Screen::Choosing) {   // 1 / 2 / 3 pick directly
+        const Action keys[] = {Action::Speeder, Action::Bomber, Action::Destroyer};
+        for (int i = 0; i < 3; ++i)
+            if (m_input.pressed(keys[i]) && i < m_menu.count()) {
+                activate(OptUpgrade0 + i);
+                return;
+            }
+    }
 
     if (m_screen == Screen::Menu) {
         int step = 0;
@@ -102,7 +110,8 @@ void Game::tickMenu()
         case Screen::Settings:     activate(OptBack); break;
         case Screen::Ended:        activate(OptMainMenu); break;
         case Screen::Menu:
-        case Screen::Playing:      break;
+        case Screen::Playing:
+        case Screen::Choosing:     break;
         }
     }
 }
@@ -118,6 +127,9 @@ void Game::activate(int option)
     case OptTutorial:     leaveDaily(); m_forceTutorial = true; startRun(); break;
     case OptEndless:      startEndless(); break;
     case OptNextLevel:    startNextLevel(); break;
+    case OptUpgrade0:
+    case OptUpgrade1:
+    case OptUpgrade2:     chooseUpgrade(option - OptUpgrade0); break;
     case OptMode:         setDifficulty(Difficulty((int(m_difficulty) + 1) % kDifficultyCount));
                           m_menu.setLabel(OptMode, modeLabel());
                           m_overlay->refresh(m_menu);

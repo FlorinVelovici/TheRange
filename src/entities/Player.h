@@ -33,6 +33,10 @@ public:
     void loseHealth();      // loses 1 health without invulnerability (escaped enemy)
     void restoreHealth() { m_health = m_maxHealth; }
     void heal() { m_health = qMin(m_maxHealth, m_health + 1); }
+    // Upgrades for the rest of the run.
+    void setCooldownFactor(double f) { m_cooldownFactor = f; }
+    void setSpeedFactor(double f) { m_speedFactor = f; }
+    void addMaxHealth(int n) { m_maxHealth += n; m_health += n; }
 
     // Power-ups. The shield takes the next hit instead of you (not escapes).
     void giveShield(double seconds) { m_shield = seconds; }
@@ -57,5 +61,7 @@ private:
     double m_invuln = 0;
     double m_shield = 0;
     double m_rapid = 0;
+    double m_cooldownFactor = 1.0;
+    double m_speedFactor = 1.0;
     bool m_shieldBroke = false;
 };

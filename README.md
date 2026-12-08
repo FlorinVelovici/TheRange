@@ -22,7 +22,9 @@ Your first game starts with a short tutorial: one kind of enemy at a time, with 
 
 ![Tutorial](docs/screenshots/tutorial.png)
 
-After enough kills (10 / 15 / 16 by mode) the boss, Nemesis, arrives. Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first, and after it the boss stands still for a moment: that is the time to fire the nuke. It also sinks slowly, a bit faster for every minion that gets past you; if it reaches the line, you lose. Three kills in a row of the same colour make a **chain** (+100); chains in a row double the bonus, but a different colour in the middle of three breaks it.
+After enough kills (10 / 15 / 16 by mode) the boss, Nemesis, arrives. Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first, and after it the boss stands still for a moment: that is the time to fire the nuke. It also sinks slowly, a bit faster for every minion that gets past you; if it reaches the line, you lose. At 15 kills, then 37, 67 and so on, the game stops and you **choose 1 of 3 upgrades** for the rest of the run: fire faster, move faster, an extra life, a longer combo window, bigger chain bonuses, wrong shots that don't break the combo, stronger absorbing, or shots that pierce.
+
+Three kills in a row of the same colour make a **chain** (+100); chains in a row double the bonus, but a different colour in the middle of three breaks it.
 
 The **daily challenge** gives everyone the same waves for the day (Normal mode, a seed made from the UTC date), with its own best score per day.
 
@@ -97,8 +99,8 @@ Other options:
 | Mode | Level 1: bot wins | Level 2: bot wins |
 |---|---|---|
 | Easy | 100% | 100% |
-| Normal | 44% | 27% |
-| Hard | 7% | 1% |
+| Normal | 45% | 36% |
+| Hard | 11% | 0% |
 
 
 ## Roadmap
