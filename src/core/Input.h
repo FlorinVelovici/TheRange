@@ -18,6 +18,11 @@ public:
     void endFrame();         // clears the "pressed this frame" state
     void clear();            // e.g. when the window loses focus
 
+    // Devices that are not a keyboard (touch screen, gamepad) report the
+    // actions they hold each frame; newly held ones count as pressed.
+    enum Device { Touch, Pad, kDeviceCount };
+    void setDeviceActions(Device d, const QSet<Action> &held);
+
     bool held(Action a) const;      // true while any bound key is down
     bool pressed(Action a) const;   // true only in the frame the key went down
 
@@ -41,4 +46,6 @@ private:
     QHash<Action, QList<int>> m_bindings;
     QSet<int> m_held;
     QSet<int> m_pressedThisFrame;
+    QSet<Action> m_deviceHeld[kDeviceCount];
+    QSet<Action> m_devicePressed;
 };

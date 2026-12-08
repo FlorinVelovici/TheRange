@@ -9,6 +9,7 @@
 #include "core/Input.h"
 #include "core/Level.h"
 #include "systems/TouchControls.h"
+#include "core/Gamepad.h"
 #include "ui/TouchOverlay.h"
 #include <QSet>
 #include <QDate>
@@ -162,9 +163,10 @@ private:
     QGraphicsEllipseItem *m_shieldItem = nullptr;
     // Touch screens: on-screen stick and buttons, turned into key presses.
     TouchControls m_touch;
+    Gamepad m_pad;
+    bool m_padActive = false;      // the last input came from the controller
     TouchOverlay *m_touchItem = nullptr;
     bool m_touchMode = false;      // set by the first touch (or --touch)
-    QSet<Action> m_touchHeld;
     void applyTouch();
     void releaseTouch();
     QString pressText(ShipType ship) const;   // "press 1" or "tap the cyan button"

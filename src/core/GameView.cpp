@@ -41,6 +41,7 @@ void Game::keyPressEvent(QKeyEvent *event)
         captureKey(event->key());
         return;
     }
+    m_padActive = false;   // hints name keys again
     if (event->key() == Qt::Key_F3)
         m_debug->setVisible(!m_debug->isVisible());
     m_input.keyDown(event->key());
@@ -114,22 +115,15 @@ bool Game::viewportEvent(QEvent *event)
     }
 }
 
-// The fingers on screen become key presses, so the game itself (and the
-// Settings remapping) does not need to know about touch.
+// The fingers on screen become actions, so the game itself does not need to
+// know about touch.
 void Game::applyTouch()
 {
     if (!m_touchMode)
         return;
     if (m_screen != Screen::Playing)
         m_touch.clear();   // a pause or the end screen lets every finger go
-    const QSet<Action> now = m_touch.held();
-    for (Action a : now)
-        if (!m_touchHeld.contains(a))
-            m_input.keyDown(m_input.primaryKey(a));
-    for (Action a : m_touchHeld)
-        if (!now.contains(a))
-            m_input.keyUp(m_input.primaryKey(a));
-    m_touchHeld = now;
+    m_input.setDeviceActions(Input::Touch, m_touch.held());
     if (m_touchItem) {
         m_touchItem->setVisible(m_screen == Screen::Playing);
         if (m_player && m_fight)
@@ -146,6 +140,9 @@ void Game::releaseTouch()
 QString Game::pressText(ShipType ship) const
 {
     static const char *const kColours[] = {"cyan", "magenta", "orange"};
+    static const char *const kPad[] = {"X", "B", "Y"};
+    if (m_padActive)
+        return QString("press %1 on the controller").arg(kPad[int(ship)]);
     return m_touchMode ? QString("tap the %1 button").arg(kColours[int(ship)])
                        : QString("press %1").arg(int(ship) + 1);
 }

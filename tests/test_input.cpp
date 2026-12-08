@@ -1,5 +1,6 @@
 #include <QtTest>
 #include "core/Input.h"
+#include "core/Gamepad.h"
 
 class TestInput : public QObject
 {
@@ -80,6 +81,35 @@ private slots:
         in.resetBindings();
         QCOMPARE(in.primaryKey(Action::Fire), int(Qt::Key_Space));
         QCOMPARE(in.primaryKey(Action::Nuke), int(Qt::Key_Shift));
+    }
+
+    void deviceActionsArePressedOnceThenHeld()
+    {
+        Input in;
+        in.setDeviceActions(Input::Pad, {Action::Fire});
+        QVERIFY(in.pressed(Action::Fire));
+        in.endFrame();
+        in.setDeviceActions(Input::Pad, {Action::Fire});
+        QVERIFY(!in.pressed(Action::Fire));
+        QVERIFY(in.held(Action::Fire));
+        in.setDeviceActions(Input::Pad, {});
+        QVERIFY(!in.held(Action::Fire));
+    }
+
+    void gamepadMapping()
+    {
+        PadState p;
+        QVERIFY(padActions(p).isEmpty());
+        p.connected = true;
+        p.x = -0.9;
+        p.buttons[1] = true;   // B: the Bomber, and fire
+        const QSet<Action> a = padActions(p);
+        QVERIFY(a.contains(Action::Left) && a.contains(Action::Bomber) && a.contains(Action::Fire));
+        p = {};
+        p.connected = true;
+        p.x = 0.2;             // dead zone
+        p.buttons[7] = true;   // RT: nuke
+        QCOMPARE(padActions(p), QSet<Action>({Action::Nuke}));
     }
 };
 

@@ -19,6 +19,7 @@ add_library(therange_core STATIC
     src/core/Balance.h
     src/core/Types.h
     src/core/Input.h        src/core/Input.cpp
+    src/core/Gamepad.h      src/core/Gamepad.cpp
     src/core/World.h        src/core/World.cpp
     src/core/Game.h         src/core/Game.cpp
     src/core/GameMenus.cpp

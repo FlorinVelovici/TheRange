@@ -221,6 +221,12 @@ void Game::tick()
     const double dt = m_screen == Screen::Playing && !m_bot ? real * m_speedPercent / 100.0 : real;
     m_time += dt;
     applyTouch();
+    if (!m_bot) {
+        const QSet<Action> pad = padActions(m_pad.poll());
+        m_input.setDeviceActions(Input::Pad, pad);
+        if (!pad.isEmpty())
+            m_padActive = true;
+    }
     if (m_screen == Screen::Playing)
         tickPlaying(dt);
     else

@@ -47,16 +47,31 @@ void Input::keyUp(int key)
 void Input::endFrame()
 {
     m_pressedThisFrame.clear();
+    m_devicePressed.clear();
 }
 
 void Input::clear()
 {
     m_held.clear();
     m_pressedThisFrame.clear();
+    m_devicePressed.clear();
+    // Device actions still held stay held (they are re-read every frame) but
+    // must be let go and pressed again to count as a new press.
+}
+
+void Input::setDeviceActions(Device d, const QSet<Action> &held)
+{
+    for (Action a : held)
+        if (!m_deviceHeld[d].contains(a))
+            m_devicePressed.insert(a);
+    m_deviceHeld[d] = held;
 }
 
 bool Input::held(Action a) const
 {
+    for (const auto &device : m_deviceHeld)
+        if (device.contains(a))
+            return true;
     for (int key : m_bindings.value(a))
         if (m_held.contains(key))
             return true;
@@ -65,6 +80,8 @@ bool Input::held(Action a) const
 
 bool Input::pressed(Action a) const
 {
+    if (m_devicePressed.contains(a))
+        return true;
     for (int key : m_bindings.value(a))
         if (m_pressedThisFrame.contains(key))
             return true;
