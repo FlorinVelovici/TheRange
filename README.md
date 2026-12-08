@@ -48,6 +48,7 @@ The original 2019 version is kept at the tag [`original-2019`](../../tree/origin
 | Menus | `W` / `S` or arrows, `Enter` / `Space`, `Esc` back; mouse works too |
 | Difficulty (main menu) | `A` / `D`, or `1` / `2` / `3` |
 | Sound and music on / off | `M` |
+| Play again at once (end screen, pause) | `R` |
 | Volume, remap fire / nuke / switch | main menu → Settings |
 | Colour-blind symbols, game speed (100 / 85 / 70%), screen shake | main menu → Settings |
 

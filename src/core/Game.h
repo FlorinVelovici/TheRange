@@ -180,6 +180,7 @@ private:
     void startDaily();
     void leaveDaily();
     quint32 levelSeed() const;   // the daily seed for the current level
+    QString m_lastHurtBy;   // what took the last life
     int m_level = 1;
     int m_startLevel = 1;
     double m_levelTime = 0;

@@ -28,6 +28,7 @@ void Input::resetBindings()
         {Action::ModeEasy,   {Qt::Key_1}},
         {Action::ModeNormal, {Qt::Key_2}},
         {Action::ModeHard,   {Qt::Key_3}},
+        {Action::Retry,      {Qt::Key_R}},   // end screen and pause: play again at once
     };
 }
 
@@ -111,7 +112,7 @@ bool Input::rebind(Action a, int key)
         return false;
     // Fixed gameplay keys can't be taken (Pause may share Esc with Back).
     for (Action fixed : {Action::Left, Action::Right, Action::Up, Action::Down, Action::Speeder,
-                         Action::Bomber, Action::Destroyer, Action::Mute})
+                         Action::Bomber, Action::Destroyer, Action::Mute, Action::Retry})
         if (m_bindings.value(fixed).contains(key))
             return false;
     const QList<int> old = m_bindings.value(a);

@@ -61,10 +61,10 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
     m_combo = own(text(scene, 32, true, {34, 136}));
     m_comboBar = own(scene->addRect(34, 176, 0, 6, QPen(Qt::NoPen), QColor(255, 200, 90)));
 
-    // Colour chain, right of the character card.
+    // Colour chain, under the combo (the nuke meter sits beside the card).
     for (int i = 0; i < ColorChain::kLength; ++i)
-        m_chainPips << own(scene->addRect(424 + i * 34, 1000, 26, 26, QPen(QColor(20, 20, 30), 3)));
-    m_chainText = own(text(scene, 24, true, {528, 996}));
+        m_chainPips << own(scene->addRect(34 + i * 30, 232, 22, 22, QPen(QColor(20, 20, 30), 3)));
+    m_chainText = own(text(scene, 22, true, {130, 228}));
 
     // Character card, bottom-left.
     m_card = own(scene->addRect(24, 960, 380, 96, QPen(Qt::NoPen)));

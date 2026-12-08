@@ -165,6 +165,7 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_hintTime = 0;
     m_wrongPopupCooldown = 0;
     m_levelTime = 0;
+    m_lastHurtBy.clear();
 
     const LevelInfo level = levelInfo(m_level);
     m_background = Art::get(level.background).pixmap;
@@ -307,7 +308,13 @@ void Game::tickPlaying(double dt)
         if (m_fight->spawnsWaves())
             spawnEnemies(dt);
         runBoss();
+        const int healthBefore = m_player->health();
+        const Score before = m_score;
         const CombatEvents ev = m_combat->resolve(m_world, *m_player, m_score);
+        if (m_player->health() < healthBefore)   // for "lost to ..." on the end screen
+            m_lastHurtBy = m_score.hurtByOrbs > before.hurtByOrbs         ? "a boss orb"
+                         : m_score.hurtByEnemies > before.hurtByEnemies   ? "an enemy that touched you"
+                                                                          : "an enemy that reached the ground";
         m_fight->addKills(m_score.kills - m_lastKills);
         m_fight->addAbsorbs(ev.absorbed);
         m_lastKills = m_score.kills;

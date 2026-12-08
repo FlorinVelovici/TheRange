@@ -14,7 +14,8 @@
 namespace {
 constexpr int kZ = 1100;
 constexpr double kOptionHeight = 74;
-constexpr double kOptionWidth = 560;
+constexpr double kOptionWidth = 640;
+constexpr double kSceneBottom = 1060;   // keep the last option above this
 const QColor kInk(20, 10, 30);
 const QColor kAccent(255, 200, 90);
 } // namespace
@@ -115,9 +116,11 @@ void Overlay::show(const QString &title, const QColor &titleColor, const QString
     m_highlight = m_scene->addRect({}, QPen(kAccent, 4), QColor(90, 50, 30, 200));
     m_highlight->setZValue(kZ + 1);
     m_items << m_highlight;
+    // Long menus (Settings) are packed tighter so they still fit on screen.
+    const double h = menu.count() > 0 ? qBound(50.0, (kSceneBottom - y) / menu.count(), kOptionHeight) : kOptionHeight;
     for (int i = 0; i < menu.count(); ++i) {
-        m_optionRects << QRectF(cx - kOptionWidth / 2, y + i * kOptionHeight, kOptionWidth, kOptionHeight - 10);
-        m_optionTexts << addText({}, 40, true, Qt::white);
+        m_optionRects << QRectF(cx - kOptionWidth / 2, y + i * h, kOptionWidth, h - 10);
+        m_optionTexts << addText({}, h < 64 ? 32 : 40, true, Qt::white);
     }
     refresh(menu);
 }

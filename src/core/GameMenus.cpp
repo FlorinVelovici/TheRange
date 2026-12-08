@@ -90,7 +90,9 @@ void Game::tickMenu()
     // Space fires during play and confirms in menus: on the end screen, wait a
     // moment so a player still firing doesn't press "Play again" by accident.
     const bool confirmLocked = m_screen == Screen::Ended && m_time - m_endedAt < Balance::kEndInputLock;
-    if (m_input.pressed(Action::Confirm) && !confirmLocked) {
+    if (m_input.pressed(Action::Retry) && (m_screen == Screen::Ended || m_screen == Screen::Paused)) {
+        activate(OptRestart);   // R: straight into a new run
+    } else if (m_input.pressed(Action::Confirm) && !confirmLocked) {
         activate(m_menu.selectedId());
     } else if (m_input.pressed(Action::Back)) {
         switch (m_screen) {
@@ -320,8 +322,7 @@ void Game::showSettings()
     options.push_back({OptBack, "Back"});
     m_menu = MenuModel(std::move(options));
     const QString help = Sound::available()
-        ? "A / D changes a value. Enter on a control, then press the new key.\n"
-          "Moving, 1 / 2 / 3 and the menus keep their keys."
+        ? "A / D changes a value; Enter on a control, then the new key."
         : "Enter on a control, then press the new key.\n"
           "Moving, 1 / 2 / 3 and the menus keep their keys. (No sound in this build.)";
     m_overlay->show("SETTINGS", QColor(120, 220, 255), help, m_menu);
@@ -351,7 +352,10 @@ void Game::captureKey(int key)
 void Game::pause()
 {
     m_screen = Screen::Paused;
-    m_menu = MenuModel({{OptResume, "Resume"}, {OptRestart, "Restart"}, {OptMainMenu, "Main menu"}});
+    m_hud->tip({});    // the menu goes where the tips are
+    m_hud->hint({});
+    m_menu = MenuModel({{OptResume, "Resume"}, {OptRestart, m_touchMode ? "Restart" : "Restart  (R)"},
+                        {OptMainMenu, "Main menu"}});
     m_overlay->show("PAUSED", Qt::white, {}, m_menu);
 }
 
@@ -404,6 +408,14 @@ void Game::showEnd()
     else if (won)
         lines << (m_level < kLevelCount ? QString("Level %1 of %2 cleared").arg(m_level).arg(kLevelCount)
                                         : QString("Every level cleared!"));
+    if (!won && !m_endless) {
+        if (m_player && m_player->health() > 0)
+            lines << "Lost to: the boss reached the line";
+        else if (!m_lastHurtBy.isEmpty())
+            lines << QString("Lost to: %1").arg(m_lastHurtBy);
+    }
+    if (!m_touchMode)
+        lines << "R: play again at once";
     std::vector<MenuModel::Option> options;
     if (won && m_level < kLevelCount)
         options.push_back({OptNextLevel, QString("Next level: %1").arg(levelInfo(m_level + 1).name)});
