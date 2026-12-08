@@ -49,6 +49,8 @@ private:
     QGraphicsSimpleTextItem *m_mode;
     QGraphicsSimpleTextItem *m_combo;
     QGraphicsRectItem *m_comboBar;
+    QList<QGraphicsRectItem *> m_chainPips;   // colour chain: kills towards the next
+    QGraphicsSimpleTextItem *m_chainText;
     int m_shownCombo = -1;
     QList<QGraphicsRectItem *> m_pips;
     QGraphicsRectItem *m_card;

@@ -397,7 +397,8 @@ void Game::showEnd()
     m_hud->banner({});
     lines << "";
     lines << QString("Kills %1    Ricochets %2    Escaped %3").arg(run.kills).arg(run.ricochets).arg(run.escaped);
-    lines << QString("Best combo %1    Time %2").arg(run.bestCombo).arg(formatTime(run.time));
+    lines << QString("Best combo %1    Best chain %2    Time %3").arg(run.bestCombo).arg(m_score.chain.best())
+                 .arg(formatTime(run.time));
     if (m_endless)
         lines << QString("Lasted %1 in endless").arg(formatTime(m_endlessTime));
     else if (won)

@@ -7,6 +7,7 @@
 #include "core/Difficulty.h"
 #include "core/Types.h"
 #include "systems/Combo.h"
+#include "systems/ColorChain.h"
 
 class World;
 class Player;
@@ -23,6 +24,7 @@ struct Score
     int nukesFired = 0;
     int nukeHits = 0;
     Combo combo;
+    ColorChain chain;
 };
 
 // What happened this frame that the Game reacts to (shake, flash, ...).
@@ -38,6 +40,7 @@ struct CombatEvents
     int ricochets = 0;
     int orbsDestroyed = 0;
     int absorbed = 0;    // orbs of the player's colour
+    int chains = 0;      // colour chains completed
     int escaped = 0;
     std::vector<QPointF> escapedAt;   // where they left the screen
     struct WrongShot { QPointF at; ShipType needed; };

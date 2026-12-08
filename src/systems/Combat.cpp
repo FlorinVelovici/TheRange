@@ -78,6 +78,15 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
                     ev.popups.push_back({e->center(), m > 1 ? QString("+%1 x%2").arg(pts).arg(m)
                                                             : QString("+%1").arg(pts),
                                          c.lighter(130)});
+                    if (const int bonus = score.chain.kill(counterOf(e->kind()))) {
+                        const int chainPts = qRound(bonus * m_mode.scoreMultiplier);
+                        score.points += chainPts;
+                        ++ev.chains;
+                        ev.popups.push_back({e->center() + QPointF(0, -70),
+                                             QString("CHAIN %1  +%2").arg(score.chain.level()).arg(chainPts),
+                                             QColor(255, 230, 120)});
+                        ring(world, e->center(), QColor(255, 230, 120), 110, 3.2, 0.4);
+                    }
                 } else {
                     burst(world, p->center(), shipColor(p->from()), 6, 260, 14);
                     ++ev.hits;

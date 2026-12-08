@@ -14,6 +14,7 @@
 #include "systems/Combat.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
+#include "systems/ColorChain.h"
 #include "systems/Records.h"
 #include <QDate>
 #include <QSettings>
@@ -289,6 +290,22 @@ private slots:
         QCOMPARE(r.dailyBest(d), 500);
         QCOMPARE(r.dailyBest(d.addDays(1)), 0);
         QCOMPARE(r.best(Difficulty::Normal), 0);   // separate from the normal records
+    }
+
+    void colourChainsDoubleAndBreak()
+    {
+        ColorChain c;
+        QCOMPARE(c.kill(ShipType::Bomber), 0);
+        QCOMPARE(c.kill(ShipType::Bomber), 0);
+        QCOMPARE(c.kill(ShipType::Bomber), ColorChain::kBase);          // chain 1
+        QCOMPARE(c.kill(ShipType::Speeder), 0);                         // a new colour may start the next
+        QCOMPARE(c.kill(ShipType::Speeder), 0);
+        QCOMPARE(c.kill(ShipType::Speeder), ColorChain::kBase * 2);     // chain 2 doubles
+        QCOMPARE(c.kill(ShipType::Destroyer), 0);
+        QCOMPARE(c.kill(ShipType::Bomber), 0);                          // mixed: broken
+        QCOMPARE(c.level(), 0);
+        QCOMPARE(c.count(), 1);
+        QCOMPARE(c.best(), 2);
     }
 
     void levelTwoIsHarder()

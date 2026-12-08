@@ -61,6 +61,11 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
     m_combo = own(text(scene, 32, true, {34, 136}));
     m_comboBar = own(scene->addRect(34, 176, 0, 6, QPen(Qt::NoPen), QColor(255, 200, 90)));
 
+    // Colour chain, right of the character card.
+    for (int i = 0; i < ColorChain::kLength; ++i)
+        m_chainPips << own(scene->addRect(424 + i * 34, 1000, 26, 26, QPen(QColor(20, 20, 30), 3)));
+    m_chainText = own(text(scene, 24, true, {528, 996}));
+
     // Character card, bottom-left.
     m_card = own(scene->addRect(24, 960, 380, 96, QPen(Qt::NoPen)));
     m_card->setZValue(kZ - 1);
@@ -230,6 +235,13 @@ void Hud::update(const Player &player, const Score &score)
 
     for (int i = 0; i < m_pips.size(); ++i)
         m_pips[i]->setBrush(i < player.health() ? QColor(255, 80, 100) : QColor(60, 40, 70, 160));
+
+    const ColorChain &cc = score.chain;
+    const QColor cc_color = shipColor(cc.color());
+    for (int i = 0; i < m_chainPips.size(); ++i)
+        m_chainPips[i]->setBrush(i < cc.count() ? cc_color : QColor(60, 40, 70, 140));
+    m_chainText->setText(cc.level() > 0 ? QString("CHAIN %1").arg(cc.level()) : QString("chain"));
+    m_chainText->setBrush(cc.level() > 0 ? QColor(255, 230, 120) : QColor(200, 190, 210, 160));
 
     if (int(player.ship()) != m_shownShip) {
         m_shownShip = int(player.ship());

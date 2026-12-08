@@ -47,6 +47,8 @@ void Game::react(const CombatEvents &ev)
         Sound::play(Sfx::Hurt);
     if (ev.absorbed > 0)
         Sound::play(Sfx::Absorb);
+    if (ev.chains > 0)
+        Sound::play(Sfx::Combo);
     if (ev.nukeHits > 0 && !ev.bossKilled)
         Sound::play(Sfx::NukeImpact);
     if (ev.bossKilled)
