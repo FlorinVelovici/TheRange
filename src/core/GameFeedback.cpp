@@ -186,6 +186,13 @@ void Game::updateOverlay(double dt)
     if (stage == BossFight::Stage::Warning) {
         const bool on = qFloor(m_time * 4) % 2 == 0;
         m_hud->banner(on ? "BOSS INCOMING" : "", "get ready", QColor(255, 80, 100));
+    } else if (stage == BossFight::Stage::Fight && m_boss && m_phaseBanner > 0) {
+        m_phaseBanner -= dt;
+        const bool rage = m_bossPhase >= 3;
+        m_hud->banner(QString("PHASE %1").arg(m_bossPhase),
+                      rage ? "rage: faster, and more orbs at once"
+                           : "it attacks now - watch the colours under it, and be that character",
+                      QColor(255, 90, 110));
     } else if (stage == BossFight::Stage::Fight && m_boss && m_boss->entering()) {
         m_hud->banner({}, QString("orbs of your colour are ABSORBED and charge the NUKE (%1) - so do minion kills")
                               .arg(m_touchMode ? QString("button") : m_input.keysFor(Action::Nuke).toUpper()));

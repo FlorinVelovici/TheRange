@@ -180,7 +180,9 @@ private:
     void startDaily();
     void leaveDaily();
     quint32 levelSeed() const;   // the daily seed for the current level
-    QString m_lastHurtBy;   // what took the last life
+    QString m_lastHurtBy;
+    int m_bossPhase = 0;          // to announce phase changes
+    double m_phaseBanner = 0;   // what took the last life
     int m_level = 1;
     int m_startLevel = 1;
     double m_levelTime = 0;

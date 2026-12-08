@@ -166,6 +166,8 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_wrongPopupCooldown = 0;
     m_levelTime = 0;
     m_lastHurtBy.clear();
+    m_bossPhase = 0;
+    m_phaseBanner = 0;
 
     const LevelInfo level = levelInfo(m_level);
     m_background = Art::get(level.background).pixmap;
@@ -427,6 +429,28 @@ void Game::runBoss()
         spec.lifetime = Balance::kBossWindup;
         spec.drag = 0;
         m_world.add(std::make_unique<Particle>(m_boss->mouth(), QPointF(), spec), 11);
+        // And the colours of what is coming, in a row under it.
+        const auto colours = m_boss->upcomingColors();
+        for (size_t i = 0; i < colours.size(); ++i) {
+            Particle::Spec c;
+            c.color = shipColor(colours[i]);
+            c.size = 30;
+            c.endScale = 1.8;
+            c.lifetime = Balance::kBossWindup;
+            c.drag = 0;
+            const QPointF at = m_boss->mouth() + QPointF((double(i) - (colours.size() - 1) / 2.0) * 70, 70);
+            m_world.add(std::make_unique<Particle>(at, QPointF(), c), 12);
+        }
+    }
+    // A new phase is announced: the fight changes, so say how.
+    if (m_boss->phase() != m_bossPhase) {
+        if (m_bossPhase > 0) {
+            m_phaseBanner = Balance::kPhaseBannerTime;
+            Sound::play(Sfx::BossWarning);
+            m_shake = qMax(m_shake, 18.0);
+            m_combat->ring(m_world, m_boss->center(), QColor(255, 90, 110), 200, 6.0, 0.6);
+        }
+        m_bossPhase = m_boss->phase();
     }
     if (m_boss->reachedLine())
         endRun(false);

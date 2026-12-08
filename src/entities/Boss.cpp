@@ -83,6 +83,15 @@ void Boss::summon()
     }
 }
 
+std::vector<ShipType> Boss::upcomingColors() const
+{
+    const int n = m_variant == 2 || phase() == 3 ? 3 : 2;
+    std::vector<ShipType> out;
+    for (int i = 0; i < n; ++i)
+        out.push_back(ShipType((m_volley + i) % 3));
+    return out;
+}
+
 void Boss::fire(QPointF target)
 {
     const QPointF from = mouth();
@@ -92,7 +101,7 @@ void Boss::fire(QPointF target)
     const double speed = kBossOrbSpeed * m_mode.enemySpeed;
     // Orbs wear a character's colour: be that character and they are absorbed.
     const auto colorAt = [](int i) { return ShipType(((i % 3) + 3) % 3); };
-    const int volley = int(m_rng.bounded(3));
+    const int volley = m_volley;   // chosen when the windup started (shown then)
     if (m_variant == 2) {
         // A ring of orbs with a gap aimed at you: dodge into the gap, or turn
         // into the colour of the arc coming at you. Three arcs, one per colour.
@@ -182,6 +191,7 @@ void Boss::update(double dt, const Frame &frame)
                 if (m_attackTimer <= 0) {
                     m_windup = kBossWindup;
                     m_windupStarted = true;
+                    m_volley = int(m_rng.bounded(3));
                     m_attackTimer = p == 3 ? kBossAttackP3 : kBossAttackP2;
                 }
             }

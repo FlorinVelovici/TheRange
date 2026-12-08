@@ -131,6 +131,7 @@ constexpr double kVictoryTime     = 3.0;     // seconds of explosion before the 
 // absorbs it (no damage) and charges the nuke, like a kill does per this many.
 constexpr int kAbsorbsPerKill     = 5;
 constexpr int kAbsorbScore        = 5;
+constexpr double kPhaseBannerTime = 2.5;   // "PHASE 2" when the boss changes
 constexpr int kWardenRing         = 14;     // level 2 boss: orbs per ring
 constexpr double kWardenGap       = 26.0;   // degrees of the gap aimed at you
 constexpr double kLevelBannerTime = 3.0;
