@@ -36,19 +36,19 @@ const LevelInfo kLevels[kLevelCount] = {
     WAVE(12, 3, "Hive Guard", "background3", MechEscort, MechEscort, 36, 0.66),
     WAVE(13, 3, "Brood", "background3", MechSplitter | MechSwarm | MechShooter, MechNone, 36, 1.00),
     WAVE(14, 3, "Infestation", "background3", MechEscort | MechShifter | MechSplitter, MechNone, 38, 0.76),
-    BOSS(15, 3, "The Hive", "background3", "THE HIVE", "hive", 3, MechNone, 1.2, kHiveTip),
+    BOSS(15, 3, "The Hive", "background3", "THE HIVE", "hive", 3, MechSwarm, 0.95, kHiveTip),
     // World 4: Volcano. Hot guns and falling rocks.
     WAVE(16, 4, "Overheat", "background4", MechHeat, MechHeat, 36, 0.95),
     WAVE(17, 4, "Ashfall", "background4", MechMeteor, MechMeteor, 38, 1.05),
     WAVE(18, 4, "Magma Shells", "background4", MechHeat | MechArmor | MechSwarm, MechNone, 38, 0.88),
     WAVE(19, 4, "Eruption", "background4", MechMeteor | MechShooter | MechSplitter, MechNone, 40, 1.02),
-    BOSS(20, 4, "Prism", "background4", "PRISM", "prism", 4, MechHeat, 1.25, kPrismTip),
+    BOSS(20, 4, "Prism", "background4", "PRISM", "prism", 4, MechHeat, 1.5, kPrismTip),
     // World 5: The Void. In the dark, everything at once.
     WAVE(21, 5, "Lights Out", "background5", MechDark, MechDark, 38, 0.72),
     WAVE(22, 5, "Phantoms", "background5", MechDark | MechShifter | MechShooter, MechNone, 40, 0.95),
     WAVE(23, 5, "Event Horizon", "background5", MechWind | MechMeteor | MechEscort, MechNone, 40, 0.76),
     WAVE(24, 5, "Last Stand", "background5", MechDark | MechArmor | MechSplitter | MechShooter | MechHeat, MechNone, 42, 0.95),
-    BOSS(25, 5, "Chroma", "background5", "CHROMA", "chroma", 5, MechNone, 1.3, kChromaTip),
+    BOSS(25, 5, "Chroma", "background5", "CHROMA", "chroma", 5, MechShifter, 0.75, kChromaTip),
 };
 
 #undef WAVE

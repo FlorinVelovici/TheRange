@@ -704,7 +704,7 @@ void Game::spawnBoss()
     QRandomGenerator rng(quint32(m_score.points) * 2654435761u + quint32(m_runTime * 1000));
     const double x = 400 + rng.bounded(1120);
     const LevelInfo level = levelInfo(m_level);
-    m_boss = m_world.add(std::make_unique<Boss>(mode.bossNukes, levelMode(), rng.generate(), x, level.bossVariant,
+    m_boss = m_world.add(std::make_unique<Boss>(mode.bossNukes + Balance::bossExtraNukes(level.bossVariant), levelMode(), rng.generate(), x, level.bossVariant,
                                                 QString(level.bossSprite)), 7);
     m_shake = 10;
     m_bossAt = m_runTime;
@@ -718,9 +718,9 @@ void Game::runBoss()
     const double speed = levelMode().enemySpeed;
     m_boss->setMinionCount(int(m_world.all<Enemy>().size()));
     for (const auto &s : m_boss->takeSummons())
-        m_world.add(std::make_unique<Enemy>(s.kind, s.at, makePattern(s.kind, s.random01, speed)), 8);
+        m_world.add(makeEnemy({s.kind, s.trait, s.color, s.second}, s.at, s.random01, speed), 8);
     for (const auto &s : m_boss->takeShots())
-        m_world.add(std::make_unique<EnemyShot>(s.from, s.velocity, s.color), 11);
+        m_world.add(std::make_unique<EnemyShot>(s.from, s.velocity, s.color), m_dark ? 21 : 11);
     if (m_boss->startedWindupThisFrame()) {
         Sound::play(Sfx::BossCharge);
         // A growing glow at its mouth: the warning before every attack.

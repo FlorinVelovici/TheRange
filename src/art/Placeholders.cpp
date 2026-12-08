@@ -361,6 +361,119 @@ QPixmap wardenEnemy()
     });
 }
 
+// The Hive (world 3): a queen in her comb, wings of film, a brood glowing in the cells.
+QPixmap hiveEnemy()
+{
+    return pixelArt(96, 4, [](QPainter &p) {
+        const QColor wing(196, 236, 186), wingDk(140, 190, 140), amber(200, 160, 62), amberLit(236, 200, 96);
+        const QColor amberDk(130, 96, 34), brood(150, 255, 90), queen(58, 88, 42), queenLit(92, 130, 60);
+        oval(p, 2, 18, 34, 46, wing);  oval(p, 60, 18, 34, 46, wing);              // wings
+        oval(p, 6, 24, 22, 30, wingDk.lighter(115)); oval(p, 68, 24, 22, 30, wingDk.lighter(115));
+        for (int i = 0; i < 3; ++i) {                                           // veins
+            poly(p, {{30, 40}, {6 + i * 6, 22 + i * 12}, {7 + i * 6, 24 + i * 12}}, wingDk);
+            poly(p, {{66, 40}, {90 - i * 6, 22 + i * 12}, {89 - i * 6, 24 + i * 12}}, wingDk);
+        }
+        poly(p, {{48, 22}, {78, 36}, {80, 70}, {48, 92}, {16, 70}, {18, 36}}, amberDk);   // the comb
+        poly(p, {{48, 24}, {76, 37}, {77, 68}, {48, 88}, {19, 68}, {20, 37}}, amber);
+        poly(p, {{48, 24}, {20, 37}, {19, 52}, {48, 40}}, amberLit);
+        for (int row = 0; row < 5; ++row)                                       // cells
+            for (int col = 0; col < 5 - (row % 2); ++col) {
+                const int x = 24 + col * 11 + (row % 2) * 5, y = 40 + row * 9;
+                if (y > 82 || (row == 4 && (col == 0 || col == 3)))
+                    continue;
+                poly(p, {{x + 4, y}, {x + 8, y + 2}, {x + 8, y + 6}, {x + 4, y + 8}, {x, y + 6}, {x, y + 2}},
+                     (row + col) % 3 == 0 ? brood : amberDk);
+                if ((row + col) % 3 == 0)
+                    px(p, x + 3, y + 3, x + 4, y + 4, QColor(240, 255, 210));
+            }
+        oval(p, 32, 2, 32, 28, queen);                                          // the queen's head
+        oval(p, 36, 4, 18, 12, queenLit);
+        for (int i = 0; i < 3; ++i) {                                           // six red eyes
+            oval(p, 37 + i * 3, 12 + i * 3, 5, 4, QColor(255, 60, 60));
+            oval(p, 54 - i * 3, 12 + i * 3, 5, 4, QColor(255, 60, 60));
+        }
+        px(p, 38, 13, 38, 13, Qt::white); px(p, 55, 13, 55, 13, Qt::white);
+        poly(p, {{42, 26}, {38, 36}, {44, 30}}, kBone);                          // mandibles
+        poly(p, {{54, 26}, {58, 36}, {52, 30}}, kBone);
+        poly(p, {{40, 4}, {30, 0}, {38, 6}}, queen.darker(120));                 // antennae
+        poly(p, {{56, 4}, {66, 0}, {58, 6}}, queen.darker(120));
+        for (int x : {30, 46, 62})                                               // slime dripping
+            px(p, x, 84, x + 2, 90 + (x % 4), brood.darker(130));
+    });
+}
+
+// Prism (world 4): an obsidian triangle around a glass eye, splitting light
+// into the three colours.
+QPixmap prismEnemy()
+{
+    return pixelArt(96, 4, [](QPainter &p) {
+        const QColor obsidian(44, 30, 44), lit(86, 62, 88), dark(26, 18, 30), lava(255, 130, 40);
+        poly(p, {{48, 78}, {34, 95}, {42, 95}}, kSpeeder);                     // the split light
+        poly(p, {{48, 78}, {44, 95}, {52, 95}}, kBomber);
+        poly(p, {{48, 78}, {54, 95}, {62, 95}}, kDestroyer);
+        poly(p, {{48, 2}, {92, 80}, {4, 80}}, obsidian);                        // the frame
+        poly(p, {{48, 2}, {4, 80}, {26, 80}, {48, 26}}, lit);
+        poly(p, {{48, 2}, {92, 80}, {70, 80}, {48, 26}}, dark);
+        poly(p, {{48, 22}, {76, 72}, {20, 72}}, QColor(210, 214, 240));          // glass
+        poly(p, {{48, 22}, {20, 72}, {36, 72}, {48, 40}}, QColor(240, 244, 255));
+        poly(p, {{48, 22}, {76, 72}, {62, 72}}, QColor(170, 176, 214));
+        oval(p, 37, 44, 22, 18, QColor(30, 20, 40));                             // the eye
+        oval(p, 40, 46, 16, 14, QColor(250, 250, 255));
+        oval(p, 44, 48, 8, 10, QColor(230, 40, 70));
+        px(p, 46, 50, 47, 53, kInk);
+        px(p, 45, 48, 45, 49, Qt::white);
+        for (int i = 0; i < 3; ++i) {                                           // lava in the cracks
+            px(p, 14 + i * 4, 74 - i * 8, 15 + i * 4, 76 - i * 8, lava);
+            px(p, 78 - i * 4, 74 - i * 8, 79 - i * 4, 76 - i * 8, lava);
+        }
+        px(p, 47, 6, 48, 10, lava.lighter(130));
+        px(p, 24, 79, 72, 80, lava.darker(130));
+    });
+}
+
+// Chroma (world 5, the last): three colours swirling around a black eye,
+// a halo of stars, and two small twins at its sides that fire in mirror image.
+QPixmap chromaEnemy()
+{
+    return pixelArt(96, 4, [](QPainter &p) {
+        const QColor halo(230, 220, 255);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(halo, 2));
+        p.drawEllipse(QRect(10, 6, 76, 76));                                    // halo
+        p.setPen(Qt::NoPen);
+        for (int i = 0; i < 8; ++i) {
+            const double a = i * M_PI / 4;
+            const QPoint c(48 + qRound(qCos(a) * 38), 44 + qRound(qSin(a) * 38));
+            px(p, c.x() - 1, c.y(), c.x() + 1, c.y(), Qt::white);
+            px(p, c.x(), c.y() - 1, c.x(), c.y() + 1, Qt::white);
+        }
+        // three swirling thirds
+        const QColor thirds[3] = {kSpeeder, kBomber, kDestroyer};
+        for (int i = 0; i < 3; ++i) {
+            p.setBrush(thirds[i]);
+            p.drawPie(QRect(16, 12, 64, 64), (90 + i * 120) * 16, 120 * 16);
+            p.setBrush(thirds[i].lighter(130));
+            p.drawPie(QRect(22, 18, 52, 52), (90 + i * 120) * 16, 60 * 16);
+        }
+        for (int i = 0; i < 3; ++i) {                                           // the swirl's curls
+            const double a = qDegreesToRadians(90.0 + i * 120 + 100);
+            const QPoint c(48 + qRound(qCos(a) * 20), 44 - qRound(qSin(a) * 20));
+            oval(p, c.x() - 6, c.y() - 6, 12, 12, thirds[(i + 1) % 3]);
+        }
+        oval(p, 34, 30, 28, 28, QColor(16, 8, 26));                              // the eye
+        oval(p, 40, 36, 16, 16, QColor(250, 246, 255));
+        oval(p, 44, 40, 8, 8, kInk);
+        px(p, 44, 40, 45, 41, Qt::white);
+        for (int side : {-1, 1}) {                                              // the twins
+            const int x = 48 + side * 40;
+            oval(p, x - 7, 62, 14, 14, QColor(40, 24, 60));
+            oval(p, x - 5, 64, 10, 10, side < 0 ? kSpeeder : kDestroyer);
+            px(p, x - 2, 66, x - 1, 67, Qt::white);
+        }
+        poly(p, {{36, 12}, {40, 2}, {44, 10}, {48, 0}, {52, 10}, {56, 2}, {60, 12}}, halo);   // a crown
+    });
+}
+
 // ---- Mechanic enemies: greys, 32x32 at 8x, tinted at run time -------------
 // Pure greys take the enemy's colour (Art::tinted); anything else (eyes,
 // lenses) stays as drawn.
@@ -928,7 +1041,7 @@ QStringList names()
     return {"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
             "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
             "small", "medium", "big", "nemesis",
-            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "background3", "background4", "background5", "warden",
+            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "background3", "background4", "background5", "warden", "hive", "prism", "chroma",
             "power_shield", "power_rapid", "power_heal", "power_nuke",
             "swarmer", "shifter", "shooter", "armor", "armor_core", "splitter", "spawnling", "generator", "escort",
             "phantom", "meteor_speeder", "meteor_bomber", "meteor_destroyer"};
@@ -968,6 +1081,9 @@ QPixmap draw(const QString &name)
     if (name == "background4")     return background(kVolcano);
     if (name == "background5")     return background(kVoid);
     if (name == "warden")          return wardenEnemy();
+    if (name == "hive")            return hiveEnemy();
+    if (name == "prism")           return prismEnemy();
+    if (name == "chroma")          return chromaEnemy();
     if (name == "power_shield")    return powerShield();
     if (name == "power_rapid")     return powerRapid();
     if (name == "power_heal")      return powerHeal();

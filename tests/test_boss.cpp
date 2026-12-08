@@ -4,6 +4,8 @@
 #include "core/Input.h"
 #include "core/World.h"
 #include "entities/Boss.h"
+#include "systems/BossPatterns.h"
+#include <cmath>
 #include "entities/EnemyShot.h"
 #include "entities/Nuke.h"
 #include "entities/Player.h"
@@ -226,6 +228,162 @@ private slots:
         for (const auto &s : shots)
             colours.insert(int(s.color));
         QCOMPARE(colours.size(), 3);
+    }
+
+    // ---- Pattern geometry (systems/BossPatterns) ----
+
+    void ringLeavesAGapAimedAtThePlayer()
+    {
+        namespace P = BossPatterns;
+        const double aim = M_PI / 2;
+        const auto shots = P::ring({960, 300}, aim, 300, 18, 25, 0);
+        QVERIFY(shots.size() < 18 && shots.size() >= 15);
+        QSet<int> colours;
+        for (const auto &s : shots) {
+            const double a = P::angleOf(s.velocity);
+            QVERIFY(qAbs(std::remainder(a - aim, 2 * M_PI)) >= qDegreesToRadians(25.0));
+            QVERIFY(qAbs(std::hypot(s.velocity.x(), s.velocity.y()) - 300) < 1e-6);
+            colours.insert(int(s.color));
+        }
+        QCOMPARE(colours.size(), 3);
+    }
+
+    void spiralArmsKeepTheirColourAndSpreadEvenly()
+    {
+        namespace P = BossPatterns;
+        const auto a = P::spiralStep({0, 0}, 0.3, 3, 250, 1);
+        const auto b = P::spiralStep({0, 0}, 0.5, 3, 250, 1);
+        QCOMPARE(int(a.size()), 3);
+        for (int i = 0; i < 3; ++i) {
+            QCOMPARE(a[i].color, b[i].color);                 // arm i, same colour every step
+            QCOMPARE(a[i].color, P::colorAt(1 + i));
+            const double gap = std::remainder(P::angleOf(a[(i + 1) % 3].velocity) - P::angleOf(a[i].velocity), 2 * M_PI);
+            QVERIFY(qAbs(qAbs(gap) - 2 * M_PI / 3) < 1e-6);
+        }
+    }
+
+    void wallHasThreeColouredSectionsWithGapsBetween()
+    {
+        namespace P = BossPatterns;
+        const double gap = Balance::kWallGap;
+        const auto shots = P::wall(200, 230, 2, Balance::kWallSpacing, gap);
+        QVERIFY(!shots.empty());
+        double last = -1;
+        for (const auto &s : shots) {
+            QCOMPARE(s.velocity.x(), 0.0);
+            QVERIFY(s.velocity.y() > 0);
+            QVERIFY(s.from.x() > last);
+            last = s.from.x();
+            const int section = P::wallSection(s.from.x(), gap);
+            QVERIFY(section >= 0);
+            QCOMPARE(s.color, P::colorAt(2 + section));       // left to right, as shown
+        }
+        // Standing where two colours meet, nothing falls on you.
+        for (int k = 1; k <= 2; ++k)
+            for (const auto &s : shots)
+                QVERIFY(qAbs(s.from.x() - k * Balance::kSceneWidth / 3) >= gap / 2);
+        QCOMPARE(P::wallSection(Balance::kSceneWidth / 3, gap), -1);
+        QCOMPARE(P::wallSection(10, gap), 0);
+        QCOMPARE(P::wallSection(Balance::kSceneWidth - 10, gap), 2);
+    }
+
+    void mirroredShotsAreSymmetricAroundTheAxis()
+    {
+        namespace P = BossPatterns;
+        const auto a = P::spiralStep({800, 300}, 0.7, 2, 250, 0);
+        const auto b = P::mirrored(a, 960);
+        QCOMPARE(b.size(), a.size());
+        for (size_t i = 0; i < a.size(); ++i) {
+            QCOMPARE(b[i].from.x(), 1120.0);
+            QCOMPARE(b[i].from.y(), a[i].from.y());
+            QCOMPARE(b[i].velocity.x(), -a[i].velocity.x());
+            QCOMPARE(b[i].velocity.y(), a[i].velocity.y());
+            QCOMPARE(b[i].color, a[i].color);
+        }
+    }
+
+    void fanAndPairAreAimedAndColoured()
+    {
+        namespace P = BossPatterns;
+        const auto fan = P::fan({960, 300}, {0, 1}, 400, 0, 18);
+        QCOMPARE(int(fan.size()), 3);
+        QCOMPARE(P::angleOf(fan[1].velocity), M_PI / 2);    // the middle one straight at you
+        QSet<int> c;
+        for (const auto &s : fan)
+            c.insert(int(s.color));
+        QCOMPARE(c.size(), 3);
+        const auto pair = P::aimedPair({960, 300}, {0, 1}, 400, 1);
+        QCOMPARE(int(pair.size()), 2);
+        QVERIFY(pair[0].color != pair[1].color);
+    }
+
+    // ---- The new bosses ----
+
+    // Every boss's first attack shows exactly its colours before it comes,
+    // and the shots (all of them, streams included) use only those colours.
+    void newBossesTelegraphTheColoursTheyFire()
+    {
+        for (int variant : {3, 4, 5}) {
+            for (int hits : {0, 2, 4}) {
+                Boss b(6, normal(), 11 + variant, 960, variant, "nemesis");
+                for (int i = 0; i < hits; ++i)
+                    b.hit();
+                Input in;
+                arrive(b, in);
+                QSet<int> shown, fired;
+                bool sawWindup = false;
+                for (int i = 0; i < 60 * 12; ++i) {
+                    b.update(1.0 / 60, Frame{in, {960, 950}});
+                    if (b.startedWindupThisFrame()) {
+                        if (sawWindup && !fired.isEmpty())
+                            break;   // one whole attack is enough
+                        sawWindup = true;
+                        for (ShipType c : b.upcomingColors())
+                            shown.insert(int(c));
+                    }
+                    for (const auto &s : b.takeShots()) {
+                        QVERIFY2(sawWindup, "fired without a wind-up");
+                        fired.insert(int(s.color));
+                    }
+                    b.takeSummons();
+                }
+                QVERIFY2(!fired.isEmpty(), qPrintable(QString("variant %1 phase %2 never fired").arg(variant).arg(b.phase())));
+                for (int c : fired)
+                    QVERIFY2(shown.contains(c), qPrintable(QString("variant %1: a colour it did not show").arg(variant)));
+            }
+        }
+    }
+
+    void theHiveSummonsSwarmsAndSplitters()
+    {
+        Boss b(6, normal(), 4, 960, 3, "hive");
+        b.hit();
+        b.hit();   // phase 2
+        Input in;
+        arrive(b, in);
+        bool swarm = false, splitter = false;
+        for (int i = 0; i < 60 * 40; ++i) {
+            b.update(1.0 / 60, Frame{in, {960, 950}});
+            b.takeShots();
+            for (const auto &s : b.takeSummons()) {
+                swarm |= s.trait == Trait::Swarmer;
+                splitter |= s.trait == Trait::Splitter;
+            }
+        }
+        QVERIFY(swarm && splitter);
+    }
+
+    void everyBossHasThreePhasesThatChangeSomething()
+    {
+        for (int v = 1; v <= 5; ++v) {
+            QVERIFY(Boss::attacksFor(v, 1) != Boss::attacksFor(v, 2) || Boss::attacksFor(v, 2) != Boss::attacksFor(v, 3));
+            QVERIFY(!Boss::attacksFor(v, 3).empty());
+            QVERIFY(!Boss::phaseText(v, 2).isEmpty());
+            QVERIFY(!Boss::phaseText(v, 3).isEmpty());
+        }
+        // The new bosses fight from the start.
+        for (int v = 3; v <= 5; ++v)
+            QVERIFY(!Boss::attacksFor(v, 1).empty());
     }
 };
 

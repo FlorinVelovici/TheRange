@@ -1,5 +1,6 @@
 #include "core/Game.h"
 #include <QApplication>
+#include <algorithm>
 #include <QFont>
 #include <QGraphicsRectItem>
 #include <QLinearGradient>
@@ -67,8 +68,12 @@ void Game::react(const CombatEvents &ev)
         Sound::play(Sfx::Ricochet);
     }
     // An enemy got through: make it impossible to miss.
+    std::vector<double> marked;   // a swarm gets through together: one label for those close by
     for (const QPointF &at : ev.escapedAt) {
         const QPointF where(qBound(80.0, at.x(), Balance::kSceneWidth - 80), Balance::kSceneHeight - 60);
+        if (std::any_of(marked.begin(), marked.end(), [&](double x) { return qAbs(x - where.x()) < 320; }))
+            continue;
+        marked.push_back(where.x());
         m_world.add(std::make_unique<FloatingText>(where, m_boss ? QString("BOSS CLOSER") : QString("-1"),
                                                    QColor(255, 70, 80), 44), 13);
     }
@@ -209,10 +214,7 @@ void Game::updateOverlay(double dt)
         m_hud->banner(on ? "BOSS INCOMING" : "", "get ready", QColor(255, 80, 100));
     } else if (stage == BossFight::Stage::Fight && m_boss && m_phaseBanner > 0) {
         m_phaseBanner -= dt;
-        const bool rage = m_bossPhase >= 3;
-        m_hud->banner(QString("PHASE %1").arg(m_bossPhase),
-                      rage ? "rage: faster, and more orbs at once"
-                           : "it attacks now - watch the colours under it, and be that character",
+        m_hud->banner(QString("PHASE %1").arg(m_bossPhase), Boss::phaseText(m_boss->variant(), m_bossPhase),
                       QColor(255, 90, 110));
     } else if (stage == BossFight::Stage::Fight && m_boss && m_boss->entering()) {
         m_hud->banner({}, QString("orbs of your colour are ABSORBED and charge the NUKE (%1) - so do minion kills")

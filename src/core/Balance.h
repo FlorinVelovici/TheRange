@@ -210,6 +210,20 @@ constexpr int kAbsorbScore        = 5;
 constexpr double kPhaseBannerTime = 2.5;   // "PHASE 2" when the boss changes
 constexpr int kWardenRing         = 14;     // level 2 boss: orbs per ring
 constexpr double kWardenGap       = 26.0;   // degrees of the gap aimed at you
+// The bosses of worlds 3-5 (entities/Boss.h, systems/BossPatterns.h).
+// Later bosses take more nukes: their fights are longer.
+inline int bossExtraNukes(int variant) { return variant >= 5 ? 4 : variant == 3 ? 1 : 0; }
+constexpr double kSpiralTime      = 1.8;    // s a spiral keeps coming out
+constexpr double kSpiralStep      = 0.11;   // s between its steps
+constexpr double kSpiralTurn      = 14.0;   // degrees it turns per step
+constexpr double kSpiralSpeed     = 250.0;  // px/s: slow, there are many
+constexpr double kTwinOffset      = 140.0;  // Chroma's two emitters, from its centre
+constexpr double kWallSpeed       = 210.0;  // px/s, falling
+constexpr double kWallSpacing     = 64.0;   // px between the orbs of a wall
+constexpr double kWallGap         = 130.0;  // px of gap where two colours meet
+constexpr double kSweepTime       = 1.0;    // s a beam takes to sweep across
+constexpr double kSweepStep       = 0.05;   // s between its orbs
+constexpr double kSweepSpeed      = 470.0;
 constexpr double kLevelBannerTime = 3.0;
 constexpr double kLevelClearTime  = 2.2;    // "LEVEL CLEAR" before the end screen
 constexpr double kMechanicTipTime = 6.0;    // the tip about a level's new mechanic

@@ -53,6 +53,7 @@ add_library(therange_core STATIC
     src/systems/PowerUps.cpp
     src/entities/PowerUp.cpp
     src/entities/Boss.h     src/entities/Boss.cpp
+    src/systems/BossPatterns.h src/systems/BossPatterns.cpp
     src/entities/Nuke.h     src/entities/Nuke.cpp
     src/entities/EnemyShot.h src/entities/EnemyShot.cpp
     src/systems/Records.h   src/systems/Records.cpp
