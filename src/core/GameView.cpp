@@ -70,10 +70,15 @@ void Game::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() != Qt::LeftButton)
         return;
-    const int i = m_overlay->optionAt(mapToScene(event->position().toPoint()));
+    const QPointF at = mapToScene(event->position().toPoint());
+    const int i = m_overlay->optionAt(at);
     if (i >= 0) {
         m_menu.select(i);
-        activate(m_menu.selectedId());
+        const int id = m_menu.selectedId();
+        if (isStepOption(id))   // "<  value  >": the left half goes down, the right half up
+            stepOption(id, at.x() < Balance::kSceneWidth / 2 ? -1 : 1);
+        else
+            activate(id);
     }
 }
 
@@ -131,7 +136,7 @@ void Game::applyTouch()
     if (m_touchItem) {
         m_touchItem->setVisible(m_screen == Screen::Playing);
         if (m_player && m_fight)
-            m_touchItem->setState(m_player->ship(), m_fight->nukes() > 0);
+            m_touchItem->setState(m_player->ship(), m_fight->nukes() > 0, m_touch.version());
     }
 }
 

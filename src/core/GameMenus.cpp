@@ -66,13 +66,9 @@ void Game::tickMenu()
     }
 
     if (m_screen == Screen::Menu) {
-        int step = 0;
-        if (m_menu.selectedId() == OptMode)
-            step = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
+        const int step = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
         if (step != 0)
-            Sound::play(Sfx::MenuMove);
-        if (step != 0)
-            setDifficulty(Difficulty((int(m_difficulty) + step + kDifficultyCount) % kDifficultyCount));
+            stepOption(m_menu.selectedId(), step);
         for (auto [action, mode] : {std::pair{Action::ModeEasy, Difficulty::Easy},
                                     std::pair{Action::ModeNormal, Difficulty::Normal},
                                     std::pair{Action::ModeHard, Difficulty::Hard}})
@@ -82,16 +78,8 @@ void Game::tickMenu()
     }
     if (m_screen == Screen::Settings) {
         const int step = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
-        const int id = m_menu.selectedId();
-        if (step != 0 && id == OptMusicVolume)
-            Sound::setMusicVolume(Sound::musicVolume() + step);
-        if (step != 0 && (id == OptSymbols || id == OptSpeed || id == OptShake))
-            changeAccessibility(id, step);
-        if (step != 0 && id == OptEffectsVolume) {
-            Sound::setEffectsVolume(Sound::effectsVolume() + step);
-            Sound::play(Sfx::ShootBomber);   // hear the new level
-        }
-        m_menu.setLabel(id, settingsLabel(id));
+        if (step != 0)
+            stepOption(m_menu.selectedId(), step);
     }
     m_overlay->refresh(m_menu);
 
@@ -272,6 +260,44 @@ void Game::loadBindings()
         if (key != 0)
             m_input.rebind(a, key);
     }
+}
+
+// "<  value  >" options: left / right (or a click on either half) step them.
+bool Game::isStepOption(int option) const
+{
+    return option == OptMode || option == OptMusicVolume || option == OptEffectsVolume || option == OptSymbols
+           || option == OptSpeed || option == OptShake;
+}
+
+void Game::stepOption(int option, int step)
+{
+    switch (option) {
+    case OptMode:
+        setDifficulty(Difficulty((int(m_difficulty) + step + kDifficultyCount) % kDifficultyCount));
+        m_menu.setLabel(OptMode, modeLabel());
+        Sound::play(Sfx::MenuMove);
+        break;
+    case OptMusicVolume:
+        Sound::setMusicVolume(Sound::musicVolume() + step);
+        m_menu.setLabel(option, settingsLabel(option));
+        Sound::play(Sfx::MenuMove);
+        break;
+    case OptEffectsVolume:
+        Sound::setEffectsVolume(Sound::effectsVolume() + step);
+        m_menu.setLabel(option, settingsLabel(option));
+        Sound::play(Sfx::ShootBomber);   // hear the new level
+        break;
+    case OptSymbols:
+    case OptSpeed:
+    case OptShake:
+        changeAccessibility(option, step);
+        m_menu.setLabel(option, settingsLabel(option));
+        Sound::play(Sfx::MenuMove);
+        break;
+    default:
+        return;
+    }
+    m_overlay->refresh(m_menu);
 }
 
 void Game::changeAccessibility(int option, int step)

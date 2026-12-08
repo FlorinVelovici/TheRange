@@ -77,7 +77,8 @@ Browser build (Qt for WebAssembly, single-threaded, with Emscripten active):
 ```sh
 qt-cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DTHERANGE_SOUND=OFF -DTHERANGE_ORIGINAL_ART=OFF
 cmake --build build-wasm -j
-python3 -m http.server -d build-wasm   # then open http://localhost:8000/TheRange.html
+cp web/index.html build-wasm/          # our page (draws at ~1280x720, the browser scales it)
+python3 -m http.server -d build-wasm   # then open http://localhost:8000/ (add ?profile for frame timings)
 ```
 
 Other options:

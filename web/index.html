@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, user-scalable=0">
+  <title>TheRange</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #000; }
+    #screen { position: absolute; inset: 0; }
+    #loading { color: #f2c15a; font: 600 28px sans-serif; position: absolute; inset: 0;
+               display: flex; align-items: center; justify-content: center; flex-direction: column; }
+    #loading small { color: #bbb; font-size: 16px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div id="loading">THERANGE<small id="status">Loading...</small></div>
+  <div id="screen"></div>
+  <script>
+    // In the browser Qt draws on the CPU, and the cost grows with the pixels.
+    // So the game draws at about 1280x720 at most (a device pixel ratio below
+    // 1 on big windows, never above 1 on high-density screens), and the
+    // browser scales the picture up on the GPU.
+    const screen = document.getElementById("screen");
+    Object.defineProperty(window, "devicePixelRatio", {
+      get: () => Math.min(1, 1280 / Math.max(window.innerWidth, window.innerHeight * 16 / 9)),
+    });
+
+    async function init() {
+      try {
+        await qtLoad({
+          qt: {
+            onLoaded: () => { document.getElementById("loading").style.display = "none"; },
+            onExit: e => { document.getElementById("status").textContent = "Stopped" + (e.text ? `: ${e.text}` : ""); },
+            entryFunction: window.TheRange_entry,
+            containerElements: [screen],
+          }
+        });
+      } catch (e) {
+        document.getElementById("status").textContent = "Could not start: " + e;
+        console.error(e);
+      }
+    }
+    window.addEventListener("load", init);
+  </script>
+  <script src="TheRange.js"></script>
+  <script src="qtloader.js"></script>
+</body>
+</html>

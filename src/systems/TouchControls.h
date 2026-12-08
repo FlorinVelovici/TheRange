@@ -21,6 +21,8 @@ public:
 
     TouchControls();
 
+    int version() const { return m_version; }   // changes whenever a finger does
+
     void begin(int id, QPointF at);
     void move(int id, QPointF at);
     void end(int id);
@@ -38,4 +40,5 @@ private:
     struct Finger { bool stick = false; Action action = Action::Fire; QPointF origin, at; };
     QHash<int, Finger> m_fingers;
     std::vector<Button> m_buttons;
+    int m_version = 0;
 };

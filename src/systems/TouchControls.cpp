@@ -16,6 +16,7 @@ TouchControls::TouchControls()
 
 void TouchControls::begin(int id, QPointF at)
 {
+    ++m_version;
     for (const Button &b : m_buttons) {
         const QPointF d = at - b.center;
         // A little more room than drawn: thumbs are not precise.
@@ -30,6 +31,7 @@ void TouchControls::begin(int id, QPointF at)
 
 void TouchControls::move(int id, QPointF at)
 {
+    ++m_version;
     auto it = m_fingers.find(id);
     if (it != m_fingers.end())
         it->at = at;
@@ -37,11 +39,14 @@ void TouchControls::move(int id, QPointF at)
 
 void TouchControls::end(int id)
 {
+    ++m_version;
     m_fingers.remove(id);
 }
 
 void TouchControls::clear()
 {
+    if (!m_fingers.isEmpty())
+        ++m_version;
     m_fingers.clear();
 }
 

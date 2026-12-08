@@ -189,6 +189,8 @@ private:
     int m_speedPercent = 100;     // game speed while playing: 100, 85 or 70
     bool m_shakeOn = true;
     void changeAccessibility(int option, int step);
+    bool isStepOption(int option) const;
+    void stepOption(int option, int step);
     std::optional<Action> m_waitingKey;   // Settings: the action being remapped
     // Daily challenge: fixed seed of the day, Normal mode, its own best score.
     bool m_daily = false;

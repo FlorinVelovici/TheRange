@@ -9,7 +9,17 @@ class TouchOverlay : public QGraphicsItem
 {
 public:
     explicit TouchOverlay(const TouchControls &controls);
-    void setState(ShipType ship, bool nukeReady) { m_ship = ship; m_nukeReady = nukeReady; update(); }
+    // Repaints only when something it shows has changed (a full-screen item
+    // repainted every frame would cost a whole-screen redraw in the browser).
+    void setState(ShipType ship, bool nukeReady, int touchVersion)
+    {
+        if (ship == m_ship && nukeReady == m_nukeReady && touchVersion == m_version)
+            return;
+        m_ship = ship;
+        m_nukeReady = nukeReady;
+        m_version = touchVersion;
+        update();
+    }
 
     QRectF boundingRect() const override;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *) override;
@@ -18,4 +28,5 @@ private:
     const TouchControls &m_controls;
     ShipType m_ship = ShipType::Speeder;
     bool m_nukeReady = false;
+    int m_version = -1;
 };
