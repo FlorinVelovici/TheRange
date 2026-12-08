@@ -43,10 +43,15 @@ struct CombatEvents
     int chains = 0;      // colour chains completed
     int escaped = 0;
     std::vector<QPointF> escapedAt;   // where they left the screen
-    struct WrongShot { QPointF at; ShipType needed; };
+    // Ricochets off an enemy: who would have killed it (for a shielded
+    // escort, the colour of its generator, which has to go first).
+    struct WrongShot { QPointF at; ShipType needed; bool shielded = false; };
     std::vector<WrongShot> wrongShots;   // ricochets off an enemy: who would have killed it
     struct Popup { QPointF at; QString text; QColor color; };
     std::vector<Popup> popups;
+    int shellsBroken = 0;
+    struct Split { QPointF at; ShipType color; };
+    std::vector<Split> splits;   // splitters killed: the Game spawns what they burst into
 };
 
 // Projectiles vs enemies (with the matching rule), enemies vs the player,

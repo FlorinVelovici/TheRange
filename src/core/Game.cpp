@@ -38,6 +38,10 @@
 #include <QStringList>
 #include <QRandomGenerator>
 #include <QSettings>
+#include <QGraphicsPixmapItem>
+#include <QRadialGradient>
+#include <QImage>
+#include <QPainter>
 #include <limits>
 
 Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
@@ -84,6 +88,30 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
                                       QColor(120, 220, 255, 45));
     m_shieldItem->setZValue(11);
     m_shieldItem->setVisible(false);
+    {
+        // Darkness: the scene goes dark except for a light around the player.
+        // Drawn at a quarter size and scaled up (it is all soft gradients).
+        constexpr int w = 960, h = 540;
+        QImage dark(w, h, QImage::Format_ARGB32_Premultiplied);
+        dark.fill(QColor(6, 2, 14, 215));
+        QPainter p(&dark);
+        p.setCompositionMode(QPainter::CompositionMode_Source);
+        const double r = Balance::kLightRadius / 4;
+        QRadialGradient g(QPointF(w / 2.0, h / 2.0), r * 1.25);
+        g.setColorAt(0, QColor(6, 2, 14, 0));
+        g.setColorAt(0.68, QColor(6, 2, 14, 0));
+        g.setColorAt(0.85, QColor(6, 2, 14, 120));
+        g.setColorAt(1, QColor(6, 2, 14, 215));
+        p.setBrush(g);
+        p.setPen(Qt::NoPen);
+        p.drawEllipse(QPointF(w / 2.0, h / 2.0), r * 1.25, r * 1.25);
+        p.end();
+        m_darkItem = m_scene.addPixmap(QPixmap::fromImage(dark));
+        m_darkItem->setTransformationMode(Qt::SmoothTransformation);
+        m_darkItem->setScale(4);
+        m_darkItem->setZValue(20);
+        m_darkItem->setVisible(false);
+    }
     m_difficulty = difficultyFromKey(QSettings().value("difficulty").toString());
     loadBindings();
     {
@@ -208,7 +236,15 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth + m_upgrades.extraHealth(),
                                                     mode.invulnTime), 10);
     m_player->setShip(ship);
-    m_spawner = std::make_unique<Spawner>(seed, mode);
+    const LevelInfo &info = levelInfo(m_level);
+    m_spawner = std::make_unique<Spawner>(seed, mode, info.mechanics);
+    m_wind = info.mechanics & MechWind ? std::make_unique<Wind>(seed ^ 0x77e1u, Balance::kWindPush) : nullptr;
+    m_heat = info.mechanics & MechHeat ? std::make_unique<Heat>() : nullptr;
+    m_meteors = info.mechanics & MechMeteor ? std::make_unique<MeteorRain>(seed ^ 0x3c3cu, mode.spawnInterval) : nullptr;
+    m_dark = info.mechanics & MechDark;
+    m_darkItem->setVisible(m_dark);
+    m_windFx = 0;
+    m_shieldPopupCooldown = 0;
     m_combat = std::make_unique<Combat>(seed ^ 0x9e3779b9u, mode);
     const LevelInfo &level = levelInfo(m_level);
     DifficultySettings fightMode = mode;
@@ -395,7 +431,9 @@ void Game::tickPlaying(double dt)
             e->syncSprite();
         m_world.sweep();
     } else {
+        runHazards(dt);
         m_world.update(dt, Frame{m_input, m_player->center()});
+        runEnemies();
         fire();
         fireNuke();
         const bool waves = m_fight->stage() == BossFight::Stage::Waves;
@@ -417,13 +455,14 @@ void Game::tickPlaying(double dt)
         const Score before = m_score;
         const CombatEvents ev = m_combat->resolve(m_world, *m_player, m_score);
         if (m_player->health() < healthBefore)   // for "lost to ..." on the end screen
-            m_lastHurtBy = m_score.hurtByOrbs > before.hurtByOrbs         ? "a boss orb"
+            m_lastHurtBy = m_score.hurtByOrbs > before.hurtByOrbs         ? (m_boss ? "a boss orb" : "an orb of another colour")
                          : m_score.hurtByEnemies > before.hurtByEnemies   ? "an enemy that touched you"
                                                                           : "an enemy that reached the ground";
         m_fight->addKills(m_score.kills - m_lastKills);
         m_fight->addAbsorbs(ev.absorbed * m_upgrades.absorbFactor());
         m_lastKills = m_score.kills;
         react(ev);
+        splitEnemies(ev);
         dropPowerUp(ev);
         if (!m_tutorial.active() && m_score.kills >= Upgrades::killsFor(m_nextUpgrade)
             && stage != BossFight::Stage::Won && stage != BossFight::Stage::Lost && m_player->health() > 0) {
@@ -511,18 +550,151 @@ void Game::spawnEnemies(double dt)
     double speed = levelMode().enemySpeed;
     if (m_endless)
         speed *= 1.0 + qMin(Balance::kEndlessMaxSpeedUp, m_endlessTime / Balance::kEndlessRampTime);
-    for (auto s : m_spawner->update(dt)) {
-        if (m_tutorial.active()) {
+    std::vector<Spawner::Spawn> spawns = m_spawner->update(dt);
+    if (m_tutorial.active()) {
+        std::vector<Spawner::Spawn> kept;
+        for (auto s : spawns) {
             // One kind at a time, and only a couple on screen.
-            s.kind = m_tutorial.kind();
+            s = Spawner::Spawn{m_tutorial.kind(), s.x, s.random01};
+            s.color = s.second = counterOf(s.kind);
             int alive = 0;
             for (Enemy *e : m_world.all<Enemy>())
                 alive += e->kind() == s.kind;
-            if (alive >= 2)
-                continue;
+            if (alive < 2)
+                kept.push_back(s);
         }
-        const double half = Balance::enemy(s.kind).size.height() / 2;
-        m_world.add(std::make_unique<Enemy>(s.kind, QPointF(s.x, -half), makePattern(s.kind, s.random01, speed)), 8);
+        spawns = kept;
+    }
+    spawnBatch(spawns, speed);
+}
+
+void Game::spawnBatch(const std::vector<Spawner::Spawn> &spawns, double speed)
+{
+    QHash<int, Enemy *> generators;
+    for (const auto &s : spawns) {
+        const EnemySpec spec{s.kind, s.trait, s.color, s.second};
+        const double half = s.trait == Trait::Plain ? Balance::enemy(s.kind).size.height() / 2
+                                                    : Balance::traitStats(s.trait, s.kind).size / 2;
+        Enemy *e = m_world.add(makeEnemy(spec, QPointF(s.x, -half - s.dy), s.random01, speed), 8);
+        if (s.trait == Trait::Generator)
+            generators.insert(s.group, e);
+        if (s.trait == Trait::Escort) {
+            if (Enemy *g = generators.value(s.group)) {
+                e->setGuard(g->serial(), g->color());
+                e->setShielded(true);
+            }
+        }
+    }
+}
+
+void Game::runEnemies()
+{
+    QSet<quint64> alive;
+    for (Enemy *e : m_world.all<Enemy>())
+        alive.insert(e->serial());
+    for (Enemy *e : m_world.all<Enemy>()) {
+        // Shooters: a glow, then an orb of their colour.
+        if (e->startedWindupThisFrame()) {
+            Particle::Spec spec;
+            spec.color = shipColor(e->color());
+            spec.size = 34;
+            spec.endScale = 2.6;
+            spec.lifetime = Balance::kShooterWindup;
+            spec.drag = 0;
+            m_world.add(std::make_unique<Particle>(e->center() + QPointF(0, e->size().height() * 0.3), QPointF(), spec), 12);
+        }
+        for (const auto &s : e->takeShots())
+            m_world.add(std::make_unique<EnemyShot>(s.from, s.velocity, s.color), m_dark ? 21 : 11);
+        // Escorts: shielded while their generator lives.
+        if (e->guard() != 0)
+            e->setShielded(alive.contains(e->guard()));
+        // Darkness: the colour shows only inside the light.
+        e->setHidden(m_dark && !inLight(e->center(), m_player->center(), Balance::kLightRadius));
+    }
+}
+
+void Game::splitEnemies(const CombatEvents &ev)
+{
+    const double speed = levelMode().enemySpeed;
+    for (const auto &s : ev.splits) {
+        for (int side : {-1, 1}) {
+            const EnemySpec spec{EnemyKind::Small, Trait::Spawnling, s.color, s.color};
+            const QPointF at(qBound(80.0, s.at.x() + side * 50, Balance::kSceneWidth - 80), s.at.y());
+            m_world.add(makeEnemy(spec, at, side < 0 ? 0.2 : 0.8, speed), 8);
+        }
+        m_combat->ring(m_world, s.at, shipColor(s.color), 100, 2.4, 0.3);
+    }
+}
+
+void Game::runHazards(double dt)
+{
+    const bool live = m_fight->stage() != BossFight::Stage::Won;
+    // Wind: arrows first, then a gust that pushes you (and the snow / ash).
+    if (m_wind) {
+        m_wind->update(dt);
+        m_player->setPush(QPointF(live ? m_wind->push() : 0, 0));
+        m_windFx -= dt;
+        if (m_windFx <= 0) {
+            auto *rng = QRandomGenerator::global();
+            const int dir = m_wind->direction();
+            if (m_wind->phase() == Wind::Phase::Warning) {
+                m_windFx = 0.3;
+                const double x = dir > 0 ? 160 : Balance::kSceneWidth - 160;
+                m_world.add(std::make_unique<FloatingText>(QPointF(x, Balance::kPlayerAreaTop - 60 + rng->bounded(200)),
+                                                           dir > 0 ? QString(">>>") : QString("<<<"),
+                                                           QColor(220, 240, 255), 56), 13);
+            } else if (m_wind->phase() == Wind::Phase::Gust) {
+                m_windFx = 0.02 + 0.08 * (1.0 - qAbs(m_wind->push()) / Balance::kWindPush);
+                Particle::Spec spec;
+                spec.color = QColor(235, 245, 255);
+                spec.size = 10 + rng->bounded(10);
+                spec.endScale = 0.6;
+                spec.lifetime = 1.2;
+                spec.drag = 0;
+                const double x = dir > 0 ? -20 : Balance::kSceneWidth + 20;
+                m_world.add(std::make_unique<Particle>(QPointF(x, 80 + rng->bounded(1000)),
+                                                       QPointF(dir * (1300 + rng->bounded(500)), 60 + rng->bounded(80)), spec), 12);
+            } else {
+                m_windFx = 0.1;
+            }
+        }
+    } else {
+        m_player->setPush({});
+    }
+    // Overheat: the gun of each character heats while it fires.
+    if (m_heat) {
+        const ShipType ship = m_player->ship();
+        m_heat->update(dt, ship, m_input.held(Action::Fire));
+        m_player->setFireLocked(m_heat->overheated(ship));
+        if (m_heat->overheatedThisFrame()) {
+            Sound::play(Sfx::Ricochet);
+            m_world.add(std::make_unique<FloatingText>(m_player->center() - QPointF(0, 110), QString("OVERHEATED"),
+                                                       QColor(255, 90, 70), 44), 13);
+            m_combat->burst(m_world, m_player->muzzle(), QColor(255, 120, 60), 10, 300, 14);
+        }
+    } else {
+        m_player->setFireLocked(false);
+    }
+    // Meteors: a mark on the ground in the rock's colour, then the rock.
+    if (m_meteors && live) {
+        for (const auto &m : m_meteors->update(dt)) {
+            const double fall = (Balance::kSceneHeight - 120 + 60) / Balance::kMeteorSpeed;
+            Particle::Spec mark;
+            mark.color = shipColor(m.color);
+            mark.size = 70;
+            mark.endScale = 2.4;
+            mark.lifetime = fall;
+            mark.drag = 0;
+            mark.ring = true;
+            m_world.add(std::make_unique<Particle>(QPointF(m.x, Balance::kSceneHeight - 90), QPointF(), mark), 6);
+            Particle::Spec glow = mark;
+            glow.ring = false;
+            glow.size = 90;
+            glow.endScale = 1.6;
+            m_world.add(std::make_unique<Particle>(QPointF(m.x, Balance::kSceneHeight - 90), QPointF(), glow), 6);
+            m_world.add(std::make_unique<EnemyShot>(QPointF(m.x, -60), QPointF(0, Balance::kMeteorSpeed), m.color, true),
+                        m_dark ? 21 : 11);
+        }
     }
 }
 
@@ -622,7 +794,11 @@ void Game::driveBot(double dt)
     s.playerSpeed = Balance::ship(m_player->ship()).speed;
     s.playerRadius = m_player->hitbox().width() / 2;
     for (Enemy *e : m_world.all<Enemy>())
-        s.enemies.push_back({e->center(), e->velocity(), e->kind(), e->size().width() * 0.35, e->serial()});
+        s.enemies.push_back({e->center(), e->velocity(), e->kind(), e->size().width() * 0.35, e->serial(),
+                             e->hidden() && !e->windingUp() ? -1 : int(e->color()), e->shielded()});
+    if (m_heat)
+        for (int i = 0; i < 3; ++i)
+            s.overheated[i] = m_heat->overheated(ShipType(i));
     for (EnemyShot *o : m_world.all<EnemyShot>())
         s.orbs.push_back({o->center(), o->velocity(), EnemyKind::Boss, o->size().width() * 0.35, 0, int(o->color())});
     if (m_boss && !m_boss->isDead() && !m_boss->entering())

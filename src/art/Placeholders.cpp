@@ -361,6 +361,186 @@ QPixmap wardenEnemy()
     });
 }
 
+// ---- Mechanic enemies: greys, 32x32 at 8x, tinted at run time -------------
+// Pure greys take the enemy's colour (Art::tinted); anything else (eyes,
+// lenses) stays as drawn.
+
+QColor grey(int v) { return QColor(v, v, v); }
+const QColor kEyeWhite(255, 250, 236), kLens(255, 70, 60), kPupil(30, 20, 40);
+
+// A wasp-like dart: flies in formation.
+QPixmap swarmer()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        oval(p, 2, 6, 12, 9, grey(225));  oval(p, 18, 6, 12, 9, grey(225));      // wings
+        oval(p, 4, 8, 8, 5, grey(250));   oval(p, 20, 8, 8, 5, grey(250));
+        oval(p, 10, 5, 12, 20, grey(150));                                     // body
+        oval(p, 11, 6, 7, 10, grey(200));
+        px(p, 10, 15, 21, 16, grey(80)); px(p, 11, 19, 20, 20, grey(80));      // stripes
+        poly(p, {{14, 24}, {18, 24}, {16, 30}}, grey(90));                    // stinger
+        px(p, 12, 9, 14, 11, kLens); px(p, 18, 9, 20, 11, kLens);             // eyes
+        px(p, 12, 9, 12, 9, kEyeWhite); px(p, 18, 9, 18, 9, kEyeWhite);
+    });
+}
+
+// A faceted crystal: the colour shifts inside it.
+QPixmap shifter()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        poly(p, {{16, 1}, {29, 15}, {16, 30}, {3, 15}}, grey(140));
+        poly(p, {{16, 1}, {3, 15}, {16, 15}}, grey(225));
+        poly(p, {{16, 1}, {29, 15}, {16, 15}}, grey(180));
+        poly(p, {{3, 15}, {16, 30}, {16, 15}}, grey(120));
+        poly(p, {{16, 6}, {24, 15}, {16, 24}, {8, 15}}, grey(205));           // inner facet
+        poly(p, {{16, 9}, {21, 15}, {16, 21}, {11, 15}}, grey(250));
+        oval(p, 13, 12, 6, 6, kPupil);                                         // a pupil, watching
+        px(p, 14, 13, 15, 14, kEyeWhite);
+        px(p, 8, 9, 9, 10, Qt::white);
+    });
+}
+
+// A gun drone: a lens that glows before it fires.
+QPixmap shooter()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        poly(p, {{1, 12}, {8, 9}, {8, 18}}, grey(110));                       // fins
+        poly(p, {{31, 12}, {24, 9}, {24, 18}}, grey(110));
+        oval(p, 6, 4, 20, 20, grey(150));                                     // hull
+        oval(p, 8, 5, 14, 10, grey(210));
+        px(p, 10, 6, 12, 7, grey(250));
+        px(p, 13, 21, 18, 29, grey(90));  px(p, 14, 21, 15, 29, grey(130));   // barrel, pointing down
+        px(p, 12, 28, 19, 30, grey(70));
+        oval(p, 11, 10, 10, 10, QColor(40, 24, 40));                           // lens
+        oval(p, 13, 12, 6, 6, kLens);
+        px(p, 14, 13, 14, 13, kEyeWhite);
+    });
+}
+
+// The shell of an armoured enemy: heavy plates around a window for the core.
+QPixmap armorShell()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        poly(p, {{6, 4}, {2, 0}, {9, 3}}, grey(230));                         // horns
+        poly(p, {{26, 4}, {30, 0}, {23, 3}}, grey(230));
+        p.setBrush(grey(140));
+        p.drawRoundedRect(QRect(2, 3, 28, 27), 9, 9);
+        p.setBrush(grey(185));
+        p.drawRoundedRect(QRect(4, 4, 24, 9), 4, 4);                           // top plate, lit
+        px(p, 6, 5, 9, 6, grey(245));
+        px(p, 2, 16, 4, 18, grey(90)); px(p, 27, 16, 29, 18, grey(90));        // side plates
+        for (QPoint r : {QPoint(5, 22), QPoint(25, 22), QPoint(5, 11), QPoint(25, 11), QPoint(15, 27)})
+            px(p, r.x(), r.y(), r.x() + 1, r.y() + 1, grey(95));               // rivets
+        oval(p, 8, 9, 16, 16, grey(90));                                       // the rim of the window
+        p.setCompositionMode(QPainter::CompositionMode_Clear);
+        oval(p, 10, 11, 12, 12, Qt::transparent);                               // the window itself
+    });
+}
+
+// The core of an armoured enemy: a glowing heart with eyes.
+QPixmap armorCore()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        oval(p, 4, 4, 24, 24, grey(150));
+        oval(p, 6, 5, 16, 14, grey(205));
+        px(p, 9, 7, 11, 8, grey(250));
+        oval(p, 9, 12, 6, 6, kEyeWhite); oval(p, 17, 12, 6, 6, kEyeWhite);
+        px(p, 11, 14, 12, 15, kPupil); px(p, 19, 14, 20, 15, kPupil);
+        px(p, 12, 21, 19, 22, grey(80));                                       // a grim mouth
+    });
+}
+
+// A blob about to split: two lobes, a seam, two pairs of eyes.
+QPixmap splitter()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        oval(p, 1, 6, 18, 21, grey(150));
+        oval(p, 13, 6, 18, 21, grey(150));
+        oval(p, 3, 7, 11, 9, grey(205));  oval(p, 16, 7, 11, 9, grey(205));
+        px(p, 5, 8, 6, 9, grey(250));     px(p, 18, 8, 19, 9, grey(250));
+        px(p, 15, 9, 16, 25, grey(80));                                        // the seam
+        for (int x : {5, 10, 19, 24}) {
+            px(p, x, 15, x + 2, 17, kEyeWhite);
+            px(p, x + 1, 16, x + 1, 16, kPupil);
+        }
+        px(p, 4, 26, 6, 28, grey(110)); px(p, 25, 26, 27, 28, grey(110));      // feet
+    });
+}
+
+// What a splitter bursts into: small, quick, with legs.
+QPixmap spawnling()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        for (int i = 0; i < 3; ++i) {                                          // legs
+            px(p, 3, 14 + i * 4, 8, 15 + i * 4, grey(90));
+            px(p, 24, 14 + i * 4, 29, 15 + i * 4, grey(90));
+        }
+        oval(p, 6, 7, 20, 19, grey(150));
+        oval(p, 8, 8, 13, 9, grey(210));
+        px(p, 10, 9, 11, 10, grey(250));
+        oval(p, 10, 14, 5, 5, kEyeWhite); oval(p, 17, 14, 5, 5, kEyeWhite);
+        px(p, 12, 16, 12, 16, kPupil); px(p, 19, 16, 19, 16, kPupil);
+    });
+}
+
+// A shield generator: a pylon with an orb on top.
+QPixmap generator()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        poly(p, {{8, 30}, {24, 30}, {20, 22}, {12, 22}}, grey(100));            // base
+        px(p, 13, 12, 18, 22, grey(150));  px(p, 13, 12, 14, 22, grey(200));   // column
+        px(p, 10, 16, 21, 17, grey(110));
+        oval(p, 8, 1, 16, 14, grey(170));                                      // orb
+        oval(p, 10, 2, 10, 8, grey(230));
+        px(p, 12, 3, 13, 4, Qt::white);
+        oval(p, 13, 6, 6, 6, QColor(255, 255, 220));                            // the light inside
+        px(p, 3, 7, 6, 8, grey(200)); px(p, 25, 7, 28, 8, grey(200));          // sparks
+        px(p, 1, 10, 3, 10, grey(200)); px(p, 28, 10, 30, 10, grey(200));
+    });
+}
+
+// An escort drone: a chevron with one eye.
+QPixmap escort()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        poly(p, {{16, 28}, {2, 8}, {9, 4}, {16, 12}, {23, 4}, {30, 8}}, grey(150));
+        poly(p, {{16, 12}, {9, 4}, {2, 8}, {6, 10}}, grey(210));
+        poly(p, {{16, 28}, {30, 8}, {26, 10}, {16, 22}}, grey(110));
+        oval(p, 12, 12, 9, 9, QColor(40, 24, 40));
+        oval(p, 14, 14, 5, 5, kEyeWhite);
+        px(p, 15, 15, 16, 16, kPupil);
+    });
+}
+
+// A ghost of the Void.
+QPixmap phantom()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        p.setBrush(grey(150));
+        p.drawRoundedRect(QRect(5, 2, 22, 26), 10, 10);
+        for (int i = 0; i < 4; ++i)                                             // the ragged hem
+            poly(p, {{5 + i * 6, 24}, {8 + i * 6, 31}, {11 + i * 6, 24}}, grey(150));
+        oval(p, 7, 3, 12, 12, grey(205));
+        px(p, 9, 5, 10, 6, grey(250));
+        oval(p, 9, 10, 6, 8, kPupil); oval(p, 18, 10, 6, 8, kPupil);            // hollow eyes
+        px(p, 11, 13, 12, 14, kEyeWhite); px(p, 20, 13, 21, 14, kEyeWhite);
+        oval(p, 13, 20, 6, 4, kPupil);                                           // mouth
+    });
+}
+
+// A falling rock with a glowing core in a character's colour, flames above.
+QPixmap meteor(const QColor &c)
+{
+    return pixelArt(24, 4, [&c](QPainter &p) {
+        poly(p, {{8, 10}, {5, 0}, {11, 6}, {12, 0}, {14, 7}, {19, 1}, {16, 10}}, c.lighter(130));   // flames
+        poly(p, {{9, 11}, {8, 4}, {12, 8}, {15, 4}, {15, 11}}, QColor(255, 240, 200));
+        oval(p, 4, 8, 16, 15, QColor(96, 70, 62));                               // rock
+        oval(p, 5, 9, 9, 7, QColor(140, 108, 92));
+        oval(p, 9, 13, 8, 7, c);                                                 // core
+        px(p, 11, 15, 12, 16, Qt::white);
+        px(p, 5, 18, 7, 19, QColor(70, 50, 46));
+    });
+}
+
 // ---- Power-ups: a gem with an icon, 16x16 at 6x ------------------------
 
 QPixmap powerUp(const QColor &c, const std::function<void(QPainter &)> &icon)
@@ -599,7 +779,9 @@ QStringList names()
             "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
             "small", "medium", "big", "nemesis",
             "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "warden",
-            "power_shield", "power_rapid", "power_heal", "power_nuke"};
+            "power_shield", "power_rapid", "power_heal", "power_nuke",
+            "swarmer", "shifter", "shooter", "armor", "armor_core", "splitter", "spawnling", "generator", "escort",
+            "phantom", "meteor_speeder", "meteor_bomber", "meteor_destroyer"};
 }
 
 QPixmap draw(const QString &name)
@@ -637,6 +819,19 @@ QPixmap draw(const QString &name)
     if (name == "power_rapid")     return powerRapid();
     if (name == "power_heal")      return powerHeal();
     if (name == "power_nuke")      return powerNuke();
+    if (name == "swarmer")         return swarmer();
+    if (name == "shifter")         return shifter();
+    if (name == "shooter")         return shooter();
+    if (name == "armor")           return armorShell();
+    if (name == "armor_core")      return armorCore();
+    if (name == "splitter")        return splitter();
+    if (name == "spawnling")       return spawnling();
+    if (name == "generator")       return generator();
+    if (name == "escort")          return escort();
+    if (name == "phantom")         return phantom();
+    if (name == "meteor_speeder")  return meteor(kSpeeder);
+    if (name == "meteor_bomber")   return meteor(kBomber);
+    if (name == "meteor_destroyer") return meteor(kDestroyer);
     return {};
 }
 

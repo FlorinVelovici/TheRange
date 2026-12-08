@@ -42,6 +42,7 @@ add_library(therange_core STATIC
     src/movement/MovementPattern.h src/movement/MovementPattern.cpp
     src/systems/Rules.h
     src/systems/Spawner.h   src/systems/Spawner.cpp
+    src/systems/Hazards.h   src/systems/Hazards.cpp
     src/systems/Combat.h    src/systems/Combat.cpp
     src/ui/Hud.h            src/ui/Hud.cpp
     src/systems/BossFight.h src/systems/BossFight.cpp
@@ -112,7 +113,7 @@ qt_add_executable(therange_balance tools/balance.cpp)
 target_link_libraries(therange_balance PRIVATE therange_core)
 
 enable_testing()
-foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu test_juice test_extras test_levels)
+foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu test_juice test_extras test_levels test_mechanics)
     qt_add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE therange_core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})

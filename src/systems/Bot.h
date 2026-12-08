@@ -20,11 +20,15 @@ public:
         ShipType ship;
         double playerSpeed;
         double playerRadius = 50;   // half the hitbox width
-        struct Thing { QPointF at; QPointF velocity; EnemyKind kind; double radius; quint64 id = 0; int color = -1; };
+        // color: the character that kills (enemy) or absorbs (orb) it;
+        // -1 if it can't be seen (darkness). A shielded escort can't be hurt yet.
+        struct Thing { QPointF at; QPointF velocity; EnemyKind kind; double radius; quint64 id = 0; int color = -1;
+                       bool shielded = false; };
         std::vector<Thing> enemies;
         std::vector<Thing> orbs;
         std::optional<QPointF> boss;
         int nukes = 0;
+        bool overheated[3] = {false, false, false};   // guns that can't fire now
     };
 
     Bot(quint32 seed, double skill) : m_rng(seed), m_skill(skill) {}
@@ -42,6 +46,7 @@ private:
     double m_wrongTimer = 0;      // a wrong pick is noticed after this
     QPointF m_target;
     std::optional<ShipType> m_wantShip;
+    std::optional<ShipType> m_absorb;   // an orb it must soak
     EnemyKind m_targetKind = EnemyKind::Small;
     double m_goalX = 960;         // where it is walking to
     QPointF m_lastBoss;

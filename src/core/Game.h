@@ -25,6 +25,7 @@
 #include "ui/LevelSelect.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
+#include "systems/Hazards.h"
 
 class Boss;
 class Player;
@@ -33,6 +34,8 @@ class QGraphicsEllipseItem;
 class Hud;
 class Overlay;
 class QGraphicsSimpleTextItem;
+class QGraphicsPixmapItem;
+class Enemy;
 
 // The window and the game loop: one timer drives everything at ~60 FPS,
 // instead of one QTimer per object like the original.
@@ -116,6 +119,11 @@ private:
     QString modeLabel() const;
     void driveBot(double dt);
     void spawnEnemies(double dt);
+    // Creates the enemies of one batch of spawns (escorts find their generator).
+    void spawnBatch(const std::vector<Spawner::Spawn> &spawns, double speed);
+    void runEnemies();          // shooters fire, escorts are shielded, darkness hides colours
+    void runHazards(double dt); // wind, overheating, meteors
+    void splitEnemies(const CombatEvents &ev);
     void spawnBoss();
     void runBoss();
     void fireNuke();
@@ -227,6 +235,15 @@ private:
     double m_levelTime = 0;
     bool m_endless = false;         // after a victory: waves until you fall
     double m_endlessTime = 0;
+
+    // Level mechanics that are not enemies (null when the level has none).
+    std::unique_ptr<Wind> m_wind;
+    std::unique_ptr<Heat> m_heat;
+    std::unique_ptr<MeteorRain> m_meteors;
+    bool m_dark = false;
+    QGraphicsPixmapItem *m_darkItem = nullptr;
+    double m_windFx = 0;          // time to the next wind streak / arrow
+    double m_shieldPopupCooldown = 0;
 
     QGraphicsSimpleTextItem *m_debug = nullptr;   // F3: FPS and counters
     double m_fpsAccum = 0;

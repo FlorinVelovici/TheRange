@@ -85,7 +85,16 @@ void Game::react(const CombatEvents &ev)
         m_killsOffset += ev.kills;
     }
     // Wrong character: say which one would have worked, right where it happened.
-    if (!ev.wrongShots.empty()) {
+    m_shieldPopupCooldown = qMax(0.0, m_shieldPopupCooldown - 1.0 / 60);
+    if (!ev.wrongShots.empty() && ev.wrongShots.front().shielded) {
+        // An escort: no use switching, its generator has to go first.
+        const auto &w = ev.wrongShots.front();
+        if (m_shieldPopupCooldown <= 0) {
+            m_shieldPopupCooldown = 0.9;
+            m_world.add(std::make_unique<FloatingText>(w.at - QPointF(0, 40), QString("SHIELDED: hit its pylon"),
+                                                       shipColor(w.needed), 36), 13);
+        }
+    } else if (!ev.wrongShots.empty()) {
         const auto &w = ev.wrongShots.front();
         m_hintShip = w.needed;
         m_hintTime = Balance::kWrongHintTime;
@@ -260,6 +269,19 @@ void Game::updateOverlay(double dt)
     if (m_player && m_player->rapidLeft() > 0)
         powers << QString("RAPID %1s").arg(qCeil(m_player->rapidLeft()));
     m_hud->powers(powers.join("   "));
+    if (m_heat && m_player) {
+        const double heat[3] = {m_heat->level(ShipType::Speeder), m_heat->level(ShipType::Bomber),
+                                m_heat->level(ShipType::Destroyer)};
+        const bool locked[3] = {m_heat->overheated(ShipType::Speeder), m_heat->overheated(ShipType::Bomber),
+                                m_heat->overheated(ShipType::Destroyer)};
+        m_hud->heat(true, heat, locked, int(m_player->ship()));
+    } else {
+        const double none[3] = {0, 0, 0};
+        const bool cool[3] = {false, false, false};
+        m_hud->heat(false, none, cool, 0);
+    }
+    if (m_dark && m_player)
+        m_darkItem->setPos(m_player->center() - QPointF(Balance::kSceneWidth, Balance::kSceneHeight));
     m_wrongPopupCooldown = qMax(0.0, m_wrongPopupCooldown - dt);
     m_hintTime = qMax(0.0, m_hintTime - dt);
     if (m_hintTime > 0 && m_player && m_player->ship() != m_hintShip)

@@ -274,7 +274,8 @@ void Hud::update(const Player &player, const Score &score)
         m_ship->setText(QString(shipName(player.ship())).toUpper());
         m_ship->setBrush(c.lighter(120));
         const EnemyKind target = targetOf(player.ship());
-        m_target->setText(QString("destroys %1 enemies").arg(QString(enemyName(target)).toLower()));
+        static const char *const kColours[] = {"cyan", "magenta", "orange"};
+        m_target->setText(QString("destroys %1 enemies").arg(kColours[int(player.ship())]));
         const QString art = Balance::enemy(target).sprite;
         m_targetIcon->setPixmap(Art::get(art).pixmap.scaled(72, 72, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }

@@ -37,6 +37,9 @@ public:
     void setCooldownFactor(double f) { m_cooldownFactor = f; }
     void setSpeedFactor(double f) { m_speedFactor = f; }
     void addMaxHealth(int n) { m_maxHealth += n; m_health += n; }
+    // Hazards: wind pushes (px/s), an overheated gun can't fire.
+    void setPush(QPointF velocity) { m_push = velocity; }
+    void setFireLocked(bool on) { m_fireLocked = on; }
 
     // Power-ups. The shield takes the next hit instead of you (not escapes).
     void giveShield(double seconds) { m_shield = seconds; }
@@ -64,4 +67,6 @@ private:
     double m_cooldownFactor = 1.0;
     double m_speedFactor = 1.0;
     bool m_shieldBroke = false;
+    QPointF m_push;
+    bool m_fireLocked = false;
 };

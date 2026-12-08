@@ -33,6 +33,17 @@ QPixmap outlined(const QString &name, const QColor &color, QSize size);
 // The same image as a flat white shape: the flash when something is hit. Cached.
 QPixmap whiteOf(const QPixmap &pixmap);
 
+// Mechanic enemies are drawn in greys and take any colour: the greys become
+// shades of `color`, with an outline in it and (colour-blind mode) the
+// symbol of `group` (0..2, the character; -1 none). Cached.
+QPixmap tinted(const QString &name, const QColor &color, QSize size, int group);
+// An armoured enemy: the shell in one colour, the core showing through in another.
+QPixmap armored(const QColor &shell, const QColor &core, int shellGroup, int coreGroup, QSize size);
+// A bubble over the sprite: shots bounce off (escorts). Cached.
+QPixmap shielded(const QPixmap &pixmap);
+// Darkness: only the shape, in grey, no colour. Cached.
+QPixmap silhouette(const QString &name, QSize size);
+
 // Draws every placeholder into dir as PNG (for previewing the art).
 bool dumpPlaceholders(const QString &dir);
 

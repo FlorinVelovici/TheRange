@@ -38,6 +38,10 @@ void Bot::drive(Input &input, const Seen &s, double dt)
             const auto &e = s.enemies[i];
             if (e.at.y() < 0 || e.at.y() > s.player.y() - 160)
                 continue;
+            // Not yet: it is shielded, or the gun for it is too hot. One whose
+            // colour is unknown (darkness) is walked under to see it.
+            if (e.shielded || (e.color >= 0 && s.overheated[e.color]))
+                continue;
             if (e.id == m_targetId)
                 current = i;
             const double score = e.at.y() - 0.3 * qAbs(e.at.x() - s.player.x());
@@ -53,17 +57,22 @@ void Bot::drive(Input &input, const Seen &s, double dt)
         if (m_targetIndex >= 0) {
             const auto &e = s.enemies[m_targetIndex];
             // A human sometimes picks the wrong character for a new target.
-            if (e.id != m_targetId) {
+            if (e.color < 0) {
+                m_targetId = 0;   // decide once its colour shows
+                m_wantShip.reset();
+            } else if (e.id != m_targetId) {
                 m_targetId = e.id;
                 m_targetKind = e.kind;
-                m_wantShip = counterOf(e.kind);
+                m_wantShip = ShipType(e.color);
                 m_wrongTimer = 0;
                 if (m_rng.generateDouble() > m_skill * 1.05) {
                     m_wantShip = ShipType((int(*m_wantShip) + 1) % kShipTypeCount);
                     m_wrongTimer = 0.25 + (1.0 - m_skill) * 0.6;   // until the ricochet is noticed
                 }
             } else if (m_wrongTimer > 0 && (m_wrongTimer -= reaction) <= 0) {
-                m_wantShip = counterOf(e.kind);
+                m_wantShip = ShipType(e.color);
+            } else if (m_wrongTimer <= 0) {
+                m_wantShip = ShipType(e.color);   // it may have changed colour (shifter, broken shell)
             }
             // Lead the shot a little.
             const double t = qMax(0.0, (s.player.y() - e.at.y()) / 1000.0);
@@ -83,7 +92,7 @@ void Bot::drive(Input &input, const Seen &s, double dt)
         // Danger of standing at x, for things on a collision course in the
         // next moments (moving there takes time, so it is simulated).
         auto canStand = [&](const Seen::Thing &e) {
-            return canDamage(s.ship, e.kind) && qAbs(e.at.x() - s.player.x()) < 40
+            return e.color == int(s.ship) && !e.shielded && qAbs(e.at.x() - s.player.x()) < 40
                    && s.player.y() - e.at.y() > 260;
         };
         const double horizon = 0.5 + 0.4 * m_skill;
@@ -123,6 +132,27 @@ void Bot::drive(Input &input, const Seen &s, double dt)
             }
         }
         m_goalX = qAbs(bestX - want) < 40 ? want : bestX;
+
+        // Orbs it can't get away from (a wall, a beam, a ring): become the
+        // colour of the first one that would hit, and soak it.
+        m_absorb.reset();
+        if (danger(bestX) > 0.4 * m_skill) {
+            double soonest = 1e9;
+            for (const auto &o : s.orbs) {
+                if (o.color < 0 || o.color == int(s.ship))
+                    continue;
+                const QPointF d = s.player - o.at;
+                const double along = QPointF::dotProduct(d, o.velocity);
+                if (along <= 0)
+                    continue;   // moving away
+                const double t = along / qMax(1.0, QPointF::dotProduct(o.velocity, o.velocity));
+                const QPointF miss = o.at + o.velocity * t - s.player;
+                if (qAbs(miss.x()) < o.radius + s.playerRadius + 20 && t < soonest && t < 0.9) {
+                    soonest = t;
+                    m_absorb = ShipType(o.color);
+                }
+            }
+        }
     }
 
     // Movement: go to the safest spot near the target.
@@ -138,7 +168,11 @@ void Bot::drive(Input &input, const Seen &s, double dt)
     if (m_switchHeld) {
         hold(input, input.primaryKey(Action::SwitchShip), false);
         m_switchHeld = false;
-    } else if (m_wantShip && *m_wantShip != s.ship && m_switchCooldown <= 0 && m_targetIndex >= 0) {
+    } else if (m_absorb && *m_absorb != s.ship && m_switchCooldown <= 0) {
+        hold(input, input.primaryKey(Action::SwitchShip), true);   // soak the orb coming
+        m_switchHeld = true;
+        m_switchCooldown = 0.05 + (1.0 - m_skill) * 0.2;
+    } else if (!m_absorb && m_wantShip && *m_wantShip != s.ship && m_switchCooldown <= 0 && m_targetIndex >= 0) {
         hold(input, input.primaryKey(Action::SwitchShip), true);
         m_switchHeld = true;
         m_switchCooldown = 0.05 + (1.0 - m_skill) * 0.2;

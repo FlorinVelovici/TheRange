@@ -12,9 +12,9 @@
 #include "systems/Rules.h"
 
 namespace {
-QColor enemyColor(EnemyKind k)
+QColor enemyColor(const Enemy *e)
 {
-    return k == EnemyKind::Boss ? QColor(230, 40, 70) : shipColor(counterOf(k));
+    return e->kind() == EnemyKind::Boss && e->trait() == Trait::Plain ? QColor(230, 40, 70) : shipColor(e->color());
 }
 } // namespace
 
@@ -59,19 +59,29 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
         for (Enemy *e : enemies) {
             if (e->isDead() || e == p->lastHit() || !p->hitbox().intersects(e->hitbox()))
                 continue;
-            if (canDamage(p->from(), e->kind())) {
+            if (e->canBeHurtBy(p->from())) {
                 if (p->pierce() > 0)
                     p->pierced(e);
                 else
                     p->kill();
-                e->damage(1);
+                const ShipType killedColor = e->color();
+                const Enemy::Hit hit = e->damage(1);
+                if (hit.shellBroken) {   // the core shows: another colour now
+                    ring(world, e->center(), shipColor(killedColor), 120, 2.6, 0.35);
+                    burst(world, e->center(), shipColor(killedColor), 16, 420, 18);
+                    ev.popups.push_back({e->center() + QPointF(0, -60), QString("SHELL BROKEN"),
+                                         shipColor(e->color()).lighter(130)});
+                    ++ev.shellsBroken;
+                }
                 if (e->isDead()) {
-                    const QColor c = enemyColor(e->kind());
+                    const QColor c = shipColor(killedColor);
                     const double big = e->kind() == EnemyKind::Big ? 1.5 : e->kind() == EnemyKind::Medium ? 1.2 : 1.0;
                     burst(world, e->center(), c, int(22 * big), 520 * big, 22);
                     ring(world, e->center(), c, 60 * big, 4.0, 0.3);
                     score.combo.kill();
-                    const int pts = qRound(Balance::enemy(e->kind()).score * m_mode.scoreMultiplier
+                    if (e->trait() == Trait::Splitter)
+                        ev.splits.push_back({e->center(), e->splitColor()});
+                    const int pts = qRound(e->score() * m_mode.scoreMultiplier
                                            * score.combo.multiplier());
                     score.points += pts;
                     ++score.kills;
@@ -81,7 +91,7 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
                     ev.popups.push_back({e->center(), m > 1 ? QString("+%1 x%2").arg(pts).arg(m)
                                                             : QString("+%1").arg(pts),
                                          c.lighter(130)});
-                    if (const int bonus = score.chain.kill(counterOf(e->kind()))) {
+                    if (const int bonus = score.chain.kill(killedColor)) {
                         const int chainPts = qRound(bonus * m_mode.scoreMultiplier * m_chainFactor);
                         score.points += chainPts;
                         ++ev.chains;
@@ -100,7 +110,7 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
                 burst(world, p->center(), QColor(230, 230, 240), 5, 300, 10);
                 ++score.ricochets;
                 ++ev.ricochets;
-                ev.wrongShots.push_back({e->center(), counterOf(e->kind())});
+                ev.wrongShots.push_back({e->center(), e->shielded() ? e->guardColor() : e->color(), e->shielded()});
                 if (!m_forgiving)
                     score.combo.reset();   // wrong character: the combo is gone
             }
@@ -173,7 +183,7 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
                 player.hurt();
                 ++score.hurtByEnemies;
                 e->kill();
-                burst(world, e->center(), enemyColor(e->kind()), 22, 520, 22);
+                burst(world, e->center(), enemyColor(e), 22, 520, 22);
             }
         } else if (e->pos().y() > Balance::kSceneHeight) {
             e->kill();

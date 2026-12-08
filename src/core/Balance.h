@@ -93,6 +93,82 @@ constexpr double kBigDown = 75.0;
 
 constexpr double kHitFlashTime = 0.12;
 
+// ---- Mechanic enemies (core/Level.h) ------------------------------------------
+// A neutral sprite tinted with the enemy's colour; hp and score of its own.
+struct TraitStats {
+    const char *sprite;
+    double size;
+    int hp;      // Armored: the shell's hp, plus 1 for the core
+    int score;
+};
+
+inline TraitStats traitStats(Trait t, EnemyKind kind)
+{
+    switch (t) {
+    case Trait::Plain:     break;
+    case Trait::Swarmer:   return {"swarmer", 78, 1, 10};
+    case Trait::Shifter:   return {"shifter", 112, 1, 20};
+    case Trait::Shooter:   return {"shooter", 128, 2, 30};
+    case Trait::Armored:   return {"armor", 150, 2, 45};
+    case Trait::Splitter:  return {"splitter", 128, 2, 25};
+    case Trait::Spawnling: return {"spawnling", 72, 1, 10};
+    case Trait::Generator: return {"generator", 124, 2, 40};
+    case Trait::Escort:    return {"escort", 104, 1, 20};
+    case Trait::Phantom:   return {"phantom", 104, 1, 20};
+    }
+    const EnemyStats e = enemy(kind);
+    return {e.sprite, e.size.width(), e.hp, e.score};
+}
+
+constexpr double kSwarmDown       = 175.0;
+constexpr double kSwarmSway       = 80.0;
+constexpr double kSwarmHz         = 0.45;
+constexpr int    kSwarmSize       = 5;
+constexpr double kSwarmSpacing    = 92.0;
+constexpr double kShifterDown     = 120.0;
+constexpr double kShifterSway     = 160.0;
+constexpr double kShifterHz       = 0.3;
+constexpr double kShiftMinTime    = 1.8;    // s after it appears
+constexpr double kShiftMaxTime    = 2.6;
+constexpr double kShiftWarn       = 1.0;    // s of blinking the next colour first
+constexpr double kShooterEnter    = 260.0;
+constexpr double kShooterHoverMin = 170.0;  // y where it starts hovering
+constexpr double kShooterHoverMax = 330.0;
+constexpr double kShooterDrift    = 32.0;   // px/s down while hovering
+constexpr double kShooterSway     = 220.0;
+constexpr double kShooterHz       = 0.18;
+constexpr double kShooterFirst    = 1.4;    // s after it starts hovering
+constexpr double kShooterEvery    = 2.6;
+constexpr double kShooterWindup   = 0.55;   // it glows before firing
+constexpr double kShooterOrbSpeed = 380.0;
+constexpr double kArmorDown       = 70.0;
+constexpr double kSplitterDown    = 95.0;
+constexpr double kSplitterSway    = 110.0;
+constexpr double kSplitterHz      = 0.35;
+constexpr double kSpawnlingDown   = 140.0;
+constexpr double kSpawnlingSide   = 220.0;
+constexpr double kGuardDown       = 80.0;   // generator and its escorts move together
+constexpr double kEscortSpacing   = 170.0;
+constexpr double kPhantomDown     = 115.0;
+constexpr double kPhantomSway     = 140.0;
+constexpr double kSpecialChance   = 0.45;   // a spawn is a mechanic enemy (if the level has any)
+
+// ---- Hazards --------------------------------------------------------------------
+constexpr double kWindPush        = 300.0;  // px/s at the peak of a gust
+constexpr double kWindCalmMin     = 3.0;    // s between gusts
+constexpr double kWindCalmMax     = 5.0;
+constexpr double kWindWarn        = 1.3;    // s of arrows before it blows
+constexpr double kWindGust        = 3.5;    // s a gust lasts (rises and falls)
+constexpr double kHeatPerSecond   = 0.32;   // firing all the time fills it in about 3 s
+constexpr double kHeatCool        = 0.30;   // per second, for every gun not firing
+constexpr double kHeatCoolLocked  = 0.45;   // per second, while overheated
+constexpr double kHeatRelease     = 0.35;   // an overheated gun works again below this
+constexpr double kMeteorEveryMin  = 2.4;    // s
+constexpr double kMeteorEveryMax  = 4.0;
+constexpr double kMeteorSpeed     = 520.0;
+constexpr double kLightRadius     = 480.0;  // darkness: colours show within this distance
+constexpr double kRevealY         = 470.0;  // ... and below this line
+
 // ---- Spawning ---------------------------------------------------------------
 constexpr double kFirstSpawn     = 1.0;     // seconds
 constexpr double kSpawnStart     = 1.4;     // seconds between spawns at the start

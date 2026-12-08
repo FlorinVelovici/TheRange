@@ -88,7 +88,7 @@ void Player::update(double dt, const Frame &frame)
 
     const double speed = Balance::ship(m_ship).speed * m_speedFactor;
     const QPointF before = m_pos;
-    m_pos += dir * speed * dt;
+    m_pos += (dir * speed + m_push) * dt;
     clampToArea();
     // Real velocity after clamping: pushing into a wall is not walking.
     m_velocity = dt > 0 ? (m_pos - before) / dt : QPointF();
@@ -98,7 +98,7 @@ void Player::update(double dt, const Frame &frame)
     m_shield = qMax(0.0, m_shield - dt);
     m_rapid = qMax(0.0, m_rapid - dt);
     m_fired = false;
-    if (input.held(Action::Fire) && m_cooldown <= 0) {
+    if (input.held(Action::Fire) && m_cooldown <= 0 && !m_fireLocked) {
         m_fired = true;
         m_cooldown = Balance::weapon(m_ship).cooldown * m_cooldownFactor
                      * (m_rapid > 0 ? PowerUps::kRapidFactor : 1.0);

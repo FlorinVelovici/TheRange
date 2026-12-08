@@ -70,7 +70,41 @@ private:
     QPointF m_diveDir;
 };
 
+// Down at a steady speed, swaying left and right around where it started.
+// Enemies made at the same moment with the same numbers sway together
+// (swarm formations).
+class Sway : public MovementPattern
+{
+public:
+    Sway(double down, double amplitude, double hz, double minX, double maxX, double phase = 0);
+    void step(double dt, QPointF &center, QPointF playerCenter) override;
+    double tilt() const override { return m_tilt; }
+
+private:
+    double m_down, m_amp, m_hz, m_minX, m_maxX, m_phase;
+    bool m_started = false;
+    double m_x0 = 0, m_t = 0, m_tilt = 0;
+};
+
+// Comes in quickly to a height, then drifts down slowly while swaying:
+// gives a shooter time on screen to fire.
+class Hover : public MovementPattern
+{
+public:
+    Hover(double enterSpeed, double hoverY, double drift, double amplitude, double hz, double minX, double maxX);
+    void step(double dt, QPointF &center, QPointF playerCenter) override;
+    double tilt() const override { return m_tilt; }
+    bool hovering() const { return m_hovering; }
+
+private:
+    double m_enter, m_hoverY, m_drift, m_amp, m_hz, m_minX, m_maxX;
+    bool m_hovering = false;
+    double m_x0 = 0, m_t = 0, m_tilt = 0;
+};
+
 // The standard pattern for each kind, with the numbers from Balance.
 // `random01` is a value in [0,1) used to vary timing/direction.
-// `speed` multiplies every speed (the mode's enemySpeed).
-std::unique_ptr<MovementPattern> makePattern(EnemyKind kind, double random01, double speed = 1.0);
+// `speed` multiplies every speed (the mode's enemySpeed). Enemies with a
+// trait have their own movement (see Balance::traitStats).
+std::unique_ptr<MovementPattern> makePattern(EnemyKind kind, double random01, double speed = 1.0,
+                                             Trait trait = Trait::Plain);

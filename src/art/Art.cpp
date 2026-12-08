@@ -33,9 +33,10 @@ bool g_symbols = false;
 int symbolGroup(const QString &name)
 {
     const QString base = name.section('@', 0, 0);
-    if (base == "speeder" || base == "small" || base == "orb_speeder")       return 0;
-    if (base == "bomber" || base == "medium" || base == "orb_bomber")        return 1;
-    if (base == "destroyer" || base == "big" || base == "orb_destroyer")     return 2;
+    // Mechanic enemies take any colour: Art::tinted adds their symbol.
+    if (base == "speeder" || base == "small" || base == "orb_speeder" || base == "meteor_speeder")        return 0;
+    if (base == "bomber" || base == "medium" || base == "orb_bomber" || base == "meteor_bomber")          return 1;
+    if (base == "destroyer" || base == "big" || base == "orb_destroyer" || base == "meteor_destroyer")    return 2;
     return -1;
 }
 
@@ -103,18 +104,12 @@ QPixmap whiteOf(const QPixmap &pixmap)
     return *cache.insert(pixmap.cacheKey(), out);
 }
 
-QPixmap outlined(const QString &name, const QColor &color, QSize size)
+namespace {
+// `sprite` (already scaled to fit inside `size` with room for the outline)
+// on a transparent `size` canvas, standing on the bottom edge, with an
+// outline of `color` around its shape.
+QPixmap withOutline(const QPixmap &sprite, const QColor &color, QSize size, int pad)
 {
-    static QHash<QString, QPixmap> cache;
-    const QString key = QString("%1|%2|%3x%4%5").arg(name).arg(color.rgba()).arg(size.width()).arg(size.height())
-                            .arg(cacheTag());
-    if (auto it = cache.find(key); it != cache.end())
-        return *it;
-
-    const int pad = qMax(4, size.width() / 18);   // outline thickness
-    const QPixmap sprite = get(name).pixmap.scaled(size - QSize(2 * pad, 2 * pad), Qt::KeepAspectRatio,
-                                                   Qt::SmoothTransformation);
-    // The sprite's shape, filled with the colour.
     QPixmap shape(sprite.size());
     shape.fill(Qt::transparent);
     {
@@ -136,7 +131,140 @@ QPixmap outlined(const QString &name, const QColor &color, QSize size)
         }
         p.drawPixmap(at, sprite);
     }
-    return *cache.insert(key, out);
+    return out;
+}
+
+int padFor(QSize size) { return qMax(4, size.width() / 18); }
+
+// Greys become shades of `color`; other pixels (eyes, ink) stay as drawn.
+// Done on the full-size pixel art, before any smooth scaling blends pixels.
+QImage tintImage(const QImage &in, const QColor &color)
+{
+    QImage img = in.convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < img.height(); ++y) {
+        auto *line = reinterpret_cast<QRgb *>(img.scanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb c = line[x];
+            if (qAlpha(c) == 0 || qRed(c) != qGreen(c) || qGreen(c) != qBlue(c))
+                continue;
+            const double l = qRed(c) / 255.0;
+            auto ch = [l](int v) {
+                const double base = v * (0.22 + 1.1 * l);
+                const double toWhite = qMax(0.0, (l - 0.82) / 0.18);   // highlights go white
+                return qBound(0, int(base + (255 - base) * toWhite * 0.85), 255);
+            };
+            line[x] = qRgba(ch(color.red()), ch(color.green()), ch(color.blue()), qAlpha(c));
+        }
+    }
+    return img;
+}
+
+QPixmap symbolAt(const QPixmap &in, int group, bool corner)
+{
+    if (!g_symbols || group < 0)
+        return in;
+    if (corner)
+        return withSymbol(in, group);
+    // A second, smaller badge at the bottom left (the core of an armoured one):
+    // withSymbol draws at the top right of a smaller canvas, moved into place.
+    QPixmap badge(in.size() * 0.7);
+    badge.fill(Qt::transparent);
+    badge = withSymbol(badge, group);
+    QPixmap out = in;
+    QPainter p(&out);
+    p.drawPixmap(QPointF(-badge.width() * 0.62, in.height() - badge.height() * 0.42), badge);
+    return out;
+}
+} // namespace
+
+QPixmap outlined(const QString &name, const QColor &color, QSize size)
+{
+    static QHash<QString, QPixmap> cache;
+    const QString key = QString("%1|%2|%3x%4%5").arg(name).arg(color.rgba()).arg(size.width()).arg(size.height())
+                            .arg(cacheTag());
+    if (auto it = cache.find(key); it != cache.end())
+        return *it;
+
+    const int pad = padFor(size);   // outline thickness
+    const QPixmap sprite = get(name).pixmap.scaled(size - QSize(2 * pad, 2 * pad), Qt::KeepAspectRatio,
+                                                   Qt::SmoothTransformation);
+    return *cache.insert(key, withOutline(sprite, color, size, pad));
+}
+
+QPixmap tinted(const QString &name, const QColor &color, QSize size, int group)
+{
+    static QHash<QString, QPixmap> cache;
+    const QString key = QString("%1|%2|%3x%4|%5%6").arg(name).arg(color.rgba()).arg(size.width()).arg(size.height())
+                            .arg(group).arg(cacheTag());
+    if (auto it = cache.find(key); it != cache.end())
+        return *it;
+    const int pad = padFor(size);
+    const QImage img = tintImage(Placeholders::draw(name).toImage(), color);
+    const QPixmap sprite = QPixmap::fromImage(img).scaled(size - QSize(2 * pad, 2 * pad), Qt::KeepAspectRatio,
+                                                          Qt::SmoothTransformation);
+    return *cache.insert(key, symbolAt(withOutline(sprite, color, size, pad), group, true));
+}
+
+QPixmap armored(const QColor &shell, const QColor &core, int shellGroup, int coreGroup, QSize size)
+{
+    static QHash<QString, QPixmap> cache;
+    const QString key = QString("%1|%2|%3x%4|%5%6%7").arg(shell.rgba()).arg(core.rgba()).arg(size.width())
+                            .arg(size.height()).arg(shellGroup).arg(coreGroup).arg(cacheTag());
+    if (auto it = cache.find(key); it != cache.end())
+        return *it;
+    // The core under the shell, seen through its window.
+    QImage coreImg = tintImage(Placeholders::draw("armor_core").toImage(), core);
+    QImage shellImg = tintImage(Placeholders::draw("armor").toImage(), shell);
+    QImage both(shellImg.size(), QImage::Format_ARGB32);
+    both.fill(Qt::transparent);
+    {
+        QPainter p(&both);
+        const QSize cs = shellImg.size() * 0.62;
+        p.drawImage(QRect(QPoint((both.width() - cs.width()) / 2, (both.height() - cs.height()) / 2 + both.height() / 32), cs),
+                    coreImg);
+        p.drawImage(0, 0, shellImg);
+    }
+    const int pad = padFor(size);
+    const QPixmap sprite = QPixmap::fromImage(both).scaled(size - QSize(2 * pad, 2 * pad), Qt::KeepAspectRatio,
+                                                           Qt::SmoothTransformation);
+    QPixmap out = symbolAt(withOutline(sprite, shell, size, pad), shellGroup, true);
+    return *cache.insert(key, symbolAt(out, coreGroup, false));
+}
+
+QPixmap shielded(const QPixmap &pixmap)
+{
+    static QHash<qint64, QPixmap> cache;
+    if (auto it = cache.find(pixmap.cacheKey()); it != cache.end())
+        return *it;
+    QPixmap out = pixmap;
+    {
+        QPainter p(&out);
+        p.setRenderHint(QPainter::Antialiasing);
+        const double w = out.width(), h = out.height();
+        const QRectF r(w * 0.04, h * 0.04, w * 0.92, h * 0.92);
+        p.setBrush(QColor(200, 235, 255, 70));
+        p.setPen(QPen(QColor(235, 248, 255, 230), qMax(3.0, w / 28)));
+        p.drawEllipse(r);
+        p.setPen(QPen(QColor(255, 255, 255, 200), qMax(2.0, w / 40), Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(r.adjusted(w * 0.12, h * 0.1, -w * 0.12, -h * 0.1), 100 * 16, 60 * 16);   // a glint
+    }
+    return *cache.insert(pixmap.cacheKey(), out);
+}
+
+QPixmap silhouette(const QString &name, QSize size)
+{
+    static QHash<QString, QPixmap> cache;
+    const QString key = QString("%1|%2x%3").arg(name).arg(size.width()).arg(size.height());
+    if (auto it = cache.find(key); it != cache.end())
+        return *it;
+    const int pad = padFor(size);
+    QPixmap sprite = get(name).pixmap.scaled(size - QSize(2 * pad, 2 * pad), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    {
+        QPainter p(&sprite);
+        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        p.fillRect(sprite.rect(), QColor(96, 92, 112));
+    }
+    return *cache.insert(key, withOutline(sprite, QColor(190, 186, 205), size, pad));
 }
 
 bool dumpPlaceholders(const QString &dir)

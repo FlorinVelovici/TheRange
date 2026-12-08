@@ -365,10 +365,18 @@ private slots:
     void laterLevelsAreHarder()
     {
         QCOMPARE(kLevelCount, 25);
-        for (int i = 2; i <= kLevelCount; ++i) {
+        for (int i = 2; i <= kLevelCount; ++i)
             QVERIFY(levelInfo(i).enemySpeed > levelInfo(i - 1).enemySpeed);
-            QVERIFY(levelInfo(i).spawnInterval < levelInfo(i - 1).spawnInterval);
-        }
+        // Spawn rates are tuned per level (mechanics differ), but the ramp
+        // under them makes the last world denser than the first.
+        auto pace = [](int world) {
+            double sum = 0;
+            for (int l = world * 5 - 4; l <= world * 5; ++l)
+                sum += levelInfo(l).spawnInterval;
+            return sum / 5;
+        };
+        QVERIFY(pace(5) < pace(1));
+        QVERIFY(levelInfo(25).spawnInterval < levelInfo(5).spawnInterval);
         QCOMPARE(levelInfo(10).bossVariant, 2);   // the Warden still guards the Frozen Wastes
     }
 
