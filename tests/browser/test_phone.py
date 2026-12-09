@@ -2,7 +2,7 @@
 sharing a score, playing offline. See conftest.py for how to run."""
 import time
 
-from conftest import BOMBER, DESTROYER, ENDED, MENU, PHONES, SHIP, SPEEDER, make_game
+from conftest import BOMBER, DESTROYER, ENDED, MENU, PHONES, PLAYING, SHIP, SPEEDER, make_game
 
 
 def test_menu_opens_in_touch_mode(phone, site_url):
@@ -192,9 +192,11 @@ def test_online_leaderboard(playwright, site_url, name):
     phone.page.keyboard.press("Escape")
     phone.wait(lambda s: s["screen"] == ENDED and any(o["label"] == "Submitted" for o in s["options"]), "Submitted")
     phone.tap_option("Main menu")
-    # The menu's daily line shows today's leader.
-    phone.wait(lambda s: any("top ANA 9000" in o["label"] for o in s["options"]), "the daily leader in the menu")
+    # The challenges show today's leader.
+    phone.tap_option("Challenges")
+    phone.wait(lambda s: any("top ANA 9000" in o["label"] for o in s["options"]), "the daily leader")
     assert hits[:2] == ["visit", "run"], hits
+    phone.tap_option("Back")
     phone.tap_option("Records")
     phone.tap_option("Online leaderboards")
     s = phone.wait(lambda s: "ANA" in s.get("body", ""), "the board from the server")
@@ -237,3 +239,63 @@ def test_install_banner_and_link_card(playwright, site_url):
     phone.page.wait_for_timeout(5000)
     assert not banner.is_visible()
     browser.close()
+
+
+def test_friends_dare(phone, site_url):
+    """A shared daily score is a dare: the link opens on that day's waves,
+    the end screen says who won, and sharing passes a new dare on."""
+    import datetime
+    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    phone.open(site_url, f"test&beat=4321&by=FLO&day={today}")
+    phone.shot("dare_menu")
+    phone.tap_option("FLO dares you: beat 4321")
+    phone.wait(lambda s: s["screen"] == PLAYING and "ship" in s, "the dare to start")
+    phone.page.evaluate("navigator.share = data => { globalThis.shared = data; return Promise.resolve(); }")
+    phone.page.evaluate("globalThis.theRangeCommand = 'lose:100'")
+    s = phone.wait(lambda s: s["screen"] == ENDED, "the end screen")
+    assert "FLO still leads: 4321 to your 100" in s["body"], s["body"]
+    phone.tap_option("Share score")
+    deadline = time.time() + 5
+    while time.time() < deadline and not phone.page.evaluate("globalThis.shared"):
+        time.sleep(0.1)
+    shared = phone.page.evaluate("globalThis.shared")
+    assert shared and shared["url"].endswith(f"?beat=100&day={today}"), shared
+    phone.shot("dare")
+
+
+def test_weekly_challenge_and_streak(phone, site_url):
+    phone.open(site_url)
+    phone.tap_option("Challenges")
+    s = phone.wait(lambda s: any(o["label"].startswith("Weekly: ") for o in s["options"]), "the weekly challenge")
+    assert "until Sunday" in s["body"]
+    phone.shot("challenges")
+    phone.tap_option("Weekly: ")
+    phone.wait(lambda s: s["screen"] == PLAYING and "ship" in s, "the weekly run")
+    phone.page.evaluate("globalThis.theRangeCommand = 'lose:777'")
+    s = phone.wait(lambda s: s["screen"] == ENDED, "the end screen")
+    assert "best this week 777" in s["body"], s["body"]
+    phone.tap_option("Main menu")
+    phone.wait(lambda s: any(o["label"] == "Challenges  (1-day streak)" for o in s["options"]), "the streak in the menu")
+
+
+def test_android_vibrates_and_can_stop(android, site_url):
+    """Android phones buzz when you are hit or die; Settings turns it off.
+    (Safari on the iPhone has no vibration for pages: no option there.)"""
+    android.page.add_init_script("navigator.vibrate = p => { (globalThis.buzzes ||= []).push(p); return true; };")
+    android.start_playing(site_url)
+    android.page.evaluate("globalThis.theRangeCommand = 'lose:10'")
+    android.wait(lambda s: s["screen"] == ENDED, "the end screen")
+    assert android.page.evaluate("globalThis.buzzes || []"), "no buzz at the end of the run"
+    android.tap_option("Main menu")
+    android.tap_option("Settings")
+    s = android.wait(lambda s: any(o["label"].startswith("Vibration") for o in s["options"]), "the vibration option")
+    assert not any(o["label"].startswith("Fire") for o in s["options"]), "keys on a phone"
+    android.tap_option("Vibration")
+    android.wait(lambda s: any(o["label"] == "Vibration:   <  Off  >" for o in s["options"]), "vibration off")
+    android.page.evaluate("globalThis.buzzes = []")
+    android.page.keyboard.press("Escape")
+    android.tap_option("Play")
+    android.wait(lambda s: s["screen"] == PLAYING and "ship" in s, "a new run")
+    android.page.evaluate("globalThis.theRangeCommand = 'lose:10'")
+    android.wait(lambda s: s["screen"] == ENDED, "the end screen")
+    assert android.page.evaluate("globalThis.buzzes") == [], "buzzed while off"

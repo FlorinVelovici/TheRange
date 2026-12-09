@@ -31,6 +31,7 @@
 #include <QStringList>
 #include <QRandomGenerator>
 #include <QSettings>
+#include "fx/Haptics.h"
 
 // Game: what the player sees and hears react to what happened (effects,
 // power-ups, HUD, banners, screen shake).
@@ -55,6 +56,19 @@ void Game::react(const CombatEvents &ev)
         Sound::play(Sfx::NukeImpact);
     if (ev.bossKilled)
         Sound::play(Sfx::BossDeath);
+    // Phones buzz for what matters most (only one buzz a frame).
+    if (!m_bot) {
+        if (ev.bossKilled)
+            Haptics::pattern(90, 70, 200);
+        else if (ev.playerHit)
+            Haptics::buzz(70);
+        else if (ev.nukeHits > 0)
+            Haptics::buzz(45);
+        else if (ev.escaped > 0)
+            Haptics::buzz(35);
+        else if (ev.bigKills > 0)
+            Haptics::buzz(12);
+    }
     const int mult = m_score.combo.multiplier();
     if (mult > m_lastMultiplier)
         Sound::play(Sfx::Combo);
@@ -185,6 +199,8 @@ void Game::explodePlayer()
     m_shake = 28;
     m_flash = 0.35;
     Sound::play(Sfx::BigExplode);
+    if (!m_bot)
+        Haptics::buzz(260);
 }
 
 void Game::updateOverlay(double dt)

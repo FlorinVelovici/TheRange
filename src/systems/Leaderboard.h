@@ -14,10 +14,13 @@ namespace Leaderboard {
 QString dailyBoard(QDate day);
 QString levelBoard(int level, Difficulty mode);
 QString runBoard(Difficulty mode);
+QString weekBoard(QDate monday);          // "week:2026-12-07"
+QString endlessBoard(Difficulty mode);    // "endless:hard"
 QString boardTitle(const QString &board);   // "Daily 2026-12-09", "Level 7 (Normal)", "Best run (Hard)"
 
-// The boards the Leaderboards screen steps through: today's daily, the best
-// run in each mode, then every level in `mode`.
+// The boards the Leaderboards screen steps through: today's daily, this
+// week's challenge, the best run and endless in each mode, then every level
+// in `mode`.
 QList<QString> browseBoards(QDate today, Difficulty mode);
 
 struct Entry

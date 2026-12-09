@@ -26,6 +26,8 @@ QString modeName(const QString &key)
 QString dailyBoard(QDate day) { return "daily:" + day.toString("yyyy-MM-dd"); }
 QString levelBoard(int level, Difficulty mode) { return QString("level:%1:%2").arg(level).arg(modeKey(mode)); }
 QString runBoard(Difficulty mode) { return "run:" + modeKey(mode); }
+QString weekBoard(QDate monday) { return "week:" + monday.toString("yyyy-MM-dd"); }
+QString endlessBoard(Difficulty mode) { return "endless:" + modeKey(mode); }
 
 QString boardTitle(const QString &board)
 {
@@ -36,13 +38,20 @@ QString boardTitle(const QString &board)
         return QString("Level %1 (%2)").arg(p.value(1), modeName(p.value(2)));
     if (p.value(0) == "run")
         return QString("Best run (%1)").arg(modeName(p.value(1)));
+    if (p.value(0) == "week")
+        return "Week of " + p.value(1);
+    if (p.value(0) == "endless")
+        return QString("Endless (%1)").arg(modeName(p.value(1)));
     return board;
 }
 
 QList<QString> browseBoards(QDate today, Difficulty mode)
 {
-    QList<QString> out{dailyBoard(today), runBoard(Difficulty::Easy), runBoard(Difficulty::Normal),
-                       runBoard(Difficulty::Hard)};
+    QList<QString> out{dailyBoard(today), weekBoard(today.addDays(1 - today.dayOfWeek()))};
+    for (int i = 0; i < kDifficultyCount; ++i)
+        out << runBoard(Difficulty(i));
+    for (int i = 0; i < kDifficultyCount; ++i)
+        out << endlessBoard(Difficulty(i));
     for (int level = 1; level <= 25; ++level)
         out << levelBoard(level, mode);
     return out;

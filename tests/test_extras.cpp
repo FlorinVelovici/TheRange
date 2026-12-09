@@ -25,6 +25,8 @@
 #include "systems/Share.h"
 #include "ui/Inventory.h"
 #include "systems/Leaderboard.h"
+#include "systems/Challenge.h"
+#include <QTemporaryDir>
 #include "entities/Boss.h"
 #include "core/Level.h"
 #include "systems/PowerUps.h"
@@ -322,7 +324,10 @@ private slots:
         QCOMPARE(runBoard(Difficulty::Easy), QString("run:easy"));
         QCOMPARE(boardTitle("level:7:hard"), QString("Level 7 (Hard)"));
         QCOMPARE(boardTitle("run:normal"), QString("Best run (Normal)"));
-        QCOMPARE(browseBoards(QDate(2026, 12, 9), Difficulty::Normal).size(), 4 + 25);
+        QCOMPARE(browseBoards(QDate(2026, 12, 9), Difficulty::Normal).size(), 2 + 3 + 3 + 25);
+        QCOMPARE(browseBoards(QDate(2026, 12, 9), Difficulty::Normal)[1], QString("week:2026-12-07"));
+        QCOMPARE(boardTitle("week:2026-12-07"), QString("Week of 2026-12-07"));
+        QCOMPARE(boardTitle(endlessBoard(Difficulty::Hard)), QString("Endless (Hard)"));
         // Names: three capital letters, stepping wraps.
         QCOMPARE(stepLetter('A', -1), QChar('Z'));
         QCOMPARE(stepLetter('Z', 1), QChar('A'));
@@ -350,6 +355,67 @@ private slots:
         QCOMPARE(dailyLine(*top, Placed{1, 9}), QString("top ANA 5100: you!"));
         QVERIFY(!parseYou(R"({"top":[]})"));
         QCOMPARE(serverError(R"({"error":"too many scores, wait a minute"})"), QString("too many scores, wait a minute"));
+    }
+
+    void weeklyChallengeChangesOnMondays()
+    {
+        using namespace Challenge;
+        QCOMPARE(weekStart(QDate(2026, 12, 9)), QDate(2026, 12, 7));    // Wednesday -> Monday
+        QCOMPARE(weekStart(QDate(2026, 12, 13)), QDate(2026, 12, 7));   // Sunday
+        QCOMPARE(weekStart(QDate(2026, 12, 14)), QDate(2026, 12, 14));  // Monday
+        // Every twist comes round, one a week.
+        QSet<int> seen;
+        for (int w = 0; w < kTwistCount; ++w)
+            seen.insert(int(twistFor(QDate(2026, 12, 7).addDays(7 * w))));
+        QCOMPARE(seen.size(), kTwistCount);
+        QVERIFY(weeklySeed(QDate(2026, 12, 7)) != weeklySeed(QDate(2026, 12, 14)));
+        DifficultySettings mode = settingsFor(Difficulty::Normal);
+        bool dark = false;
+        applyTwist(Twist::Glass, mode, dark);
+        QCOMPARE(mode.playerHealth, 2);
+        QCOMPARE(mode.scoreMultiplier, 2.0);
+        applyTwist(Twist::Dark, mode, dark);
+        QVERIFY(dark);
+    }
+
+    void streakCountsDaysInARow()
+    {
+        using namespace Challenge;
+        QTemporaryDir dir;
+        QSettings settings(dir.filePath("s.ini"), QSettings::IniFormat);
+        const QDate d(2026, 12, 1);
+        QCOMPARE(played(settings, d).days, 1);
+        QCOMPARE(played(settings, d).days, 1);              // twice a day counts once
+        QCOMPARE(played(settings, d.addDays(1)).days, 2);
+        QCOMPARE(streakDays(settings, d.addDays(2)), 2);     // not broken until a day is missed
+        QCOMPARE(streakDays(settings, d.addDays(3)), 0);
+        QCOMPARE(played(settings, d.addDays(5)).days, 1);   // missed days: start again
+        Streak s;
+        for (int i = 6; i <= 11; ++i)
+            s = played(settings, d.addDays(i));
+        QCOMPARE(s.days, 7);
+        QVERIFY(s.newStar);
+        QCOMPARE(bonusStars(settings), 1);
+        QVERIFY(streakLine(3).contains("4 more"));
+    }
+
+    void friendsDareComesFromTheLink()
+    {
+        using namespace Challenge;
+        const QDate today(2026, 12, 10);
+        const auto r = parseRival("?beat=4321&by=FLO&day=2026-12-09", today);
+        QVERIFY(r && r->name == "FLO" && r->score == 4321 && r->day == QDate(2026, 12, 9));
+        QCOMPARE(rivalQuery(*r), QString("?beat=4321&day=2026-12-09&by=FLO"));
+        QVERIFY(parseRival(rivalQuery(*r), today));                          // round trip
+        QVERIFY(!parseRival("?beat=4321&day=2026-12-11", today));          // the future
+        QVERIFY(!parseRival("?beat=4321&day=2026-10-01", today));          // too old
+        QVERIFY(!parseRival("?beat=-5&day=2026-12-09", today));
+        QVERIFY(!parseRival("?beat=lots&day=2026-12-09", today));
+        QVERIFY(!parseRival("?test", today));
+        QCOMPARE(parseRival("?beat=10&by=<b>x&day=2026-12-09", today)->name, QString());   // a bad name is dropped
+        QCOMPARE(rivalResult(*r, 5000), QString("You beat FLO's 4321 by 679!"));
+        QCOMPARE(rivalResult(*r, 100), QString("FLO still leads: 4321 to your 100"));
+        QCOMPARE(rivalResult({{}, 50, today}, 10), QString("Your friend still leads: 50 to your 10"));
     }
 
     void inventoryCursorStopsAtTheEdges()

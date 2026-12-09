@@ -43,14 +43,23 @@ export function validBoard(board, today) {
   }
   if (p[0] === "level" && p.length === 3)
     return /^\d{1,2}$/.test(p[1]) && +p[1] >= 1 && +p[1] <= LEVELS && MODES.includes(p[2]);
-  if (p[0] === "run" && p.length === 2)
+  if ((p[0] === "run" || p[0] === "endless") && p.length === 2)
     return MODES.includes(p[1]);
+  if (p[0] === "week" && p.length === 2) {
+    // This week's Monday, or last week's (a run across midnight on Sunday).
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p[1]))
+      return false;
+    const monday = new Date(p[1] + "T00:00:00Z");
+    const now = new Date(today + "T00:00:00Z");
+    const thisMonday = new Date(now.getTime() - ((now.getUTCDay() + 6) % 7) * 86400000);
+    return monday.getUTCDay() === 1 && monday <= thisMonday && thisMonday - monday <= 7 * 86400000;
+  }
   return false;
 }
 
 export function validBoardToRead(board) {
   // Reading any day is fine (past dailies), the shape still has to be right.
-  if (typeof board === "string" && /^daily:\d{4}-\d{2}-\d{2}$/.test(board))
+  if (typeof board === "string" && /^(daily|week):\d{4}-\d{2}-\d{2}$/.test(board))
     return true;
   return validBoard(board, new Date().toISOString().slice(0, 10));
 }

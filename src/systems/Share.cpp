@@ -4,6 +4,9 @@
 QString shareMessage(const ShareInfo &info)
 {
     const QString points = QString::number(info.points);
+    if (info.weekly)
+        return QString("TheRange weekly challenge (%1): %2 points. Same waves for everyone this week, can you beat me?")
+            .arg(info.twist, points);
     if (info.daily)
         return QString("TheRange daily challenge %1: %2 points. Same waves for everyone today, can you beat me?")
             .arg(info.day.toString("yyyy-MM-dd"), points);

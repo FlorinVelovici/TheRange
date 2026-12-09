@@ -8,6 +8,12 @@ A 2D pixel-art shooter in C++ and Qt 6, remade from my 2019 bachelor's project.
 
 ![Trailer: the bot playing levels from all five worlds and two bosses](docs/trailer.gif)
 
+On a phone, held sideways: touch buttons for the three characters and the nuke sit beside the game.
+
+| Playing on a phone | A boss fight (The Warden) |
+|---|---|
+| ![On a phone: the touch buttons beside the game](docs/phone.gif) | ![The Warden, boss of the Ice world, on a phone](docs/boss-fight.gif) |
+
 You switch between three characters, and each one is the only one that can destroy one kind of enemy:
 
 | Character | Colour | Destroys |
@@ -26,7 +32,11 @@ At the end of the first world the boss, Nemesis, arrives (after 10 / 15 / 16 kil
 
 Three kills in a row of the same colour make a **chain** (+100); chains in a row double the bonus, but a different colour in the middle of three breaks it.
 
-The **daily challenge** gives everyone the same waves for the day (Normal mode, a seed made from the UTC date), with its own best score per day.
+**Challenges** (from the main menu): the **daily challenge** gives everyone the same waves for the day (Normal mode, a seed made from the UTC date), with its own best score per day. The **weekly challenge** runs Monday to Sunday with a twist that changes every week: fast enemies, a swarm, two hearts for double points, or every level in the dark. Both have online leaderboards. Play at least one game a day to build a **streak**: every 7 days in a row give a bonus star for the Workshop.
+
+**Dare a friend**: "Share score" after a daily sends a link that opens on that day's waves, with your score to beat; their end screen says who won, and their share passes the dare on. On Android phones the game **vibrates** when you are hit, die or kill a boss (Settings turns it off; Safari on the iPhone does not let pages vibrate).
+
+![Challenges](docs/screenshots/challenges.png)
 
 The boss's orbs come in the three colours too: an orb of your current character's colour is **absorbed** instead of hurting you, and charges the nuke. Dodge, or switch and soak it.
 
@@ -97,7 +107,7 @@ After beating a boss you can keep going in **endless** mode: health restored, an
 
 On a phone or tablet the controls appear on screen: a stick anywhere on the left half, and three coloured buttons on the right. Holding a button turns you into that character and fires, so one thumb switches and shoots. The menus get bigger for fingers, and a phone held upright is asked to turn sideways.
 
-**Online leaderboards**: at the end of a run, "Submit online" sends your score under three letters, arcade style, to the daily challenge's board of the day, or to the best-run board of your mode and the board of the level you cleared; you get your place back. Records, then "Online leaderboards", shows the top 10 of each board. The server is a small Cloudflare Worker with a D1 database (`server/leaderboard`): it keeps each name's best score per board, refuses scores too high for the time played and slows down floods. It stores no address: the player is a hash that changes every day. Names from a short list of rude words are refused. The main menu shows today's leader of the daily challenge and your place. The same server counts players per day and device (once a day each, by the same daily hash) and runs played; `/stats?key=…` shows the last 30 days to whoever has the key (a Worker secret).
+**Online leaderboards**: at the end of a run, "Submit online" sends your score under three letters, arcade style, to the daily or weekly challenge's board, or to the best-run board of your mode, the endless board when you kept going after a boss, and the board of the level you cleared; you get your place back. Records, then "Online leaderboards", shows the top 10 of each board. The server is a small Cloudflare Worker with a D1 database (`server/leaderboard`): it keeps each name's best score per board, refuses scores too high for the time played and slows down floods. It stores no address: the player is a hash that changes every day. Names from a short list of rude words are refused. The main menu shows today's leader of the daily challenge and your place. The same server counts players per day and device (once a day each, by the same daily hash) and runs played; `/stats?key=…` shows the last 30 days to whoever has the key (a Worker secret).
 
 A link to the game shows a card in chats (`web/og.png` and the page's Open Graph tags). On phones the page asks once to add the game to the home screen: it then runs full screen, and Safari keeps its saves (a site not opened for 7 days loses them otherwise). Saves are Qt's QSettings, kept in the page's localStorage; a browser test checks they survive a reload.
 

@@ -16,6 +16,12 @@ test("boards", () => {
   assert.ok(validBoard("run:easy", today));
   assert.ok(!validBoard("run:easy:x", today));
   assert.ok(!validBoard("anything", today));
+  assert.ok(validBoard("endless:hard", today));
+  assert.ok(validBoard("week:2026-12-07", today));      // this week (2026-12-09 is a Wednesday)
+  assert.ok(validBoard("week:2026-11-30", today));      // last week
+  assert.ok(!validBoard("week:2026-11-23", today));
+  assert.ok(!validBoard("week:2026-12-08", today));     // not a Monday
+  assert.ok(!validBoard("week:2026-12-14", today));     // the future
 });
 
 test("scores", () => {

@@ -63,6 +63,8 @@ add_library(therange_core STATIC
     src/systems/Progress.h  src/systems/Progress.cpp
     src/systems/Share.h     src/systems/Share.cpp
     src/systems/Leaderboard.h src/systems/Leaderboard.cpp
+    src/systems/Challenge.h src/systems/Challenge.cpp
+    src/fx/Haptics.h        src/fx/Haptics.cpp
     src/net/OnlineScores.h  src/net/OnlineScores.cpp
     src/ui/MenuModel.h
     src/ui/Overlay.h        src/ui/Overlay.cpp

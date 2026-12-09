@@ -24,6 +24,8 @@
 #include "fx/Sound.h"
 #include "systems/Share.h"
 #include "systems/Leaderboard.h"
+#include "systems/Challenge.h"
+#include "fx/Haptics.h"
 #include "art/Icons.h"
 #include "fx/Particle.h"
 #include "entities/Player.h"
@@ -119,6 +121,7 @@ void Game::tickMenu()
         case Screen::Workshop:
         case Screen::Settings:
         case Screen::NameEntry:
+        case Screen::Challenges:
         case Screen::Leaderboards: activate(OptBack); break;
         case Screen::Ended:        activate(OptMainMenu); break;
         case Screen::Menu:
@@ -147,6 +150,9 @@ void Game::activate(int option)
                           break;
     case OptLevels:       showLevels(); break;
     case OptDaily:        startDaily(); break;
+    case OptWeekly:       startWeekly(); break;
+    case OptChallenges:   showChallenges(); break;
+    case OptRival:        startDaily(m_rival->day); m_rivalRun = true; break;
     case OptTutorial:     leaveDaily(); m_forceTutorial = true; m_startLevel = 1; startRun(); break;
     case OptEndless:      startEndless(); break;
     case OptNextLevel:    startNextLevel(); break;
@@ -183,7 +189,8 @@ void Game::activate(int option)
                           break;
     case OptSymbols:
     case OptSpeed:
-    case OptShake:        changeAccessibility(option, 1);
+    case OptShake:
+    case OptVibration:    changeAccessibility(option, 1);
                           m_menu.setLabel(option, settingsLabel(option));
                           m_overlay->refresh(m_menu);
                           break;
@@ -213,6 +220,12 @@ void Game::activate(int option)
             showEndAgain();
             break;
         }
+        if (m_screen == Screen::Challenges) {
+            showMenu();
+            m_menu.selectId(OptChallenges);
+            m_overlay->refresh(m_menu);
+            break;
+        }
         if (m_screen == Screen::Leaderboards) {
             showRecords();
             m_menu.selectId(OptLeaderboards);
@@ -235,7 +248,7 @@ void Game::activate(int option)
             QSettings settings;
             Perks perks(settings);
             const Perk p = Perk(option - OptPerk0);
-            if (perks.isOpen(p, LevelProgress(settings).totalStars()))
+            if (perks.isOpen(p, workshopStars()))
                 perks.setOn(p, !perks.isOn(p));
             else
                 Sound::play(Sfx::Ricochet);   // locked
@@ -263,14 +276,14 @@ void Game::showMenu()
     Sound::playMusic(Music::Main);
     leaveDaily();
     QSettings settings;
-    const int today = Records(settings).dailyBest(QDateTime::currentDateTimeUtc().date());
+    const int streak = Challenge::streakDays(settings, QDateTime::currentDateTimeUtc().date());
     const int open = LevelProgress(settings).unlocked();
     std::vector<MenuModel::Option> options{{OptPlay, open > 1 ? QString("Play  (level %1)").arg(open) : QString("Play")},
                                            {OptLevels, "Levels"},
-                                           {OptDaily, today > 0 ? QString("Daily challenge  (best today %1)").arg(today)
-                                                                : QString("Daily challenge")},
+                                           {OptChallenges, streak > 0 ? QString("Challenges  (%1-day streak)").arg(streak)
+                                                                      : QString("Challenges  (daily, weekly)")},
                                            {OptTutorial, "Tutorial"}, {OptMode, modeLabel()},
-                                           {OptWorkshop, QString("Workshop  (%1 stars)").arg(LevelProgress(settings).totalStars())},
+                                           {OptWorkshop, QString("Workshop  (%1 stars)").arg(workshopStars())},
                                            {OptAchievements, QString("Achievements  (%1 / %2)")
                                                                  .arg(AchievementLog(settings).count()).arg(kAchievementCount)},
                                            {OptInstructions, "Instructions"}, {OptRecords, "Records"},
@@ -278,19 +291,53 @@ void Game::showMenu()
 #ifndef Q_OS_WASM
     options.push_back({OptExit, "Exit"});   // a web page can't close itself
 #endif
+    // A friend's dare from the link comes first.
+    if (m_rival)
+        options.insert(options.begin(), {OptRival, m_rival->name.isEmpty()
+                                                       ? QString("A friend dares you: beat %1").arg(m_rival->score)
+                                                       : QString("%1 dares you: beat %2").arg(m_rival->name).arg(m_rival->score)});
     m_menu = MenuModel(std::move(options));
     m_overlay->show("THERANGE", QColor(255, 200, 90),
                     {}, m_menu, true);
-    // Today's online leader on the daily line, and your place if you sent one.
-    const QString you = QSettings().contains("online/name") ? m_name : QString();
-    m_online->top(Leaderboard::dailyBoard(QDateTime::currentDateTimeUtc().date()), 1,
-                  [this](bool ok, const QByteArray &body, const QString &) {
-        const auto top = ok ? Leaderboard::parseTop(body) : std::nullopt;
-        if (!top || m_screen != Screen::Menu)
-            return;
-        m_menu.setLabel(OptDaily, QString("Daily challenge  (%1)").arg(Leaderboard::dailyLine(*top, Leaderboard::parseYou(body))));
-        m_overlay->refresh(m_menu);
-    }, you);
+}
+
+// Daily and weekly challenge, today's online leaders, the streak.
+void Game::showChallenges()
+{
+    m_screen = Screen::Challenges;
+    QSettings settings;
+    const QDate today = QDateTime::currentDateTimeUtc().date();
+    const QDate monday = Challenge::weekStart(today);
+    const Challenge::Twist twist = Challenge::twistFor(monday);
+    const int daily = Records(settings).dailyBest(today);
+    const int weekly = settings.value("weekly/" + monday.toString("yyyy-MM-dd"), 0).toInt();
+    m_menu = MenuModel({{OptDaily, daily > 0 ? QString("Daily challenge  (best today %1)").arg(daily) : QString("Daily challenge")},
+                        {OptWeekly, weekly > 0 ? QString("Weekly: %1  (best %2)").arg(Challenge::twistName(twist)).arg(weekly)
+                                               : QString("Weekly: %1").arg(Challenge::twistName(twist))},
+                        {OptBack, "Back"}});
+    const QStringList lines{
+        "Daily: the same waves for everyone today.",
+        QString("Weekly, until Sunday: %1 - %2.").arg(Challenge::twistName(twist), Challenge::twistText(twist)),
+        "Normal mode, no Workshop perks: fair for all.",
+        "",
+        Challenge::streakLine(Challenge::streakDays(settings, today))};
+    m_overlay->show("CHALLENGES", QColor(255, 200, 90), lines.join('\n'), m_menu);
+    // Today's online leaders, and your place if you sent a score.
+    const QString you = settings.contains("online/name") ? m_name : QString();
+    auto leader = [this](int option, QString label) {
+        return [this, option, label](bool ok, const QByteArray &body, const QString &) {
+            const auto top = ok ? Leaderboard::parseTop(body) : std::nullopt;
+            if (!top || m_screen != Screen::Challenges)
+                return;
+            QString line = Leaderboard::dailyLine(*top, Leaderboard::parseYou(body));
+            if (option == OptWeekly)
+                line.replace("today", "this week");
+            m_menu.setLabel(option, QString("%1  (%2)").arg(label, line));
+            m_overlay->refresh(m_menu);
+        };
+    };
+    m_online->top(Leaderboard::dailyBoard(today), 1, leader(OptDaily, "Daily challenge"), you);
+    m_online->top(Leaderboard::weekBoard(monday), 1, leader(OptWeekly, "Weekly: " + Challenge::twistName(twist)), you);
 }
 
 void Game::showInstructions()
@@ -375,7 +422,7 @@ void Game::showWorkshop(int selected)
 {
     m_screen = Screen::Workshop;
     QSettings settings;
-    const int stars = LevelProgress(settings).totalStars();
+    const int stars = workshopStars();
     Perks perks(settings);
     std::vector<MenuModel::Option> options;
     QList<InventoryTile> tiles;
@@ -459,7 +506,7 @@ void Game::loadBindings()
 bool Game::isStepOption(int option) const
 {
     return option == OptMode || option == OptMusicVolume || option == OptEffectsVolume || option == OptSymbols
-           || option == OptSpeed || option == OptShake || option == OptBoard
+           || option == OptSpeed || option == OptShake || option == OptBoard || option == OptVibration
            || (option >= OptLetter0 && option <= OptLetter2);
 }
 
@@ -499,6 +546,7 @@ void Game::stepOption(int option, int step)
     case OptSymbols:
     case OptSpeed:
     case OptShake:
+    case OptVibration:
         changeAccessibility(option, step);
         m_menu.setLabel(option, settingsLabel(option));
         Sound::play(Sfx::MenuMove);
@@ -529,6 +577,10 @@ void Game::changeAccessibility(int option, int step)
         m_shakeOn = !m_shakeOn;
         settings.setValue("shake", m_shakeOn);
         break;
+    case OptVibration:
+        Haptics::setEnabled(!Haptics::enabled());
+        Haptics::buzz(40);   // feel it when turned on
+        break;
     default:
         break;
     }
@@ -553,6 +605,7 @@ QString Game::settingsLabel(int option) const
     case OptSymbols:       return QString("Colour-blind symbols:   <  %1  >").arg(Art::symbols() ? "On" : "Off");
     case OptSpeed:         return QString("Game speed:   <  %1%  >").arg(m_speedPercent);
     case OptShake:         return QString("Screen shake:   <  %1  >").arg(m_shakeOn ? "On" : "Off");
+    case OptVibration:     return QString("Vibration:   <  %1  >").arg(Haptics::enabled() ? "On" : "Off");
     default:               return {};
     }
 }
@@ -562,10 +615,15 @@ void Game::showSettings()
     m_screen = Screen::Settings;
     m_waitingKey.reset();
     std::vector<MenuModel::Option> options;
-    for (int id : {OptMusicVolume, OptEffectsVolume, OptSymbols, OptSpeed, OptShake,
-                   OptKeyFire, OptKeyNuke, OptKeyPrev, OptKeyNext})
+    for (int id : {OptMusicVolume, OptEffectsVolume, OptSymbols, OptSpeed, OptShake})
         options.push_back({id, settingsLabel(id)});
-    options.push_back({OptResetKeys, "Reset controls"});
+    if (Haptics::available())
+        options.push_back({OptVibration, settingsLabel(OptVibration)});
+    if (!m_touchMode) {   // keys mean nothing on a phone
+        for (int id : {OptKeyFire, OptKeyNuke, OptKeyPrev, OptKeyNext})
+            options.push_back({id, settingsLabel(id)});
+        options.push_back({OptResetKeys, "Reset controls"});
+    }
     options.push_back({OptBack, "Back"});
     m_menu = MenuModel(std::move(options));
     const QString help = Sound::available()
@@ -663,10 +721,19 @@ void Game::showEnd()
         lines << "";
     }
     lines << QString("Score  %1").arg(run.points);
-    if (m_daily) {
+    if (m_weekly) {
+        const QString key = "weekly/" + m_weekStart.toString("yyyy-MM-dd");
+        const int previous = settings.value(key, 0).toInt();
+        if (counts && run.points > previous)
+            settings.setValue(key, run.points);
+        lines << (counts && run.points > previous && previous > 0
+                      ? QString("BEST THIS WEEK!  (was %1)").arg(previous)
+                      : QString("Weekly: %1  best this week %2").arg(Challenge::twistName(Challenge::twistFor(m_weekStart)))
+                            .arg(qMax(previous, counts ? run.points : 0)));
+    } else if (m_daily) {
         const int previous = records.dailyBest(m_dailyDay);
         const bool record = counts && records.submitDaily(m_dailyDay, run.points);
-        lines << (record ? QString("BEST TODAY!  (was %1)").arg(previous)
+        lines << (record && previous > 0 ? QString("BEST TODAY!  (was %1)").arg(previous)
                          : QString("Daily %1  best today %2").arg(m_dailyDay.toString("yyyy-MM-dd"))
                                .arg(records.dailyBest(m_dailyDay)));
     } else {
@@ -674,6 +741,16 @@ void Game::showEnd()
         const bool record = counts && records.submit(run);
         lines << (record ? QString("NEW HIGH SCORE!  (was %1)").arg(previous)
                          : QString("High score (%1)  %2").arg(settingsFor(m_difficulty).name).arg(records.best(m_difficulty)));
+    }
+    if (m_rivalRun && m_rival)
+        lines << Challenge::rivalResult(*m_rival, run.points);
+    // The streak: days in a row with a game.
+    if (counts) {
+        const Challenge::Streak streak = Challenge::played(settings, QDateTime::currentDateTimeUtc().date());
+        if (streak.newStar)
+            lines << QString("%1 DAYS IN A ROW: a bonus star for the Workshop!").arg(streak.days);
+        else if (streak.days > 1)
+            lines << Challenge::streakLine(streak.days);
     }
     m_hud->banner({});
     lines << "";
@@ -735,24 +812,36 @@ void Game::showEnd()
         share.level = m_level;
         share.levelName = level.isBoss() ? QString(level.bossName) : QString(level.name);
         share.stars = stars;
-        share.daily = m_daily;
+        share.daily = m_daily && !m_weekly;
         share.day = m_dailyDay;
+        share.weekly = m_weekly;
+        share.twist = m_weekly ? Challenge::twistName(Challenge::twistFor(m_weekStart)) : QString();
         share.endlessTime = m_endless ? m_endlessTime : 0;
         m_shareText = shareMessage(share);
+        // After a daily the link carries the dare: it opens on that day's waves.
+        m_shareUrl = kShareUrl;
+        if (share.daily)
+            m_shareUrl += Challenge::rivalQuery({settings.contains("online/name") ? m_name : QString(), run.points, m_dailyDay});
         // Online: the daily has its own board; otherwise the run, and the
         // level when it was cleared (its own share of the points).
         m_submissions.clear();
         m_sent = false;
         m_submitSeconds = qMax(1.0, run.time);
-        if (m_daily) {
-            m_submissions << Submission{Leaderboard::dailyBoard(m_dailyDay), run.points};
+        const QDate today = QDateTime::currentDateTimeUtc().date();
+        if (m_weekly) {
+            m_submissions << Submission{Leaderboard::weekBoard(m_weekStart), run.points};
+        } else if (m_daily) {
+            if (m_dailyDay.daysTo(today) <= 1)   // a friend's older day has no board any more
+                m_submissions << Submission{Leaderboard::dailyBoard(m_dailyDay), run.points};
         } else {
             m_submissions << Submission{Leaderboard::runBoard(m_difficulty), run.points};
+            if (m_endless)
+                m_submissions << Submission{Leaderboard::endlessBoard(m_difficulty), run.points};
             if (cleared && m_score.points - m_levelStartPoints > 0)
                 m_submissions << Submission{Leaderboard::levelBoard(m_level, m_difficulty),
                                             m_score.points - m_levelStartPoints};
         }
-        if (m_online->enabled())
+        if (m_online->enabled() && !m_submissions.isEmpty())
             options.push_back({OptSubmit, "Submit online"});
         options.push_back({OptShare, "Share score"});
     }
@@ -775,7 +864,7 @@ void Game::showEnd()
 // the message and the link are copied, ready to paste.
 void Game::shareScore()
 {
-    const QString full = m_shareText + ' ' + kShareUrl;
+    const QString full = m_shareText + ' ' + m_shareUrl;
     QString done = "Copied! Paste it anywhere";
 #ifdef Q_OS_WASM
     using emscripten::val;
@@ -784,7 +873,7 @@ void Game::shareScore()
         val data = val::object();
         data.set("title", std::string("TheRange"));
         data.set("text", m_shareText.toStdString());
-        data.set("url", std::string(kShareUrl));
+        data.set("url", m_shareUrl.toStdString());
         // The answer comes later (or never, if the sheet is closed): nothing waits for it.
         navigator.call<val>("share", data).call<val>("catch", val::global("Function").new_(std::string("")));
         done = "Share score";

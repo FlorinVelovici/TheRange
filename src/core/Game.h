@@ -25,6 +25,8 @@
 #include "ui/LevelSelect.h"
 #include "ui/Inventory.h"
 #include "net/OnlineScores.h"
+#include "systems/Challenge.h"
+#include <optional>
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
 #include "systems/Hazards.h"
@@ -92,13 +94,14 @@ protected:
 private:
     // What is on screen. Only Playing runs the game; the others are menus.
     enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended, Choosing, Levels,
-                        Achievements, Workshop, NameEntry, Leaderboards };
+                        Achievements, Workshop, NameEntry, Leaderboards, Challenges };
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
                   OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake,
                   OptUpgrade0, OptUpgrade1, OptUpgrade2, OptLevels, OptAchievements, OptWorkshop, OptShare,
                   OptSubmit, OptLeaderboards, OptBoard, OptLetter0, OptLetter1, OptLetter2, OptSend,
+                  OptChallenges, OptWeekly, OptRival, OptVibration,
                   OptPerk0 = 100 };   // OptPerk0 + i: the workshop's perk i
 
     void tick();
@@ -272,8 +275,19 @@ private:
     bool m_daily = false;
     QDate m_dailyDay;
     Difficulty m_dailySavedMode = Difficulty::Normal;
-    void startDaily();
+    void startDaily(QDate day = {});   // today's, or a friend's day
     void leaveDaily();
+    // Weekly challenge (systems/Challenge): a daily-like run with the week's
+    // seed and twist; m_daily is set too (same rules: Normal, no perks).
+    bool m_weekly = false;
+    QDate m_weekStart;
+    void startWeekly();
+    void showChallenges();
+    // A friend's dare from the link (?beat=&by=&day=), and whether this run answers it.
+    std::optional<Challenge::Rival> m_rival;
+    bool m_rivalRun = false;
+    QString m_shareUrl;   // the end screen's link: with the dare after a daily
+    int workshopStars() const;   // level stars and streak bonus stars
     quint32 levelSeed() const;   // the daily seed for the current level
     // Upgrades chosen during the run (1 of 3 at kill milestones).
     Upgrades m_upgrades;

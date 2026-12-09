@@ -5,6 +5,7 @@
 #include "fx/Darkness.h"
 #ifdef Q_OS_WASM
 #include <emscripten.h>
+#include <emscripten/val.h>
 #endif
 #ifdef THERANGE_GL
 #include <QOpenGLWidget>
@@ -79,6 +80,10 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_online = new OnlineScores(this);
     m_name = Leaderboard::cleanName(QSettings().value("online/name", "AAA").toString());
     m_online->count("visit");
+#ifdef Q_OS_WASM
+    m_rival = Challenge::parseRival(QString::fromStdString(emscripten::val::global("location")["search"].as<std::string>()),
+                                    QDateTime::currentDateTimeUtc().date());
+#endif
     viewport()->setMouseTracking(true);
     viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
@@ -217,7 +222,7 @@ void Game::startRun()
     m_perks = 0;
     if (!m_daily && !m_bot) {
         QSettings settings;
-        const int stars = LevelProgress(settings).totalStars();
+        const int stars = workshopStars();
         Perks perks(settings);
         for (int i = 0; i < kPerkCount; ++i)
             if (perks.active(Perk(i), stars))
@@ -239,7 +244,17 @@ DifficultySettings Game::levelMode() const
     mode.enemySpeed *= level.enemySpeed;
     mode.spawnInterval *= level.spawnInterval;
     mode.bossDescentTime *= level.bossDescentTime;
+    if (m_weekly) {
+        bool dark = false;
+        Challenge::applyTwist(Challenge::twistFor(m_weekStart), mode, dark);
+    }
     return mode;
+}
+
+int Game::workshopStars() const
+{
+    QSettings settings;
+    return LevelProgress(settings).totalStars() + Challenge::bonusStars(settings);
 }
 
 // Sets up a level: a fresh world, player at full health, waves, then its boss.
@@ -257,6 +272,10 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_heat = info.mechanics & MechHeat ? std::make_unique<Heat>() : nullptr;
     m_meteors = info.mechanics & MechMeteor ? std::make_unique<MeteorRain>(seed ^ 0x3c3cu, mode.spawnInterval) : nullptr;
     m_dark = info.mechanics & MechDark;
+    if (m_weekly) {
+        DifficultySettings unused = mode;
+        Challenge::applyTwist(Challenge::twistFor(m_weekStart), unused, m_dark);
+    }
     m_darkItem->setVisible(m_dark);
     m_windFx = 0;
     m_shieldPopupCooldown = 0;
@@ -302,7 +321,7 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_overlay->hide();
     m_hud->setVisible(true);
     applyUpgrades();
-    m_hud->reset(m_player->maxHealth(), m_daily ? QString("Daily") : QString(mode.name), m_touchMode);
+    m_hud->reset(m_player->maxHealth(), m_weekly ? QString("Weekly") : m_daily ? QString("Daily") : QString(mode.name), m_touchMode);
     m_hud->setBossName(level.bossName);
     m_hud->banner({});
     m_hud->tip({});
@@ -331,16 +350,31 @@ void Game::startNextLevel()
 
 quint32 Game::levelSeed() const
 {
-    return dailySeed(m_dailyDay) ^ (quint32(m_level) * 0x9e3779b9u);
+    return (m_weekly ? Challenge::weeklySeed(m_weekStart) : dailySeed(m_dailyDay)) ^ (quint32(m_level) * 0x9e3779b9u);
 }
 
-void Game::startDaily()
+void Game::startDaily(QDate day)
 {
     if (!m_daily)
         m_dailySavedMode = m_difficulty;
     m_daily = true;
-    m_dailyDay = QDateTime::currentDateTimeUtc().date();
+    m_weekly = false;
+    m_rivalRun = false;
+    m_dailyDay = day.isValid() ? day : QDateTime::currentDateTimeUtc().date();
     m_difficulty = Difficulty::Normal;   // the same for everyone (not saved as your mode)
+    startRun();
+}
+
+void Game::startWeekly()
+{
+    if (!m_daily)
+        m_dailySavedMode = m_difficulty;
+    m_daily = true;
+    m_weekly = true;
+    m_rivalRun = false;
+    m_dailyDay = QDateTime::currentDateTimeUtc().date();
+    m_weekStart = Challenge::weekStart(m_dailyDay);
+    m_difficulty = Difficulty::Normal;   // the same for everyone
     startRun();
 }
 
@@ -349,6 +383,8 @@ void Game::leaveDaily()
     if (!m_daily)
         return;
     m_daily = false;
+    m_weekly = false;
+    m_rivalRun = false;
     m_difficulty = m_dailySavedMode;
 }
 
@@ -967,7 +1003,7 @@ void Game::chooseUpgrade(int i)
     m_upgrades.take(u);
     if (u == Upgrade::ThickSkin) {
         m_player->addMaxHealth(1);
-        m_hud->reset(m_player->maxHealth(), m_daily ? QString("Daily") : QString(levelMode().name), m_touchMode);
+        m_hud->reset(m_player->maxHealth(), m_weekly ? QString("Weekly") : m_daily ? QString("Daily") : QString(levelMode().name), m_touchMode);
     }
     applyUpgrades();
     m_offer.clear();
