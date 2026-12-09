@@ -45,8 +45,8 @@ const LevelInfo kLevels[kLevelCount] = {
     BOSS(20, 4, "Prism", "background4", "PRISM", "prism", 4, MechHeat, 1.5, kPrismTip),
     // World 5: The Void. In the dark, everything at once.
     WAVE(21, 5, "Lights Out", "background5", MechDark, MechDark, 38, 0.72),
-    WAVE(22, 5, "Phantoms", "background5", MechDark | MechShifter | MechShooter, MechNone, 40, 0.95),
-    WAVE(23, 5, "Event Horizon", "background5", MechWind | MechMeteor | MechEscort, MechNone, 40, 0.76),
+    WAVE(22, 5, "Phantoms", "background5", MechDark | MechShifter | MechShooter, MechNone, 40, 0.93),
+    WAVE(23, 5, "Event Horizon", "background5", MechWind | MechMeteor | MechEscort, MechNone, 40, 0.74),
     WAVE(24, 5, "Last Stand", "background5", MechDark | MechArmor | MechSplitter | MechShooter | MechHeat, MechNone, 42, 0.95),
     BOSS(25, 5, "Chroma", "background5", "CHROMA", "chroma", 5, MechShifter, 0.75, kChromaTip),
 };

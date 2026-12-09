@@ -266,7 +266,7 @@ void Boss::stream(double dt)
         const QPointF from = mouth();
         switch (m_streaming) {
         case Attack::Spiral: {
-            const auto s = P::spiralStep(from, m_streamAngle, 3, kSpiralSpeed * speed, m_volley);
+            const auto s = P::spiralStep(from, m_streamAngle, phase() >= 2 ? 4 : 3, kSpiralSpeed * speed, m_volley);
             m_shots.insert(m_shots.end(), s.begin(), s.end());
             m_streamTimer += kSpiralStep;
             break;
