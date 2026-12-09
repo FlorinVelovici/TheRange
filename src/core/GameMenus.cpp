@@ -1,4 +1,8 @@
 #include "core/Game.h"
+#ifdef Q_OS_WASM
+#include <emscripten/val.h>
+#endif
+#include <QClipboard>
 #include <QDateTime>
 #include <QApplication>
 #include <QFont>
@@ -18,6 +22,7 @@
 #include "entities/Nuke.h"
 #include "fx/FloatingText.h"
 #include "fx/Sound.h"
+#include "systems/Share.h"
 #include "fx/Particle.h"
 #include "entities/Player.h"
 #include "entities/Projectile.h"
@@ -151,6 +156,7 @@ void Game::activate(int option)
     case OptExit:         close(); break;
     case OptResume:       resume(); break;
     case OptMainMenu:     showMenu(); break;
+    case OptShare:        shareScore(); break;
     case OptSettings:     showSettings(); break;
     case OptMusicVolume:  Sound::setMusicVolume(Sound::musicVolume() >= 10 ? 0 : Sound::musicVolume() + 1);
                           m_menu.setLabel(option, settingsLabel(option));
@@ -227,7 +233,7 @@ void Game::showMenu()
     m_flashItem->setOpacity(0);
     m_escapeItem->setOpacity(0);
     m_shieldItem->setVisible(false);
-    setSceneRect(m_scene.sceneRect());
+    setSceneRect(viewRect());
     fitInView(sceneRect(), Qt::KeepAspectRatio);
     m_hud->setVisible(false);
     m_levelView->hide();
@@ -610,10 +616,52 @@ void Game::showEnd()
     options.push_back({OptRestart, m_daily ? QString("Play again") : QString("Play level %1 again").arg(m_level)});
     if (!m_daily)
         options.push_back({OptLevels, "Levels"});
+    if (counts && run.points > 0) {   // nothing to boast about at 0
+        ShareInfo share;
+        share.points = run.points;
+        share.level = m_level;
+        share.levelName = level.isBoss() ? QString(level.bossName) : QString(level.name);
+        share.stars = stars;
+        share.daily = m_daily;
+        share.day = m_dailyDay;
+        share.endlessTime = m_endless ? m_endlessTime : 0;
+        m_shareText = shareMessage(share);
+        options.push_back({OptShare, "Share score"});
+    }
     options.push_back({OptMainMenu, "Main menu"});
     m_menu = MenuModel(std::move(options));
     const QString title = m_endless ? "ENDLESS OVER" : won ? (level.isBoss() ? "VICTORY" : "LEVEL CLEAR") : "GAME OVER";
     m_overlay->show(title, won || m_endless ? QColor(255, 220, 90) : QColor(255, 80, 100), lines.join("\n"), m_menu);
+}
+
+// The phone's own share sheet in the browser (WhatsApp, Messages...), else
+// the message and the link are copied, ready to paste.
+void Game::shareScore()
+{
+    const QString full = m_shareText + ' ' + kShareUrl;
+    QString done = "Copied! Paste it anywhere";
+#ifdef Q_OS_WASM
+    using emscripten::val;
+    val navigator = val::global("navigator");
+    if (!navigator["share"].isUndefined()) {
+        val data = val::object();
+        data.set("title", std::string("TheRange"));
+        data.set("text", m_shareText.toStdString());
+        data.set("url", std::string(kShareUrl));
+        // The answer comes later (or never, if the sheet is closed): nothing waits for it.
+        navigator.call<val>("share", data).call<val>("catch", val::global("Function").new_(std::string("")));
+        done = "Share score";
+    } else if (!navigator["clipboard"].isUndefined()) {
+        navigator["clipboard"].call<val>("writeText", full.toStdString())
+            .call<val>("catch", val::global("Function").new_(std::string("")));
+    } else {
+        done = "Could not share here";
+    }
+#else
+    QApplication::clipboard()->setText(full);
+#endif
+    m_menu.setLabel(OptShare, done);
+    m_overlay->refresh(m_menu);
 }
 
 // ---- Level select --------------------------------------------------------------
@@ -629,7 +677,7 @@ void Game::showLevels()
     m_flashItem->setOpacity(0);
     m_escapeItem->setOpacity(0);
     m_shieldItem->setVisible(false);
-    setSceneRect(m_scene.sceneRect());
+    setSceneRect(viewRect());
     fitInView(sceneRect(), Qt::KeepAspectRatio);
     m_overlay->hide();
     m_hud->setVisible(false);

@@ -59,6 +59,7 @@ add_library(therange_core STATIC
     src/entities/EnemyShot.h src/entities/EnemyShot.cpp
     src/systems/Records.h   src/systems/Records.cpp
     src/systems/Progress.h  src/systems/Progress.cpp
+    src/systems/Share.h     src/systems/Share.cpp
     src/ui/MenuModel.h
     src/ui/Overlay.h        src/ui/Overlay.cpp
     src/ui/OutlinedText.h   src/ui/OutlinedText.cpp

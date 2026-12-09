@@ -113,6 +113,7 @@ void Game::setTouchMode(bool on)
         m_touchItem = new TouchOverlay(m_touch);
         m_scene.addItem(m_touchItem);
     }
+    updateSideRoom();
     m_touchItem->setVisible(on && m_screen == Screen::Playing);
 }
 
@@ -265,11 +266,40 @@ void Game::drawForeground(QPainter *painter, const QRectF &rect)
     QPainterPath inside;
     inside.addRect(m_scene.sceneRect());
     painter->fillPath(outside.subtracted(inside), Qt::black);
+    if (m_touchItem && m_touchItem->isVisible() && m_touch.inSide())
+        m_touchItem->paintControls(painter);
+}
+
+QRectF Game::viewRect() const
+{
+    return m_scene.sceneRect().adjusted(-m_sideRoom, 0, m_sideRoom, 0);
+}
+
+void Game::updateSideRoom()
+{
+    double room = 0;
+    const QSize size = viewport()->size();
+    if (m_touchMode && size.height() > 0) {
+        const QRectF field = m_scene.sceneRect();
+        room = qMax(0.0, (double(size.width()) / size.height() * field.height() - field.width()) / 2);
+        if (room < TouchControls::kMinSide)
+            room = 0;   // too little: the buttons stay over the field
+    }
+    if (qFuzzyCompare(room + 1, m_sideRoom + 1))
+        return;
+    m_sideRoom = room;
+    m_touch.setSideRoom(room);
+    if (m_touchItem)
+        m_touchItem->relayout();
+    setSceneRect(viewRect());
+    fitInView(sceneRect(), Qt::KeepAspectRatio);
+    viewport()->update();
 }
 
 void Game::resizeEvent(QResizeEvent *event)
 {
     QGraphicsView::resizeEvent(event);
+    updateSideRoom();
     fitInView(sceneRect(), Qt::KeepAspectRatio);
     viewport()->update();   // repaint everything once: the view only repaints what changed
 }

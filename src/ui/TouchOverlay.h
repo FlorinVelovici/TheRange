@@ -21,8 +21,14 @@ public:
         update();
     }
 
+    // The buttons moved (TouchControls::setSideRoom).
+    void relayout() { prepareGeometryChange(); update(); }
+
     QRectF boundingRect() const override;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *) override;
+    // Draws the controls. Buttons in the side bars are drawn by the view on
+    // top of its letterbox bars (Game::drawForeground), not by paint().
+    void paintControls(QPainter *painter) const;
 
 private:
     const TouchControls &m_controls;

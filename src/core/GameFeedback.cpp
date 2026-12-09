@@ -313,7 +313,7 @@ void Game::updateOverlay(double dt)
                                                  (rng->generateDouble() * 2 - 1) * m_shake)
                                        : QPointF();
     // Moving the view resets the cached background: only when shaking.
-    const QRectF wanted = m_scene.sceneRect().translated(offset);
+    const QRectF wanted = viewRect().translated(offset);
     if (wanted != sceneRect()) {
         setSceneRect(wanted);
         fitInView(sceneRect(), Qt::KeepAspectRatio);

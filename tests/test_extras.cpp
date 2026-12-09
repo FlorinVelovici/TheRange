@@ -22,6 +22,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include "systems/TouchControls.h"
+#include "systems/Share.h"
 #include "entities/Boss.h"
 #include "core/Level.h"
 #include "systems/PowerUps.h"
@@ -282,6 +283,54 @@ private slots:
         QVERIFY(t.take().contains(Action::Bomber));
         t.end(3);
         QVERIFY(t.take().isEmpty());
+    }
+
+    void touchButtonsMoveIntoTheSideBar()
+    {
+        TouchControls t;
+        t.setSideRoom(100);   // too narrow: the usual row over the field
+        QVERIFY(!t.inSide());
+        for (const auto &b : t.buttons())
+            QVERIFY(b.center.x() < Balance::kSceneWidth);
+        t.setSideRoom(200);   // a phone wider than 16:9
+        QVERIFY(t.inSide());
+        for (const auto &b : t.buttons()) {
+            QVERIFY(b.center.x() - b.radius > Balance::kSceneWidth);       // not over the game
+            QVERIFY(b.center.x() + b.radius < Balance::kSceneWidth + 200);   // inside the bar
+            QVERIFY(b.center.y() - b.radius > 0);
+            QVERIFY(b.center.y() + b.radius < Balance::kSceneHeight);
+        }
+        for (size_t i = 0; i < t.buttons().size(); ++i)   // none overlap
+            for (size_t j = i + 1; j < t.buttons().size(); ++j) {
+                const auto &a = t.buttons()[i], &b = t.buttons()[j];
+                const QPointF d = a.center - b.center;
+                QVERIFY(qSqrt(d.x() * d.x() + d.y() * d.y()) > a.radius + b.radius);
+            }
+        t.begin(1, t.buttons()[1].center);   // still switch and fire
+        QVERIFY(t.held().contains(Action::Bomber));
+        t.begin(2, {-60, 700});              // the left bar moves you too
+        QVERIFY(t.stickActive());
+    }
+
+    void shareMessageSaysWhatTheRunDid()
+    {
+        ShareInfo s;
+        s.points = 4200;
+        s.level = 7;
+        s.levelName = "Crossfire";
+        QString m = shareMessage(s);
+        QVERIFY(m.contains("4200") && m.contains("level 7 (Crossfire)") && m.contains("beat"));
+        s.stars = 2;
+        m = shareMessage(s);
+        QVERIFY(m.startsWith("I cleared level 7"));
+        QVERIFY(m.contains(QString(QChar(0x2605)) + QChar(0x2605) + QChar(0x2606)));
+        s.endlessTime = 125;
+        QVERIFY(shareMessage(s).contains("2:05"));
+        s.daily = true;
+        s.day = QDate(2026, 12, 9);
+        m = shareMessage(s);
+        QVERIFY(m.contains("daily challenge 2026-12-09") && m.contains("4200"));
+        QVERIFY(!m.contains("level 7"));
     }
 
     void touchStickMovesInEightDirections()

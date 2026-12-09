@@ -97,6 +97,8 @@ After beating a boss you can keep going in **endless** mode: health restored, an
 
 On a phone or tablet the controls appear on screen: a stick anywhere on the left half, and three coloured buttons on the right. Holding a button turns you into that character and fires, so one thumb switches and shoots. The menus get bigger for fingers, and a phone held upright is asked to turn sideways.
 
+On phones wider than the game, the buttons move into the black bar beside it, so nothing covers the play field. At the end of a run, "Share score" opens the phone's share sheet (WhatsApp, Messages...) with your score and a link; on a computer it copies them.
+
 The browser version can be installed as an app ("Add to Home screen" on a phone, the install button in a desktop browser): it opens full screen, with its own icon, and plays offline once loaded.
 | Debug overlay (FPS) | `F3` |
 

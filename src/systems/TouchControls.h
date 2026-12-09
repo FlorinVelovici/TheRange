@@ -19,7 +19,16 @@ public:
     static constexpr double kDeadZone    = 26;
     static constexpr double kDiagonal    = 0.38;  // share of the push that also counts sideways
 
+    // Room for the buttons outside the play field, on screens wider than
+    // 16:9 (phones): at least this much and they move into a column there.
+    static constexpr double kMinSide = 140;
+
     TouchControls();
+
+    // Scene units of black bar on each side of the play field (0 if none).
+    void setSideRoom(double room);
+    bool inSide() const { return m_side >= kMinSide; }
+    double sideRoom() const { return m_side; }
 
     int version() const { return m_version; }   // changes whenever a finger does
 
@@ -44,6 +53,7 @@ private:
     const Button *buttonAt(QPointF at) const;   // the nearest button within reach, or null
     QHash<int, Finger> m_fingers;
     QSet<Action> m_tapped;
+    double m_side = 0;
     std::vector<Button> m_buttons;
     int m_version = 0;
 };

@@ -12,10 +12,17 @@ TouchOverlay::TouchOverlay(const TouchControls &controls) : m_controls(controls)
 
 QRectF TouchOverlay::boundingRect() const
 {
-    return {0, 0, Balance::kSceneWidth, Balance::kSceneHeight};
+    const double side = m_controls.sideRoom();
+    return {-side, 0, Balance::kSceneWidth + 2 * side, Balance::kSceneHeight};
 }
 
 void TouchOverlay::paint(QPainter *p, const QStyleOptionGraphicsItem *, QWidget *)
+{
+    if (!m_controls.inSide())
+        paintControls(p);
+}
+
+void TouchOverlay::paintControls(QPainter *p) const
 {
     p->setRenderHint(QPainter::Antialiasing);
     for (const auto &b : m_controls.buttons()) {

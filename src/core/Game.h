@@ -92,7 +92,7 @@ private:
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
                   OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake,
-                  OptUpgrade0, OptUpgrade1, OptUpgrade2, OptLevels, OptAchievements, OptWorkshop,
+                  OptUpgrade0, OptUpgrade1, OptUpgrade2, OptLevels, OptAchievements, OptWorkshop, OptShare,
                   OptPerk0 = 100 };   // OptPerk0 + i: the workshop's perk i
 
     void tick();
@@ -204,10 +204,17 @@ private:
     bool m_padActive = false;      // the last input came from the controller
     TouchOverlay *m_touchItem = nullptr;
     bool m_touchMode = false;      // set by the first touch (or --touch)
+    QString m_shareText;           // the end screen's "Share score" message
+    void shareScore();
     // In the browser the fingers come straight from the page (web/index.html
     // queues them), not through Qt: Safari's cancelled touches got lost there.
     bool m_webTouch = false;
     void readWebTouches();
+    // Phones wider than 16:9 in touch mode: the view takes in the black bars
+    // beside the play field, and the touch buttons move there.
+    double m_sideRoom = 0;
+    QRectF viewRect() const;
+    void updateSideRoom();
     void applyTouch();
     void releaseTouch();
     QString pressText(ShipType ship) const;   // "press 1" or "tap the cyan button"

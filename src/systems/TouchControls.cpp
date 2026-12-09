@@ -4,13 +4,37 @@
 
 TouchControls::TouchControls()
 {
-    const double y = Balance::kSceneHeight - 120;
+    setSideRoom(0);
+}
+
+void TouchControls::setSideRoom(double room)
+{
+    m_side = room;
+    if (!inSide()) {   // a row over the bottom right of the play field
+        const double y = Balance::kSceneHeight - 120;
+        m_buttons = {
+            {Action::Speeder,   {1440, y}, 82},
+            {Action::Bomber,    {1615, y}, 82},
+            {Action::Destroyer, {1790, y}, 82},
+            {Action::Nuke,      {1790, y - 190}, 66},
+            {Action::Pause,     {Balance::kSceneWidth - 70, 150}, 46},
+        };
+        return;
+    }
+    // A column in the bar right of the play field, close to it (away from
+    // the screen's edge, where an iPhone's camera can be), nothing covering
+    // the game. The thumb rests low, so the characters sit at the bottom.
+    const double r = qMin(82.0, (room - 24) / 2);
+    const double x = Balance::kSceneWidth + 12 + r;
+    const double step = 2 * r + 16;
+    const double bottom = Balance::kSceneHeight - 110;
+    const double nukeR = r * 0.8;
     m_buttons = {
-        {Action::Speeder,   {1440, y}, 82},
-        {Action::Bomber,    {1615, y}, 82},
-        {Action::Destroyer, {1790, y}, 82},
-        {Action::Nuke,      {1790, y - 190}, 66},
-        {Action::Pause,     {Balance::kSceneWidth - 70, 150}, 46},
+        {Action::Speeder,   {x, bottom - 2 * step}, r},
+        {Action::Bomber,    {x, bottom - step}, r},
+        {Action::Destroyer, {x, bottom}, r},
+        {Action::Nuke,      {x, bottom - 2 * step - r - 16 - nukeR}, nukeR},
+        {Action::Pause,     {x, 90}, qMin(46.0, r * 0.6)},
     };
 }
 
