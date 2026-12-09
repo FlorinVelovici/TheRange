@@ -25,6 +25,7 @@ public:
     void grantNuke();               // power-up: one more (or a full bar if full)
     int nukes() const { return m_nukes; }
     double charge() const;          // 0..1 towards the next nuke
+    void setHeadStart(double charge01) { m_headStart = charge01; }   // of the 2nd nuke when the fight starts
 
     void win() { m_stage = Stage::Won; }
     // After a victory: waves that keep getting harder, until you fall.
@@ -38,4 +39,5 @@ private:
     int m_nukes = 0;
     int m_kills = 0;   // towards the next nuke
     int m_absorbs = 0;
+    double m_headStart = 0;
 };

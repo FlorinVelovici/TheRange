@@ -58,6 +58,7 @@ add_library(therange_core STATIC
     src/entities/Nuke.h     src/entities/Nuke.cpp
     src/entities/EnemyShot.h src/entities/EnemyShot.cpp
     src/systems/Records.h   src/systems/Records.cpp
+    src/systems/Progress.h  src/systems/Progress.cpp
     src/ui/MenuModel.h
     src/ui/Overlay.h        src/ui/Overlay.cpp
     src/ui/OutlinedText.h   src/ui/OutlinedText.cpp
@@ -116,7 +117,7 @@ qt_add_executable(therange_balance tools/balance.cpp)
 target_link_libraries(therange_balance PRIVATE therange_core)
 
 enable_testing()
-foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu test_juice test_extras test_levels test_mechanics)
+foreach(name test_input test_player test_anim test_rules test_movement test_spawner test_combat test_difficulty test_boss test_menu test_juice test_extras test_levels test_mechanics test_progress)
     qt_add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE therange_core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})

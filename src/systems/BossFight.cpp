@@ -16,7 +16,7 @@ bool BossFight::update(double dt, int totalKills)
         if (m_warning <= 0) {
             m_stage = Stage::Fight;
             m_nukes = 1;   // start the fight with one ready
-            m_kills = 0;
+            m_kills = int(m_headStart * m_mode.killsPerNuke);   // a perk: the next one part charged
             return true;
         }
         return false;

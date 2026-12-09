@@ -30,6 +30,7 @@
 #include <QStringList>
 #include <QRandomGenerator>
 #include <QSettings>
+#include "systems/Progress.h"
 
 // Game: the menus and screens around a run (main menu, instructions, records,
 // settings, pause, end screen).
@@ -103,6 +104,8 @@ void Game::tickMenu()
         case Screen::Paused:       activate(OptResume); break;
         case Screen::Instructions:
         case Screen::Records:
+        case Screen::Achievements:
+        case Screen::Workshop:
         case Screen::Settings:     activate(OptBack); break;
         case Screen::Ended:        activate(OptMainMenu); break;
         case Screen::Menu:
@@ -143,6 +146,8 @@ void Game::activate(int option)
                           break;
     case OptInstructions: showInstructions(); break;
     case OptRecords:      showRecords(); break;
+    case OptAchievements: showAchievements(); break;
+    case OptWorkshop:     showWorkshop(); break;
     case OptExit:         close(); break;
     case OptResume:       resume(); break;
     case OptMainMenu:     showMenu(); break;
@@ -184,6 +189,8 @@ void Game::activate(int option)
     }
     case OptBack: {
         const int from = m_screen == Screen::Records ? OptRecords
+                       : m_screen == Screen::Achievements ? OptAchievements
+                       : m_screen == Screen::Workshop ? OptWorkshop
                        : m_screen == Screen::Settings ? OptSettings
                        : m_screen == Screen::Levels ? OptLevels : OptInstructions;
         showMenu();
@@ -191,6 +198,21 @@ void Game::activate(int option)
         m_overlay->refresh(m_menu);
         break;
     }
+    default:
+        if (option >= OptPerk0 && option < OptPerk0 + kPerkCount) {   // workshop: on / off
+            QSettings settings;
+            Perks perks(settings);
+            const Perk p = Perk(option - OptPerk0);
+            if (perks.isOpen(p, LevelProgress(settings).totalStars()))
+                perks.setOn(p, !perks.isOn(p));
+            else
+                Sound::play(Sfx::Ricochet);   // locked
+            const int selected = m_menu.selectedIndex();
+            showWorkshop();
+            m_menu.select(selected);
+            m_overlay->refresh(m_menu);
+        }
+        break;
     }
 }
 
@@ -219,6 +241,9 @@ void Game::showMenu()
                                            {OptDaily, today > 0 ? QString("Daily challenge  (best today %1)").arg(today)
                                                                 : QString("Daily challenge")},
                                            {OptTutorial, "Tutorial"}, {OptMode, modeLabel()},
+                                           {OptWorkshop, QString("Workshop  (%1 stars)").arg(LevelProgress(settings).totalStars())},
+                                           {OptAchievements, QString("Achievements  (%1 / %2)")
+                                                                 .arg(AchievementLog(settings).count()).arg(kAchievementCount)},
                                            {OptInstructions, "Instructions"}, {OptRecords, "Records"},
                                            {OptSettings, "Settings"}};
 #ifndef Q_OS_WASM
@@ -273,6 +298,48 @@ void Game::showRecords()
     }
     m_menu = MenuModel({{OptBack, "Back"}});
     m_overlay->show("RECORDS", QColor(255, 200, 90), lines.join("\n"), m_menu);
+}
+
+void Game::showAchievements()
+{
+    m_screen = Screen::Achievements;
+    QSettings settings;
+    AchievementLog log(settings);
+    QStringList lines;
+    for (int i = 0; i < kAchievementCount; ++i) {
+        const AchievementInfo info = achievementInfo(Achievement(i));
+        const bool got = log.has(Achievement(i));
+        lines << QString("%1 %2%3").arg(got ? QChar(0x2605) : QChar(0x00B7))   // star / dot
+                     .arg(QString(info.name), -16).arg(info.text);
+    }
+    m_menu = MenuModel({{OptBack, "Back"}});
+    m_overlay->show(QString("ACHIEVEMENTS  %1/%2").arg(log.count()).arg(kAchievementCount), QColor(255, 220, 90),
+                    lines.join("\n"), m_menu);
+}
+
+// Perks bought with nothing but stars: each opens at a number of them and is
+// then on, unless turned off here.
+void Game::showWorkshop()
+{
+    m_screen = Screen::Workshop;
+    QSettings settings;
+    const int stars = LevelProgress(settings).totalStars();
+    Perks perks(settings);
+    QStringList lines;
+    lines << QString("You have %1 of 75 stars. Stars open perks for good;").arg(stars)
+          << "each one can be turned on or off. Not in the daily challenge.";
+    std::vector<MenuModel::Option> options;
+    for (int i = 0; i < kPerkCount; ++i) {
+        const Perk p = Perk(i);
+        const PerkInfo info = perkInfo(p);
+        lines << "" << QString("%1: %2").arg(info.name, info.text);
+        options.push_back({OptPerk0 + i, perks.isOpen(p, stars)
+                                             ? QString("%1:  %2").arg(info.name, perks.isOn(p) ? "ON" : "off")
+                                             : QString("%1:  %2 stars to open").arg(info.name).arg(info.stars)});
+    }
+    options.push_back({OptBack, "Back"});
+    m_menu = MenuModel(std::move(options));
+    m_overlay->show("WORKSHOP", QColor(140, 230, 255), lines.join("\n"), m_menu);
 }
 
 void Game::loadBindings()
@@ -503,6 +570,35 @@ void Game::showEnd()
             lines << "Lost to: the boss reached the line";
         else if (!m_lastHurtBy.isEmpty())
             lines << QString("Lost to: %1").arg(m_lastHurtBy);
+    }
+    // Achievements: only real runs earn them, like records.
+    if (counts) {
+        LevelOutcome o;
+        o.level = m_level;
+        o.cleared = cleared;
+        o.boss = level.isBoss();
+        o.bossVariant = level.bossVariant;
+        o.mode = m_difficulty;
+        o.stars = stars;
+        o.ricochets = m_score.ricochets - m_levelStartRicochets;
+        o.bestCombo = run.bestCombo;
+        o.bestChain = m_score.chain.best();
+        o.endlessTime = m_endless ? m_endlessTime : 0;
+        o.daily = m_daily;
+        LevelProgress progress(settings);
+        o.totalStars = progress.totalStars();
+        o.worldPerfect = true;
+        for (int i = (level.world - 1) * kLevelsPerWorld + 1; i <= level.world * kLevelsPerWorld; ++i)
+            o.worldPerfect = o.worldPerfect && progress.stars(i) == 3;
+        const std::vector<Achievement> fresh = AchievementLog(settings).record(o);
+        if (fresh.size() == 1)
+            lines << QString("ACHIEVEMENT: %1 - %2").arg(achievementInfo(fresh[0]).name, achievementInfo(fresh[0]).text);
+        else if (!fresh.empty()) {
+            QStringList names;
+            for (Achievement a : fresh)
+                names << achievementInfo(a).name;
+            lines << QString("ACHIEVEMENTS: %1").arg(names.join(", "));
+        }
     }
     if (!m_touchMode)
         lines << "R: play again at once";

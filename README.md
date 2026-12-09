@@ -40,6 +40,8 @@ The original 2019 version is kept at the tag [`original-2019`](../../tree/origin
 
 There are **25 levels in 5 worlds**. Levels 1-4 of a world end when you reach a kill target; each one teaches one new idea, or mixes ones you already know. Level 5 of every world is its boss. **Play** starts the highest level you have opened; **Levels** opens a 5x5 grid (arrows or mouse, Enter to play). Clearing a level opens the next and gives up to three stars: one for clearing it, two with half your health or more left, three without losing a life. The end screen offers the next level; score and upgrades carry over and health is restored. Later levels are a little faster and denser, on top of the Easy / Normal / Hard mode.
 
+Stars also open **Workshop** perks for good: a spare heart at 10 stars, a half-charged second nuke in boss fights at 20, a 6-second shield at the start of each level at 35, and a longer combo at 50. Each can be turned off; none is used in the daily challenge. **Achievements** (17) reward clearing a level without losing a life or without a single ricochet, long combos and chains, each boss, Hard mode, stars, endless and the daily challenge; they are checked at the end of each level and listed from the main menu.
+
 | World | Levels | New ideas | Boss |
 |---|---|---|---|
 | 1 The Range | 1 First Contact, 2 Swarm, 3 Shifting Colours, 4 Return Fire | swarms, shifters, shooters | 5 **Nemesis**: aimed pairs, then fans of three |

@@ -1,4 +1,5 @@
 #include "core/Game.h"
+#include "systems/Progress.h"
 #include "fx/Darkness.h"
 #ifdef Q_OS_WASM
 #include <emscripten.h>
@@ -196,6 +197,17 @@ void Game::startRun()
     m_endlessTime = 0;
     const quint32 seed = m_daily ? levelSeed() : m_seed ? m_seed : QRandomGenerator::global()->generate();
     m_upgradeRng = QRandomGenerator(seed ^ 0xa5u);
+    // Workshop perks: none in the daily (fair scores) or for the bot (the demo
+    // and the balance numbers stay those of the plain game).
+    m_perks = 0;
+    if (!m_daily && !m_bot) {
+        QSettings settings;
+        const int stars = LevelProgress(settings).totalStars();
+        Perks perks(settings);
+        for (int i = 0; i < kPerkCount; ++i)
+            if (perks.active(Perk(i), stars))
+                m_perks |= 1u << i;
+    }
     startLevel(seed, ShipType::Speeder);
     // The first run (or one chosen from the menu) starts with the tutorial.
     const bool firstTime = !QSettings().value("tutorialDone", false).toBool();
@@ -221,7 +233,7 @@ void Game::startLevel(quint32 seed, ShipType ship)
 {
     m_world.clear();
     const DifficultySettings mode = levelMode();
-    m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth + m_upgrades.extraHealth(),
+    m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth + m_upgrades.extraHealth() + perkBonusHealth(),
                                                     mode.invulnTime), 10);
     m_player->setShip(ship);
     const LevelInfo &info = levelInfo(m_level);
@@ -241,6 +253,8 @@ void Game::startLevel(quint32 seed, ShipType ship)
     else if (m_skipToBoss)
         fightMode.bossAfterKills = 0;
     m_fight = std::make_unique<BossFight>(fightMode);
+    if (perkOn(int(Perk::PrimedNuke)))
+        m_fight->setHeadStart(PerkEffect::kNukeHead);
     m_boss = nullptr;
     m_lastKills = m_score.kills;
     m_killsOffset = m_score.kills;   // this level's kills bring its boss
@@ -264,6 +278,9 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_phaseBanner = 0;
     m_levelStartPoints = m_score.points;
     m_levelStartKills = m_score.kills;
+    m_levelStartRicochets = m_score.ricochets;
+    if (perkOn(int(Perk::OpeningShield)))
+        m_player->giveShield(PerkEffect::kShieldSeconds);
 
     m_background = Art::get(level.background).pixmap;
     resetCachedContent();   // the background is cached by the view
@@ -281,6 +298,11 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_input.clear();
     m_clock.restart();
     m_screen = Screen::Playing;
+}
+
+int Game::perkBonusHealth() const
+{
+    return perkOn(int(Perk::SpareHeart)) ? PerkEffect::kExtraHealth : 0;
 }
 
 void Game::startNextLevel()
@@ -850,7 +872,8 @@ void Game::applyUpgrades()
 {
     m_player->setCooldownFactor(m_upgrades.cooldownFactor());
     m_player->setSpeedFactor(m_upgrades.speedFactor());
-    m_score.combo.setBonus(m_upgrades.comboWindowBonus());
+    m_score.combo.setBonus(m_upgrades.comboWindowBonus()
+                           + (perkOn(int(Perk::LongFuse)) ? PerkEffect::kComboBonus : 0.0));
     m_combat->setChainFactor(m_upgrades.chainFactor());
     m_combat->setForgiving(m_upgrades.forgiving());
 }

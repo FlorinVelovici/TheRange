@@ -86,12 +86,14 @@ protected:
 
 private:
     // What is on screen. Only Playing runs the game; the others are menus.
-    enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended, Choosing, Levels };
+    enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended, Choosing, Levels,
+                        Achievements, Workshop };
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
                   OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake,
-                  OptUpgrade0, OptUpgrade1, OptUpgrade2, OptLevels };
+                  OptUpgrade0, OptUpgrade1, OptUpgrade2, OptLevels, OptAchievements, OptWorkshop,
+                  OptPerk0 = 100 };   // OptPerk0 + i: the workshop's perk i
 
     void tick();
     void tickPlaying(double dt);
@@ -101,6 +103,9 @@ private:
     void showMenu();
     void showInstructions();
     void showRecords();
+    void showAchievements();
+    void showWorkshop();
+    int perkBonusHealth() const;
     void showSettings();
     QString settingsLabel(int option) const;
     void loadBindings();
@@ -230,6 +235,10 @@ private:
     bool m_openLevels = false;
     int m_levelStartPoints = 0;     // the score when this level began
     int m_levelStartKills = 0;
+    int m_levelStartRicochets = 0;
+    // Workshop perks in use this run (bits by Perk); none in the daily or for the bot.
+    unsigned m_perks = 0;
+    bool perkOn(int perk) const { return m_perks & (1u << perk); }
     std::unique_ptr<LevelSelectView> m_levelView;
     LevelGridModel m_grid;
     double m_levelTime = 0;

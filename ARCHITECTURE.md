@@ -123,6 +123,7 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 
 ### `ui/`
 - **Ecrane** — `Game` are o stare `Screen`: Menu, Instructions, Records, Playing, Paused, Ended. Doar Playing rulează jocul; celelalte sunt meniuri desenate de **Overlay**, în scenă, ca să se scaleze cu jocul și să meargă la fel în browser.
+- **Progres între runde** — `systems/Progress`: trofeele (`AchievementLog`, verificate din `LevelOutcome` la finalul fiecărui nivel, doar în rundele adevărate, nu cu botul) și perk-urile din Workshop (`Perks`), deschise de numărul total de stele și pornite implicit. Perk-urile nu se folosesc în daily challenge și nici de bot, deci tabelele de balans rămân cele ale jocului simplu.
 - **MenuModel** — lista de opțiuni și selecția, ca logică pură (testată). Se navighează cu `W`/`S` sau săgeți, `Enter`/`Space` alege, `Esc` înapoi; merge și cu mouse-ul.
 - **Meniul principal** — Play, Mode (`A`/`D`, săgeți sau `1`/`2`/`3`), Instructions, Records, Exit, plus legenda „personaj → inamicul pe care îl omoară”.
 - **Instructions** — textul e generat din aceleași key-binding-uri pe care le folosește jocul.
