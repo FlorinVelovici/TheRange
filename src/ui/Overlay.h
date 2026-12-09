@@ -29,6 +29,7 @@ public:
 
     void refresh(const MenuModel &menu);          // labels and selection changed
     int optionAt(QPointF scenePos) const;         // -1 if none
+    QList<QRectF> optionRects() const { return m_optionRects; }   // scene units, for tests
 
 private:
     void clearItems();

@@ -213,6 +213,11 @@ private:
     // Phones wider than 16:9 in touch mode: the view takes in the black bars
     // beside the play field, and the touch buttons move there.
     double m_sideRoom = 0;
+    // Browser tests (tests/browser): with ?test in the address the game
+    // publishes what is on screen as JSON in globalThis.theRangeState, and
+    // obeys globalThis.theRangeCommand ("lose:<points>" ends the run).
+    bool m_testHooks = false;
+    void runTestHooks();
     QRectF viewRect() const;
     void updateSideRoom();
     void applyTouch();

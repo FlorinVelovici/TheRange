@@ -120,8 +120,16 @@ Browser build (Qt for WebAssembly, single-threaded, with Emscripten active):
 ```sh
 qt-cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DTHERANGE_SOUND=OFF -DTHERANGE_ORIGINAL_ART=OFF
 cmake --build build-wasm -j
-cp web/index.html build-wasm/          # our page (draws at ~1280x720, the browser scales it)
+cp -r web/. build-wasm/                # our page (adaptive resolution), app manifest, icons, service worker
 python3 -m http.server -d build-wasm   # then open http://localhost:8000/ (add ?profile for frame timings)
+```
+
+Phone tests on the browser build: Chromium as an Android phone and WebKit (Safari's engine) as an iPhone, played by touch (menus, character buttons, stick, Share, offline). They run on every push before the site is published; screenshots land in `tests/browser/out`.
+
+```sh
+tests/browser/run.sh build-wasm        # in Playwright's container (podman)
+pip install pytest playwright && python -m playwright install chromium webkit
+python -m pytest tests/browser --site=build-wasm   # or directly, where the browsers run
 ```
 
 Other options:

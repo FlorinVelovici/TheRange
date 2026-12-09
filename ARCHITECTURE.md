@@ -13,7 +13,7 @@ Versiunea originală (2019) e păstrată în git la tag-ul `original-2019`, pent
 | Timp | **O singură buclă de joc** la 60 FPS cu `dt` | Înlocuiește zecile de `QTimer` (câte unul pe obiect) |
 | Memorie | `World` deține entitățile (`std::unique_ptr`); nimic nu face `delete this` | Elimină crash-urile de tip use-after-free |
 | Date de echilibru | Un singur loc (`Balance.h`, apoi JSON) | Schimbi viteze/vieți fără să cauți prin cod |
-| Teste | QtTest pe logica pură (reguli, mișcări, spawner) | Logica e separată de grafică, deci testabilă |
+| Teste | QtTest pe logica pură (reguli, mișcări, spawner); Playwright pe versiunea web | Logica e separată de grafică, deci testabilă; telefoanele se testează automat, nu de mână |
 
 ## Diagrama
 
@@ -110,6 +110,7 @@ Mișcările noi se adaugă ca o clasă nouă, fără să modifici `Enemy`.
 - **Provocarea zilei** — seed-ul e un hash FNV-1a al datei UTC (`dailySeed`), deci toți jucătorii primesc aceleași valuri în aceeași zi. Modul e mereu Normal, iar modul tău ales nu se schimbă. Fiecare zi are un record separat (`daily/yyyyMMdd`). Nivelul 2 are tot un seed derivat din zi.
 - **Accesibilitate** (Settings) — simboluri pentru daltoniști: un triunghi, pătrat sau cerc alb pe tot ce ține de o culoare (personaj, inamicii lui, globurile pe care le absoarbe). Sunt pictate în `Art::get`, iar cheile de cache primesc `Art::cacheTag()`. Viteza jocului poate fi 100/85/70%: doar `dt`-ul din timpul jocului e scalat, nu și botul. Tremuratul ecranului se poate opri.
 - **TouchControls** (`systems/TouchControls`, desenat de `ui/TouchOverlay`) — pe telefon: joystick plutitor în jumătatea stângă și trei butoane colorate în dreapta. Ții apăsat un buton și devii personajul acela și tragi. Mai sunt un buton de nuke și unul de pauză. Atingerile devin apăsări de taste (`Game::applyTouch`), deci restul jocului nu știe de touch. Butoanele au zone de atingere mai mari decât desenul; unde se suprapun, câștigă cel mai apropiat. Degetul poate aluneca de pe un personaj pe altul, iar o atingere mai scurtă decât un cadru tot contează o dată (`TouchControls::take`). În browser, în timpul jocului, degetele vin direct din pagină (`web/index.html` le pune într-o coadă, `Game::readWebTouches` o golește în fiecare cadru), nu prin Qt: în Qt 6.8.3, atingerile anulate de Safari se pierdeau. Pagina blochează și zoom-ul, lupa și tragerea la apăsare lungă. Pe telefoanele mai late decât 16:9, vederea cuprinde și benzile negre de lângă teren (`Game::updateSideRoom`), iar butoanele trec într-o coloană în banda din dreapta (`TouchControls::setSideRoom`). Le desenează `Game::drawForeground`, peste benzile negre, deci nu mai acoperă jocul.
+- **Teste pe telefon** (`tests/browser`) — Playwright pornește versiunea web în Chromium (Android) și WebKit (motorul Safari, iPhone) și o joacă prin atingere: meniu, butoanele de personaj (și atingeri scurte), glisare, joystick, Share, pornire fără internet, mesajul de întoarcere a telefonului. Cu `?test` în adresă, jocul publică ce e pe ecran în `globalThis.theRangeState` (`Game::runTestHooks`), deci testele citesc poziții, nu pixeli. Rulează pe GitHub înainte de publicare: o versiune care pică nu ajunge online.
 - **Share** (`systems/Share`) — „Share score” la final: un text cu ce a făcut runda (nivel, stele, endless sau provocarea zilei) și linkul. În browser deschide meniul de partajare al telefonului (`navigator.share`) sau copiază textul; pe calculator, îl copiază în clipboard. În meniuri, Qt transformă atingerea în click. Apare la prima atingere sau cu `--touch`; în browser apare de la început pe ecranele unde degetul e indicatorul principal (`pointer: coarse`). Textele („press 1”) devin „tap the cyan button”, iar meniurile au opțiuni mai mari (`Overlay::setLarge`), fără cardurile cu personaje deasupra.
 - **PWA** (`web/manifest.webmanifest`, `web/sw.js`, iconițe din sprite-ul lui Chroma) — varianta web se poate instala ca aplicație: pornește pe tot ecranul și merge offline. Service worker-ul ia întâi de pe rețea (o versiune nouă apare imediat) și folosește copia salvată doar când rețeaua lipsește.
 - **PowerUps** — la fiecare 15 kill-uri dintr-un combo neîntrerupt cade un power-up din ultimul inamic: scut (ia următoarea lovitură, nu și inamicii scăpați), foc rapid 8 s, +1 viață (doar dacă lipsește ceva), +1 nuke (doar în lupta cu boss-ul). Cad încet; le iei atingându-le.
@@ -156,6 +157,7 @@ TheRange/
 ├── docs/screenshots/  # capturi cu arta desenată în cod
 ├── .github/workflows/ # CI (build + teste) și Pages (WebAssembly)
 └── tests/             # QtTest: reguli, mișcări, spawner, combat, boss, meniu, juice, extras
+    └── browser/       # Playwright: jocul web pe un Android (Chromium) și un iPhone (WebKit), jucat prin atingere
 ```
 
 ## Artă

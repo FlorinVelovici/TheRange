@@ -4,6 +4,9 @@
 #include <emscripten/val.h>
 #endif
 #include <QApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <cstdio>
 #include <QFont>
 #include <QGraphicsRectItem>
@@ -184,6 +187,52 @@ void Game::readWebTouches()
         }
     }
     queue.set("length", 0);
+#endif
+}
+
+void Game::runTestHooks()
+{
+#ifdef Q_OS_WASM
+    if (!m_testHooks)
+        return;
+    using emscripten::val;
+    val global = val::global("globalThis");
+    const val command = global["theRangeCommand"];
+    if (command.isString()) {
+        const QString c = QString::fromStdString(command.as<std::string>());
+        global.set("theRangeCommand", val::undefined());
+        if (c.startsWith("lose:") && m_screen == Screen::Playing && m_player) {
+            m_score.points = c.mid(5).toInt();
+            while (m_player->health() > 0)
+                m_player->loseHealth();
+        }
+    }
+    // Where things are, in CSS pixels from the game's top-left corner.
+    auto at = [this](QPointF scenePoint) {
+        const QPointF p = viewport()->mapToGlobal(mapFromScene(scenePoint));
+        return QJsonArray{p.x(), p.y()};
+    };
+    QJsonObject state{{"screen", int(m_screen)}, {"touch", m_touchMode}, {"side", m_sideRoom}};
+    const QRectF field = m_scene.sceneRect();
+    state["field"] = QJsonArray{at(field.topLeft()), at(field.bottomRight())};
+    QJsonObject buttons;
+    for (const auto &b : m_touch.buttons())
+        buttons[QString::number(int(b.action))] = QJsonObject{{"at", at(b.center)}, {"r", b.radius * transform().m11()}};
+    state["buttons"] = buttons;
+    QJsonArray options;
+    if (m_overlay->isVisible()) {
+        const QList<QRectF> rects = m_overlay->optionRects();
+        for (int i = 0; i < rects.size() && i < m_menu.count(); ++i)
+            options.append(QJsonObject{{"label", m_menu.labelAt(i)}, {"at", at(rects[i].center())}});
+    }
+    state["options"] = options;
+    if (m_player) {
+        state["ship"] = int(m_player->ship());
+        state["player"] = at(m_player->pos());
+        state["health"] = m_player->health();
+    }
+    const QByteArray json = QJsonDocument(state).toJson(QJsonDocument::Compact);
+    global.set("theRangeState", json.toStdString());
 #endif
 }
 

@@ -54,6 +54,26 @@ jobs:
           cp -r web/. site/   # our page (adaptive resolution), app manifest, icons, service worker
           cp build-wasm/TheRange.js build-wasm/TheRange.wasm build-wasm/qtloader.js site/
 
+      # Phones, before anything is published: Chromium as an Android phone,
+      # WebKit (Safari's engine) as an iPhone, playing by touch.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test on phones
+        run: |
+          pip install pytest playwright==1.65.3
+          python -m playwright install --with-deps chromium webkit
+          python -m pytest -v tests/browser --site=site
+
+      - name: Keep the test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-screenshots
+          path: tests/browser/out
+          if-no-files-found: ignore
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
