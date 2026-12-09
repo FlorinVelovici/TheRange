@@ -60,6 +60,8 @@ add_library(therange_core STATIC
 target_include_directories(therange_core PUBLIC src)
 target_link_libraries(therange_core PUBLIC Qt6::Widgets)
 # Desktop: draw through OpenGL so frames follow the screen's refresh (vsync).
+# Not in the browser: there Qt's WebGL drawing measured slower than its CPU
+# drawing (integrated Intel GPU), and the download is smaller without it.
 if(NOT EMSCRIPTEN)
     find_package(Qt6 QUIET COMPONENTS OpenGLWidgets)
     if(Qt6OpenGLWidgets_FOUND)

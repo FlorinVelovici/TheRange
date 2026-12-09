@@ -158,16 +158,16 @@ QString Game::pressText(ShipType ship) const
 
 void Game::paintEvent(QPaintEvent *event)
 {
-    if (!m_profile) {
-        QGraphicsView::paintEvent(event);
-        return;
-    }
     QElapsedTimer t;
-    t.start();
+    if (m_profile)
+        t.start();
     QGraphicsView::paintEvent(event);
-    m_profPaint += t.nsecsElapsed() / 1e6;
-    ++m_profPaints;
+    if (m_profile) {
+        m_profPaint += t.nsecsElapsed() / 1e6;
+        ++m_profPaints;
+    }
 }
+
 
 void Game::focusOutEvent(QFocusEvent *event)
 {
@@ -205,4 +205,5 @@ void Game::resizeEvent(QResizeEvent *event)
 {
     QGraphicsView::resizeEvent(event);
     fitInView(sceneRect(), Qt::KeepAspectRatio);
+    viewport()->update();   // repaint everything once: the view only repaints what changed
 }

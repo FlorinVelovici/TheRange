@@ -72,6 +72,7 @@ protected:
     void focusOutEvent(QFocusEvent *event) override;
     bool viewportEvent(QEvent *event) override;   // touch screens
     void paintEvent(QPaintEvent *event) override;   // timed with THERANGE_PROFILE=1
+
     void mouseMoveEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;

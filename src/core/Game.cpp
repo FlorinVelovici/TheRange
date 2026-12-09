@@ -51,11 +51,7 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setViewportUpdateMode(QGraphicsView::FullViewportUpdate);
-#ifndef Q_OS_WASM
-    // In the browser smoothing every sprite costs too much on the CPU (and
-    // pixel art looks right without it).
     setRenderHint(QPainter::SmoothPixmapTransform);
-#endif
     setCacheMode(QGraphicsView::CacheBackground);
     setFocusPolicy(Qt::StrongFocus);
     setWindowTitle("TheRange");
@@ -101,7 +97,8 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     // In the browser: add ?profile to the address to print frame timings.
     m_profile = m_profile || emscripten_run_script_int("location.search.indexOf('profile') >= 0 ? 1 : 0");
     // Qt draws on the CPU here: repainting the whole view every frame took
-    // ~15 ms at 1280x720, repainting only what changed takes ~3 ms.
+    // ~15 ms at 1280x720, repainting only what changed takes ~3-10 ms.
+    // The page (web/index.html) also lowers the resolution on slow computers.
     setViewportUpdateMode(QGraphicsView::SmartViewportUpdate);
 #endif
     m_timer.setTimerType(Qt::PreciseTimer);

@@ -21,15 +21,74 @@
     // 1 on big windows, never above 1 on high-density screens), and the
     // browser scales the picture up on the GPU.
     const screen = document.getElementById("screen");
+    // The game draws at most this many pixels wide; the browser scales the
+    // picture to the window on the GPU. Slow computers get a lower width
+    // (see below); ?res=1280 fixes it.
+    const realRatio = window.devicePixelRatio;
+    const fixedWidth = Number(new URLSearchParams(location.search).get("res"));
+    const widths = [800, 1024, 1280, 1600, 1920];
+    let step = widths.indexOf(Number(localStorage.getItem("theRangeWidth")));
+    if (step < 0)
+      step = widths.length - 1;
+    const width = () => fixedWidth || widths[step];
     Object.defineProperty(window, "devicePixelRatio", {
-      get: () => Math.min(1, 1280 / Math.max(window.innerWidth, window.innerHeight * 16 / 9)),
+      get: () => Math.min(realRatio, width() / Math.max(window.innerWidth, window.innerHeight * 16 / 9)),
     });
+
+    // Adaptive resolution: every 2 seconds, look at how long the browser's
+    // frames took. Slower than ~50 per second twice in a row (one busy moment
+    // is not enough): one step down. Fast for 10 seconds: one step up, but
+    // never back to a step that was too slow.
+    let tooSlow = widths.length;   // lowest step found too slow
+    function setStep(s) {
+      step = s;
+      localStorage.setItem("theRangeWidth", widths[step]);
+      window.dispatchEvent(new Event("resize"));   // Qt picks up the new pixel ratio
+    }
+    function watchFrames() {
+      let frames = 0, last = performance.now(), worst = 0, since = last, fastFor = 0, slow = 0, settle = false;
+      function frame(now) {
+        if (now - last > 250) {   // hidden tab or a pause: start the window again
+          frames = 0; since = now; worst = 0;
+        } else {
+          frames++;
+          worst = Math.max(worst, now - last);
+        }
+        last = now;
+        if (now - since >= 2000 && frames > 0) {
+          const avg = (now - since) / frames;
+          if (settle) {   // the window right after a change repaints everything: skip it
+            settle = false;
+          } else if (avg > 20 && step > 0 && ++slow >= 2) {
+            tooSlow = Math.min(tooSlow, step);
+            setStep(step - 1);
+            fastFor = 0; slow = 0; settle = true;
+          } else if (avg > 20) {
+            fastFor = 0;
+          } else if (avg < 17.5 && step + 1 < tooSlow && step + 1 < widths.length) {
+            fastFor += now - since;
+            slow = 0;
+            if (fastFor >= 10000) { setStep(step + 1); fastFor = 0; settle = true; }
+          } else {
+            fastFor = 0; slow = 0;
+          }
+          if (window.theRangeDebug)
+            console.log(`frames avg ${avg.toFixed(1)} ms, worst ${worst.toFixed(1)} ms, width ${widths[step]}`);
+          frames = 0; since = now; worst = 0;
+        }
+        requestAnimationFrame(frame);
+      }
+      if (!fixedWidth)
+        requestAnimationFrame(frame);
+    }
 
     async function init() {
       try {
         await qtLoad({
+          // ?autoplay&level=2 in the address becomes --autoplay --level 2 (for testing)
+          arguments: [...new URLSearchParams(location.search)].flatMap(([k, v]) => v ? [`--${k}`, v] : [`--${k}`]),
           qt: {
-            onLoaded: () => { document.getElementById("loading").style.display = "none"; },
+            onLoaded: () => { document.getElementById("loading").style.display = "none"; setTimeout(watchFrames, 3000); },
             onExit: e => { document.getElementById("status").textContent = "Stopped" + (e.text ? `: ${e.text}` : ""); },
             entryFunction: window.TheRange_entry,
             containerElements: [screen],
