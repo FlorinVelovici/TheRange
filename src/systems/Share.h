@@ -15,6 +15,6 @@ struct ShareInfo
     double endlessTime = 0;     // seconds lasted in endless, 0 if not endless
 };
 
-inline constexpr const char *kShareUrl = "https://florinvelovici.github.io/TheRange/";
+inline constexpr const char *kShareUrl = "https://therange.pages.dev";
 
 QString shareMessage(const ShareInfo &info);

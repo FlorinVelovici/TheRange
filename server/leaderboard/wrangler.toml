@@ -13,4 +13,4 @@ database_id = "08b5b41e-f926-4fa5-85b8-cd03e081cde1"
 
 [vars]
 # Pages allowed to send scores (the game's own site, and local testing).
-ORIGINS = "https://florinvelovici.github.io,http://localhost:8000,http://localhost:8765,http://127.0.0.1:8765"
+ORIGINS = "https://therange.pages.dev,https://florinvelovici.github.io,http://localhost:8000,http://localhost:8765,http://127.0.0.1:8765"
