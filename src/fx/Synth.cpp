@@ -223,6 +223,10 @@ const char *name(Music track)
     case Music::None: return "none";
     case Music::Main: return "music_main";
     case Music::Boss: return "music_boss";
+    case Music::Frozen: return "music_frozen";
+    case Music::Swamp: return "music_swamp";
+    case Music::Volcano: return "music_volcano";
+    case Music::Void: return "music_void";
     }
     return "";
 }
@@ -285,15 +289,43 @@ std::vector<qint16> renderSong(const Song &s)
     return m.done();
 }
 
-} // namespace
+// The intensity layer of a song: kick on every beat, sixteenth hats, a
+// snare on 2 and 4 with a fill at the end, and the bass root pulsing an
+// octave down. Folded to the very same length as the song.
+std::vector<qint16> renderLayer(const Song &s)
+{
+    Mixer m;
+    const double beat = 60.0 / s.bpm;
+    const int bars = int(s.roots.size());
+    for (int bar = 0; bar < bars; ++bar) {
+        const double t0 = bar * 4 * beat;
+        for (int b = 0; b < 4; ++b) {
+            const double t = t0 + b * beat;
+            m.add(v(Wave::Sine, 120, 40, 0.16, 0.5, 2.0, t));
+            if (b % 2 == 1)
+                m.add(v(Wave::Noise, 6000, 3000, 0.14, 0.22, 2.2, t));
+            for (int i = 0; i < 4; ++i)
+                m.add(v(Wave::Noise, 10000, 10000, 0.025, i % 2 ? 0.035 : 0.06, 3.0, t + i * beat / 4));
+        }
+        if (bar % 4 == 3)   // a fill into the next phrase
+            for (int i = 0; i < 4; ++i)
+                m.add(v(Wave::Noise, 5000 - 600 * i, 2500, 0.09, 0.14 + 0.03 * i, 2.5, t0 + 3 * beat + i * beat / 4));
+        for (int i = 0; i < 8; ++i) {
+            const double f = midi(s.roots[bar] - 12);
+            m.add(v(Wave::Saw, f, f, beat / 2 * 0.7, 0.12, 2.0, t0 + i * beat / 2));
+        }
+    }
+    m.foldTo(int(bars * 4 * beat * Synth::kRate));
+    return m.done();
+}
 
-std::vector<qint16> music(Music track)
+Song song(Music track)
 {
     switch (track) {
     case Music::None:
         return {};
     case Music::Main:   // A minor, easy-going
-        return renderSong({112,
+        return {112,
                            {45, 41, 48, 43, 45, 41, 43, 40},
                            {true, false, false, false, true, false, false, false},
                            {{0, 76, 1.5}, {1.5, 74, 0.5}, {2, 72, 1}, {3, 69, 1},
@@ -304,18 +336,70 @@ std::vector<qint16> music(Music track)
                             {20, 77, 1}, {21, 76, 1}, {22, 72, 2},
                             {24, 74, 1}, {25, 76, 0.5}, {25.5, 74, 0.5}, {26, 71, 2},
                             {28, 68, 2}, {30, 71, 1}, {31, 76, 1}},
-                           Wave::Triangle, 2, false});
+                           Wave::Triangle, 2, false};
     case Music::Boss:   // D minor, driving
-        return renderSong({144,
+        return {144,
                            {38, 38, 34, 34, 31, 31, 33, 33},
                            {true, true, false, false, true, true, false, false},
                            {{0, 74, 1}, {1, 77, 1}, {2, 81, 1}, {3, 77, 1}, {4, 76, 2}, {6, 74, 2},
                             {8, 74, 1}, {9, 77, 1}, {10, 82, 1}, {11, 77, 1}, {12, 81, 2}, {14, 77, 2},
                             {16, 79, 1}, {17, 82, 1}, {18, 86, 1}, {19, 82, 1}, {20, 81, 2}, {22, 79, 2},
                             {24, 76, 1}, {25, 81, 1}, {26, 85, 1}, {27, 81, 1}, {28, 76, 2}, {30, 73, 2}},
-                           Wave::Saw, 4, true});
+                           Wave::Saw, 4, true};
+    case Music::Frozen:   // E minor, slow and cold
+        return {96,
+                {40, 36, 43, 38, 40, 36, 38, 35},
+                {true, false, false, false, true, false, false, false},
+                {{0, 79, 2}, {2, 76, 2}, {4, 83, 1.5}, {5.5, 81, 0.5}, {6, 79, 2},
+                 {8, 74, 1}, {9, 76, 1}, {10, 79, 2}, {12, 78, 4},
+                 {16, 79, 2}, {18, 83, 2}, {20, 84, 1.5}, {21.5, 83, 0.5}, {22, 79, 2},
+                 {24, 78, 1}, {25, 79, 1}, {26, 81, 2}, {28, 75, 4}},
+                Wave::Triangle, 2, false};
+    case Music::Swamp:   // D minor, a lazy bounce
+        return {104,
+                {38, 38, 43, 43, 41, 41, 36, 45},
+                {true, true, false, false, false, false, false, false},
+                {{0, 74, 1}, {1, 77, 0.5}, {1.5, 79, 0.5}, {2, 77, 1}, {3, 74, 1}, {4, 72, 1}, {5, 74, 3},
+                 {8, 79, 1}, {9, 81, 0.5}, {9.5, 79, 0.5}, {10, 77, 1}, {11, 74, 1}, {12, 79, 4},
+                 {16, 77, 1}, {17, 76, 1}, {18, 74, 1}, {19, 72, 1}, {20, 77, 2}, {22, 76, 2},
+                 {24, 72, 1}, {25, 74, 1}, {26, 76, 2}, {28, 73, 4}},
+                Wave::Saw, 2, false};
+    case Music::Volcano:   // C minor, fast and hot
+        return {132,
+                {36, 36, 44, 44, 39, 39, 43, 43},
+                {true, true, false, false, false, false, false, false},
+                {{0, 72, 0.5}, {0.5, 75, 0.5}, {1, 79, 1}, {2, 77, 1}, {3, 75, 1}, {4, 74, 2}, {6, 72, 2},
+                 {8, 80, 1}, {9, 79, 1}, {10, 77, 1}, {11, 75, 1}, {12, 77, 4},
+                 {16, 72, 0.5}, {16.5, 75, 0.5}, {17, 79, 1}, {18, 84, 2}, {20, 82, 2}, {22, 79, 2},
+                 {24, 83, 1}, {25, 84, 1}, {26, 86, 2}, {28, 83, 4}},
+                Wave::Saw, 4, true};
+    case Music::Void:   // F# minor, wide and strange
+        return {118,
+                {42, 38, 45, 40, 42, 38, 40, 37},
+                {true, false, false, false, true, false, false, false},
+                {{0, 78, 3}, {3, 81, 1}, {4, 80, 2}, {6, 76, 2}, {8, 74, 4}, {12, 73, 4},
+                 {16, 78, 2}, {18, 85, 2}, {20, 83, 2}, {22, 81, 2}, {24, 80, 3}, {27, 76, 1}, {28, 77, 4}},
+                Wave::Sine, 2, false};
     }
     return {};
+}
+
+} // namespace
+
+std::vector<qint16> music(Music track)
+{
+    return track == Music::None ? std::vector<qint16>{} : renderSong(song(track));
+}
+
+std::vector<qint16> musicLayer(Music track)
+{
+    return track == Music::None ? std::vector<qint16>{} : renderLayer(song(track));
+}
+
+Music musicForWorld(int world)
+{
+    const Music byWorld[] = {Music::Main, Music::Frozen, Music::Swamp, Music::Volcano, Music::Void};
+    return byWorld[qBound(1, world, 5) - 1];
 }
 
 } // namespace Synth

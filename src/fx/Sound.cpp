@@ -19,9 +19,12 @@ bool Sound::dump(const QString &dir)
         QFile f(QDir(dir).filePath(QString("%1.wav").arg(Synth::name(Sfx(i)))));
         ok &= f.open(QIODevice::WriteOnly) && f.write(Synth::wav(Synth::render(Sfx(i)))) > 0;
     }
-    for (Music m : {Music::Main, Music::Boss}) {
+    for (int i = 1; i < kMusicCount; ++i) {
+        const Music m = Music(i);
         QFile f(QDir(dir).filePath(QString("%1.wav").arg(Synth::name(m))));
         ok &= f.open(QIODevice::WriteOnly) && f.write(Synth::wav(Synth::music(m))) > 0;
+        QFile l(QDir(dir).filePath(QString("%1_layer.wav").arg(Synth::name(m))));
+        ok &= l.open(QIODevice::WriteOnly) && l.write(Synth::wav(Synth::musicLayer(m))) > 0;
     }
     return ok;
 }
@@ -48,8 +51,10 @@ struct Bank
     QTemporaryDir dir;
     std::array<std::vector<std::unique_ptr<QSoundEffect>>, kSfxCount> effects;
     std::array<int, kSfxCount> next{};
-    std::array<std::unique_ptr<QSoundEffect>, 3> music;   // by Music
+    // By Music: the loop and its intensity layer, made the first time they play.
+    std::array<std::unique_ptr<QSoundEffect>, kMusicCount> music, layer;
     Music track = Music::None;
+    double intensity = 0;
     bool muted = false;
 };
 std::unique_ptr<Bank> g_bank;
@@ -82,20 +87,34 @@ void init()
             g_bank->effects[i].push_back(std::move(e));
         }
     }
-    for (Music m : {Music::Main, Music::Boss}) {
-        const QString path = QDir(g_bank->dir.path()).filePath(QString("%1.wav").arg(Synth::name(m)));
-        QFile f(path);
-        if (!f.open(QIODevice::WriteOnly))
-            continue;
-        f.write(Synth::wav(Synth::music(m)));
-        f.close();
-        auto e = std::make_unique<QSoundEffect>();
-        e->setSource(QUrl::fromLocalFile(path));
-        e->setLoopCount(QSoundEffect::Infinite);
-        e->setVolume(kMusicMax * musicVolume() / 10.0f);
-        g_bank->music[int(m)] = std::move(e);
+}
+
+namespace {
+std::unique_ptr<QSoundEffect> loop(const QString &file, const std::vector<qint16> &pcm)
+{
+    const QString path = QDir(g_bank->dir.path()).filePath(file);
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly))
+        return nullptr;
+    f.write(Synth::wav(pcm));
+    f.close();
+    auto e = std::make_unique<QSoundEffect>();
+    e->setSource(QUrl::fromLocalFile(path));
+    e->setLoopCount(QSoundEffect::Infinite);
+    return e;
+}
+
+void applyMusicVolume()
+{
+    const float base = kMusicMax * musicVolume() / 10.0f;
+    for (int i = 0; i < kMusicCount; ++i) {
+        if (g_bank->music[i])
+            g_bank->music[i]->setVolume(base);
+        if (g_bank->layer[i])
+            g_bank->layer[i]->setVolume(base * float(g_bank->intensity));
     }
 }
+} // namespace
 
 void playMusic(Music track)
 {
@@ -103,16 +122,34 @@ void playMusic(Music track)
         return;
     const bool same = track == g_bank->track;
     g_bank->track = track;
-    for (int i = 0; i < 3; ++i) {
-        auto &e = g_bank->music[i];
-        if (!e)
-            continue;
-        const bool want = Music(i) == track && !g_bank->muted;
-        if (!want)
-            e->stop();
-        else if (!same || !e->isPlaying())
-            e->play();
+    const int t = int(track);
+    if (track != Music::None && !g_bank->music[t]) {
+        g_bank->music[t] = loop(QString("%1.wav").arg(Synth::name(track)), Synth::music(track));
+        g_bank->layer[t] = loop(QString("%1_layer.wav").arg(Synth::name(track)), Synth::musicLayer(track));
+        applyMusicVolume();
     }
+    for (int i = 0; i < kMusicCount; ++i) {
+        const bool want = i == t && !g_bank->muted;
+        for (auto *e : {g_bank->music[i].get(), g_bank->layer[i].get()}) {
+            if (!e)
+                continue;
+            if (!want)
+                e->stop();
+            else if (!same || !e->isPlaying())
+                e->play();   // the loop and its layer start together and are as long
+        }
+    }
+}
+
+void setIntensity(double level)
+{
+    if (!g_bank)
+        return;
+    level = qBound(0.0, level, 1.0);
+    if (qAbs(level - g_bank->intensity) < 0.02)
+        return;
+    g_bank->intensity = level;
+    applyMusicVolume();
 }
 
 void play(Sfx sfx)
@@ -140,9 +177,7 @@ void setMusicVolume(int v)
 {
     QSettings().setValue("musicVolume", qBound(0, v, 10));
     if (g_bank)
-        for (auto &e : g_bank->music)
-            if (e)
-                e->setVolume(kMusicMax * musicVolume() / 10.0f);
+        applyMusicVolume();
 }
 
 void setEffectsVolume(int v)
@@ -171,10 +206,12 @@ EM_JS(void, tr_init, (int rate), {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || Module.trSound) return;
     const ctx = new AC();
-    const sfx = ctx.createGain(), music = ctx.createGain();
+    const sfx = ctx.createGain(), music = ctx.createGain(), layer = ctx.createGain();
     sfx.connect(ctx.destination);
     music.connect(ctx.destination);
-    Module.trSound = { ctx: ctx, sfx: sfx, music: music, rate: rate, buffers: [], playing: null };
+    layer.gain.value = 0;
+    layer.connect(music);
+    Module.trSound = { ctx: ctx, sfx: sfx, music: music, layer: layer, rate: rate, buffers: [], playing: [] };
     window.theRangeSound = Module.trSound;   // for checking from the console
     const resume = () => { if (ctx.state !== "running") ctx.resume(); };
     for (const ev of ["pointerdown", "pointerup", "touchstart", "touchend", "keydown", "keyup", "mousedown", "click"])
@@ -197,17 +234,27 @@ EM_JS(void, tr_play, (int id), {
     src.connect(s.sfx);
     src.start();
 });
-EM_JS(void, tr_music, (int id), {
+EM_JS(void, tr_music, (int id, int layerId), {
     const s = Module.trSound;
     if (!s) return;
-    if (s.playing) { try { s.playing.stop(); } catch (e) {} s.playing = null; }
+    for (const p of s.playing) { try { p.stop(); } catch (e) {} }
+    s.playing = [];
     if (id < 0 || !s.buffers[id]) return;
-    const src = s.ctx.createBufferSource();
-    src.buffer = s.buffers[id];
-    src.loop = true;
-    src.connect(s.music);
-    src.start();
-    s.playing = src;
+    const at = s.ctx.currentTime + 0.05;   // the loop and its layer start on the same sample
+    for (const [b, out] of [[id, s.music], [layerId, s.layer]]) {
+        if (!s.buffers[b]) continue;
+        const src = s.ctx.createBufferSource();
+        src.buffer = s.buffers[b];
+        src.loop = true;
+        src.connect(out);
+        src.start(at);
+        s.playing.push(src);
+    }
+});
+EM_JS(void, tr_layer, (double gain), {
+    const s = Module.trSound;
+    if (!s) return;
+    s.layer.gain.setTargetAtTime(gain, s.ctx.currentTime, 0.25);
 });
 EM_JS(void, tr_volume, (double sfx, double music), {
     const s = Module.trSound;
@@ -220,13 +267,28 @@ EM_JS(void, tr_volume, (double sfx, double music), {
 namespace {
 constexpr float kMusicMax = 0.40f, kEffectsMax = 0.75f;   // at volume 10
 constexpr int kMusicBase = 1000;                           // buffer ids of the tracks
+constexpr int kLayerBase = 2000;                           // and of their layers
 bool g_ready = false;
+bool g_loaded[kMusicCount] = {};   // made the first time they play
+double g_intensity = 0;
 bool g_muted = false;
 Music g_track = Music::None;
 
 void applyVolume()
 {
     tr_volume(kEffectsMax * Sound::effectsVolume() / 10.0, kMusicMax * Sound::musicVolume() / 10.0);
+}
+
+void startTrack(Music track)
+{
+    const int t = int(track);
+    if (!g_loaded[t]) {
+        g_loaded[t] = true;
+        const std::vector<qint16> pcm = Synth::music(track), layer = Synth::musicLayer(track);
+        tr_load(kMusicBase + t, pcm.data(), int(pcm.size()));
+        tr_load(kLayerBase + t, layer.data(), int(layer.size()));
+    }
+    tr_music(kMusicBase + t, kLayerBase + t);
 }
 } // namespace
 
@@ -243,10 +305,6 @@ void init()
         const std::vector<qint16> pcm = Synth::render(Sfx(i));
         tr_load(i, pcm.data(), int(pcm.size()));
     }
-    for (Music m : {Music::Main, Music::Boss}) {
-        const std::vector<qint16> pcm = Synth::music(m);
-        tr_load(kMusicBase + int(m), pcm.data(), int(pcm.size()));
-    }
     applyVolume();
 }
 
@@ -257,9 +315,18 @@ void playMusic(Music track)
     const bool same = track == g_track;
     g_track = track;
     if (g_muted || track == Music::None)
-        tr_music(-1);
+        tr_music(-1, -1);
     else if (!same)
-        tr_music(kMusicBase + int(track));
+        startTrack(track);
+}
+
+void setIntensity(double level)
+{
+    level = qBound(0.0, level, 1.0);
+    if (!g_ready || qAbs(level - g_intensity) < 0.02)
+        return;
+    g_intensity = level;
+    tr_layer(level);
 }
 
 void play(Sfx sfx)
@@ -274,7 +341,10 @@ void setMuted(bool on)
     if (!g_ready)
         return;
     g_muted = on;
-    tr_music(on || g_track == Music::None ? -1 : kMusicBase + int(g_track));
+    if (on || g_track == Music::None)
+        tr_music(-1, -1);
+    else
+        startTrack(g_track);
 }
 
 void setMusicVolume(int v)
@@ -302,6 +372,7 @@ namespace Sound {
 void init() {}
 void play(Sfx) {}
 void playMusic(Music) {}
+void setIntensity(double) {}
 void setMusicVolume(int v) { QSettings().setValue("musicVolume", qBound(0, v, 10)); }
 void setEffectsVolume(int v) { QSettings().setValue("effectsVolume", qBound(0, v, 10)); }
 void setMuted(bool on) { QSettings().setValue("muted", on); }

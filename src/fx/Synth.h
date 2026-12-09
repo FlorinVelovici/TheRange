@@ -12,8 +12,10 @@ enum class Sfx {
 };
 constexpr int kSfxCount = int(Sfx::Absorb) + 1;
 
-// Background music: short loops, also made in code.
-enum class Music { None, Main, Boss };
+// Background music: short loops, also made in code. Main plays in the menus
+// and in the first world; each other world has its own; Boss in every fight.
+enum class Music { None, Main, Boss, Frozen, Swamp, Volcano, Void };
+constexpr int kMusicCount = int(Music::Void) + 1;
 
 namespace Synth {
 
@@ -24,6 +26,10 @@ QByteArray wav(const std::vector<qint16> &pcm);   // a complete .wav file
 const char *name(Sfx sfx);
 
 std::vector<qint16> music(Music track);           // one seamless loop
+// The same loop's intensity layer: driving drums and a pulsing bass, exactly
+// as long, played along and faded in when the game gets dangerous.
+std::vector<qint16> musicLayer(Music track);
 const char *name(Music track);
+Music musicForWorld(int world);                   // 1..5
 
 } // namespace Synth

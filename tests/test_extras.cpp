@@ -382,15 +382,26 @@ private slots:
 
     void musicLoopsAreWholeBarsAndAudible()
     {
-        for (Music m : {Music::Main, Music::Boss}) {
+        for (int i = 1; i < kMusicCount; ++i) {
+            const Music m = Music(i);
             const auto pcm = Synth::music(m);
             QVERIFY(pcm.size() > size_t(Synth::kRate * 8));   // more than a few seconds
             int peak = 0;
             for (qint16 s : pcm)
                 peak = qMax(peak, qAbs(int(s)));
             QVERIFY(peak > 8000);
+            // The intensity layer plays along: exactly as long, and audible.
+            const auto layer = Synth::musicLayer(m);
+            QCOMPARE(layer.size(), pcm.size());
+            int layerPeak = 0;
+            for (qint16 s : layer)
+                layerPeak = qMax(layerPeak, qAbs(int(s)));
+            QVERIFY(layerPeak > 4000);
         }
         QVERIFY(Synth::music(Music::None).empty());
+        QCOMPARE(Synth::musicForWorld(1), Music::Main);
+        QCOMPARE(Synth::musicForWorld(5), Music::Void);
+        QVERIFY(Synth::musicForWorld(2) != Synth::musicForWorld(3));
     }
 };
 

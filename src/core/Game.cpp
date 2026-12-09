@@ -294,7 +294,9 @@ void Game::startLevel(quint32 seed, ShipType ship)
     m_hud->hint({});
     m_hud->progress({});
     m_levelView->hide();
-    Sound::playMusic(Music::Main);
+    Sound::playMusic(Synth::musicForWorld(level.world));
+    m_intensity = 0;
+    Sound::setIntensity(0);
     m_input.clear();
     m_clock.restart();
     m_screen = Screen::Playing;
@@ -507,6 +509,28 @@ void Game::tickPlaying(double dt)
 
     m_hud->update(*m_player, m_score);
     updateOverlay(dt);
+    updateIntensity(dt);
+}
+
+// Adaptive music: the drum layer comes in as the screen fills up, as health
+// runs low and in the boss fight, and fades out when things calm down.
+void Game::updateIntensity(double dt)
+{
+    double target = 0;
+    if (m_fight->stage() == BossFight::Stage::Waves || m_fight->stage() == BossFight::Stage::Endless
+        || m_fight->stage() == BossFight::Stage::Fight) {
+        target += 0.5 * qMin(1.0, m_world.all<Enemy>().size() / 10.0);
+        target += 0.5 * (1.0 - double(m_player->health()) / qMax(1, m_player->maxHealth()));
+        if (m_boss)
+            target += 0.3 + 0.15 * m_bossPhase;
+        if (m_endless)
+            target += 0.3;
+    }
+    target = qBound(0.0, target, 1.0);
+    // Up quickly, down slowly.
+    const double rate = target > m_intensity ? 2.0 : 0.4;
+    m_intensity += (target - m_intensity) * qMin(1.0, dt * rate);
+    Sound::setIntensity(m_intensity);
 }
 
 void Game::clearLevel()

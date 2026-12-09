@@ -42,6 +42,8 @@ There are **25 levels in 5 worlds**. Levels 1-4 of a world end when you reach a 
 
 Stars also open **Workshop** perks for good: a spare heart at 10 stars, a half-charged second nuke in boss fights at 20, a 6-second shield at the start of each level at 35, and a longer combo at 50. Each can be turned off; none is used in the daily challenge. **Achievements** (17) reward clearing a level without losing a life or without a single ricochet, long combos and chains, each boss, Hard mode, stars, endless and the daily challenge; they are checked at the end of each level and listed from the main menu.
 
+The **music** is adaptive: every world has its own theme, and a layer of drums and bass under it comes in as the screen fills with enemies, as your health runs low and in boss fights, then fades out when things calm down.
+
 | World | Levels | New ideas | Boss |
 |---|---|---|---|
 | 1 The Range | 1 First Contact, 2 Swarm, 3 Shifting Colours, 4 Return Fire | swarms, shifters, shooters | 5 **Nemesis**: aimed pairs, then fans of three |

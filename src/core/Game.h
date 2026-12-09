@@ -138,6 +138,8 @@ private:
     void dropPowerUp(const CombatEvents &ev);
     void collectPowerUps();
     void updateOverlay(double dt);
+    void updateIntensity(double dt);
+    double m_intensity = 0;   // of the music, 0..1
     void fire();
     void spawnStepDust();
     void updateDebugText(double dt);
