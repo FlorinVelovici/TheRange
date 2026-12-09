@@ -23,6 +23,7 @@
 #include <QTemporaryDir>
 #include "systems/TouchControls.h"
 #include "systems/Share.h"
+#include "ui/Inventory.h"
 #include "entities/Boss.h"
 #include "core/Level.h"
 #include "systems/PowerUps.h"
@@ -310,6 +311,20 @@ private slots:
         QVERIFY(t.held().contains(Action::Bomber));
         t.begin(2, {-60, 700});              // the left bar moves you too
         QVERIFY(t.stickActive());
+    }
+
+    void inventoryCursorStopsAtTheEdges()
+    {
+        // 17 achievements, 6 a row: rows of 6, 6 and 5.
+        QCOMPARE(inventoryMove(0, 17, 6, -1, 0), 0);    // left edge
+        QCOMPARE(inventoryMove(0, 17, 6, 1, 0), 1);
+        QCOMPARE(inventoryMove(5, 17, 6, 1, 0), 5);     // right edge, no wrap
+        QCOMPARE(inventoryMove(5, 17, 6, 0, 1), 11);
+        QCOMPARE(inventoryMove(11, 17, 6, 0, 1), 16);   // the short last row: its last box
+        QCOMPARE(inventoryMove(14, 17, 6, 0, 1), 14);   // bottom edge
+        QCOMPARE(inventoryMove(14, 17, 6, 0, -1), 8);
+        QCOMPARE(inventoryMove(1, 3, 3, 1, 0), 2);      // the upgrade choice: one row
+        QCOMPARE(inventoryMove(2, 3, 3, 0, 1), 2);
     }
 
     void shareMessageSaysWhatTheRunDid()

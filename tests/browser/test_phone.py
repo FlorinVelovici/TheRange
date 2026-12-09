@@ -99,3 +99,30 @@ def test_desktop_keeps_the_usual_layout(playwright, site_url):
     assert not s["touch"] and s["side"] == 0
     assert not game.errors, game.errors
     browser.close()
+
+
+def test_inventory_screens(phone, site_url):
+    """Achievements and Workshop are grids of icons; a tap moves the cursor
+    there, Back returns to the menu."""
+    from conftest import MENU
+    phone.open(site_url)
+    phone.tap_option("Achievements")
+    s = phone.wait(lambda s: len(s["options"]) == 17, "the 17 achievements")
+    phone.tap(s["options"][8]["at"])
+    phone.shot("achievements")
+    phone.page.keyboard.press("Escape")
+    phone.wait(lambda s: s["screen"] == MENU, "the menu after Esc")
+    phone.tap_option("Workshop")
+    s = phone.wait(lambda s: [o["label"] for o in s["options"]][:1] == ["Spare heart"], "the workshop's perks")
+    assert len(s["options"]) == 4
+    phone.shot("workshop")
+
+
+def test_choose_an_upgrade(phone, site_url):
+    from conftest import PLAYING
+    phone.start_playing(site_url)
+    phone.page.evaluate("globalThis.theRangeCommand = 'upgrade'")
+    s = phone.wait(lambda s: s["screen"] == 7 and len(s["options"]) == 3, "three upgrades to choose from")
+    phone.shot("upgrade")
+    phone.tap(s["options"][1]["at"])
+    phone.wait(lambda s: s["screen"] == PLAYING, "the game to go on after choosing")

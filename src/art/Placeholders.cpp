@@ -1,4 +1,7 @@
 #include "art/Placeholders.h"
+#include "art/PixelArt.h"
+#include "art/Icons.h"
+#include <QRegularExpression>
 #include <QImage>
 #include <QLinearGradient>
 #include <QPainter>
@@ -43,48 +46,13 @@ void glow(QPainter &p, QPointF c, double r, const QColor &col)
 // Painted at low resolution without antialiasing, outlined one pixel wide,
 // then scaled up with hard edges: the look of the 2019 sprites, with art of our own.
 
-QPixmap pixelArt(int n, int scale, const std::function<void(QPainter &)> &paint)
-{
-    QImage img(n, n, QImage::Format_ARGB32);
-    img.fill(Qt::transparent);
-    {
-        QPainter p(&img);
-        p.setPen(Qt::NoPen);
-        paint(p);
-    }
-    QImage out = img.copy();
-    const QRgb ink = kInk.rgba();
-    for (int y = 0; y < n; ++y)
-        for (int x = 0; x < n; ++x) {
-            if (qAlpha(img.pixel(x, y)) != 0)
-                continue;
-            const bool edge = (x > 0 && qAlpha(img.pixel(x - 1, y))) || (x < n - 1 && qAlpha(img.pixel(x + 1, y)))
-                           || (y > 0 && qAlpha(img.pixel(x, y - 1))) || (y < n - 1 && qAlpha(img.pixel(x, y + 1)));
-            if (edge)
-                out.setPixel(x, y, ink);
-        }
-    return QPixmap::fromImage(out.scaled(n * scale, n * scale, Qt::IgnoreAspectRatio, Qt::FastTransformation));
-}
+using PixelArt::pixelArt;
 
 QPixmap pixelArt(const std::function<void(QPainter &)> &paint) { return pixelArt(64, 4, paint); }
 
-// Filled rectangle in pixel coordinates (inclusive corners, easier to read off a grid).
-void px(QPainter &p, int x0, int y0, int x1, int y1, const QColor &c)
-{
-    p.fillRect(QRect(QPoint(x0, y0), QPoint(x1, y1)), c);
-}
-
-void poly(QPainter &p, std::initializer_list<QPoint> pts, const QColor &c)
-{
-    p.setBrush(c);
-    p.drawPolygon(QPolygon(QList<QPoint>(pts)));
-}
-
-void oval(QPainter &p, int x, int y, int w, int h, const QColor &c)
-{
-    p.setBrush(c);
-    p.drawEllipse(QRect(x, y, w, h));
-}
+using PixelArt::px;
+using PixelArt::poly;
+using PixelArt::oval;
 
 const QColor kSkin(238, 186, 146), kSkinDark(196, 136, 104);
 const QColor kMetal(150, 156, 172), kMetalDark(84, 88, 108), kGun(58, 60, 78);
@@ -654,50 +622,6 @@ QPixmap meteor(const QColor &c)
     });
 }
 
-// ---- Power-ups: a gem with an icon, 16x16 at 6x ------------------------
-
-QPixmap powerUp(const QColor &c, const std::function<void(QPainter &)> &icon)
-{
-    return pixelArt(16, 6, [&](QPainter &p) {
-        poly(p, {{8, 0}, {15, 7}, {15, 8}, {8, 15}, {7, 15}, {0, 8}, {0, 7}, {7, 0}}, c.darker(150));
-        poly(p, {{8, 1}, {14, 7}, {8, 13}, {1, 7}}, c);
-        poly(p, {{8, 1}, {14, 7}, {8, 7}}, c.lighter(130));
-        icon(p);
-    });
-}
-
-QPixmap powerShield()
-{
-    return powerUp(QColor(120, 220, 255), [](QPainter &p) {
-        poly(p, {{5, 4}, {10, 4}, {10, 8}, {8, 11}, {7, 11}, {5, 8}}, Qt::white);
-        px(p, 7, 5, 8, 9, QColor(120, 220, 255).darker(130));
-    });
-}
-
-QPixmap powerRapid()
-{
-    return powerUp(QColor(255, 200, 60), [](QPainter &p) {
-        poly(p, {{8, 3}, {5, 8}, {7, 8}, {6, 12}, {10, 6}, {8, 6}, {9, 3}}, Qt::white);
-    });
-}
-
-QPixmap powerHeal()
-{
-    return powerUp(QColor(255, 90, 120), [](QPainter &p) {
-        px(p, 7, 4, 8, 10, Qt::white);
-        px(p, 5, 6, 10, 8, Qt::white);
-    });
-}
-
-QPixmap powerNuke()
-{
-    return powerUp(QColor(255, 140, 50), [](QPainter &p) {
-        oval(p, 5, 5, 6, 6, Qt::white);
-        px(p, 7, 3, 8, 4, QColor(255, 240, 180));
-        px(p, 7, 7, 8, 8, QColor(255, 140, 50).darker(150));
-    });
-}
-
 // ---- Projectiles ----------------------------------------------------------
 
 QPixmap bolt(const QColor &c, double w, double h)
@@ -1036,15 +960,28 @@ QPixmap background(const Scenery &sc = kRange)
 
 namespace Placeholders {
 
+static QStringList iconNames()
+{
+    QStringList out;
+    for (int i = 0; i < kAchievementCount; ++i)
+        out << QString("icon_achievement%1").arg(i);
+    for (int i = 0; i < kPerkCount; ++i)
+        out << QString("icon_perk%1").arg(i);
+    for (int i = 0; i < kUpgradeCount; ++i)
+        out << QString("icon_upgrade%1").arg(i);
+    return out;
+}
+
 QStringList names()
 {
-    return {"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
+    return QStringList{"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
             "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
             "small", "medium", "big", "nemesis",
             "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "background3", "background4", "background5", "warden", "hive", "prism", "chroma",
             "power_shield", "power_rapid", "power_heal", "power_nuke",
             "swarmer", "shifter", "shooter", "armor", "armor_core", "splitter", "spawnling", "generator", "escort",
-            "phantom", "meteor_speeder", "meteor_bomber", "meteor_destroyer"};
+            "phantom", "meteor_speeder", "meteor_bomber", "meteor_destroyer"}
+           + iconNames();
 }
 
 QPixmap draw(const QString &name)
@@ -1084,10 +1021,19 @@ QPixmap draw(const QString &name)
     if (name == "hive")            return hiveEnemy();
     if (name == "prism")           return prismEnemy();
     if (name == "chroma")          return chromaEnemy();
-    if (name == "power_shield")    return powerShield();
-    if (name == "power_rapid")     return powerRapid();
-    if (name == "power_heal")      return powerHeal();
-    if (name == "power_nuke")      return powerNuke();
+    if (name == "power_shield")    return Icons::powerUp(0);   // the gems share the icons' symbols
+    if (name == "power_rapid")     return Icons::powerUp(1);
+    if (name == "power_heal")      return Icons::powerUp(2);
+    if (name == "power_nuke")      return Icons::powerUp(3);
+    // Inventory icons, for previews (--dump-art): icon_achievement3, icon_perk1, icon_upgrade0.
+    if (name.startsWith("icon_")) {
+        bool ok = false;
+        const int n = name.right(name.size() - name.lastIndexOf(QRegularExpression("[^0-9]")) - 1).toInt(&ok);
+        if (ok && name.startsWith("icon_achievement") && n < kAchievementCount) return Icons::achievement(Achievement(n));
+        if (ok && name.startsWith("icon_perk") && n < kPerkCount)               return Icons::perk(Perk(n));
+        if (ok && name.startsWith("icon_upgrade") && n < kUpgradeCount)         return Icons::upgrade(Upgrade(n));
+        return {};
+    }
     if (name == "swarmer")         return swarmer();
     if (name == "shifter")         return shifter();
     if (name == "shooter")         return shooter();

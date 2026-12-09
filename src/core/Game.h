@@ -23,6 +23,7 @@
 #include "systems/Records.h"
 #include "ui/MenuModel.h"
 #include "ui/LevelSelect.h"
+#include "ui/Inventory.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
 #include "systems/Hazards.h"
@@ -80,6 +81,9 @@ protected:
 
     void mouseMoveEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    // Two quick clicks or taps (a second tap within the double-click time,
+    // anywhere) come as a double click: each still counts as a press.
+    void mouseDoubleClickEvent(QMouseEvent *event) override { mousePressEvent(event); }
     void resizeEvent(QResizeEvent *event) override;
     void drawBackground(QPainter *painter, const QRectF &rect) override;
     void drawForeground(QPainter *painter, const QRectF &rect) override;
@@ -104,7 +108,16 @@ private:
     void showInstructions();
     void showRecords();
     void showAchievements();
-    void showWorkshop();
+    void showWorkshop(int selected = 0);
+    // Achievements, Workshop and the upgrade choice are inventory grids:
+    // m_menu holds one option per box (its selection is the cursor).
+    bool isInventoryScreen() const
+    {
+        return m_screen == Screen::Achievements || m_screen == Screen::Workshop || m_screen == Screen::Choosing;
+    }
+    void tickInventory();
+    void inventoryActivate(int index);
+    int m_inventoryColumns = 1;
     int perkBonusHealth() const;
     void showSettings();
     QString settingsLabel(int option) const;
@@ -215,7 +228,8 @@ private:
     double m_sideRoom = 0;
     // Browser tests (tests/browser): with ?test in the address the game
     // publishes what is on screen as JSON in globalThis.theRangeState, and
-    // obeys globalThis.theRangeCommand ("lose:<points>" ends the run).
+    // obeys globalThis.theRangeCommand ("lose:<points>" ends the run,
+    // "upgrade" offers an upgrade now).
     bool m_testHooks = false;
     void runTestHooks();
     QRectF viewRect() const;
@@ -258,6 +272,7 @@ private:
     unsigned m_perks = 0;
     bool perkOn(int perk) const { return m_perks & (1u << perk); }
     std::unique_ptr<LevelSelectView> m_levelView;
+    std::unique_ptr<InventoryView> m_inventory;
     LevelGridModel m_grid;
     double m_levelTime = 0;
     bool m_endless = false;         // after a victory: waves until you fall

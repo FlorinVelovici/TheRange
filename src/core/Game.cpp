@@ -1,4 +1,5 @@
 #include "core/Game.h"
+#include "art/Icons.h"
 #include "systems/Progress.h"
 #include "fx/Darkness.h"
 #ifdef Q_OS_WASM
@@ -73,6 +74,7 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_hud = std::make_unique<Hud>(&m_scene);
     m_overlay = std::make_unique<Overlay>(&m_scene);
     m_levelView = std::make_unique<LevelSelectView>(&m_scene);
+    m_inventory = std::make_unique<InventoryView>(&m_scene);
     viewport()->setMouseTracking(true);
     viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
@@ -371,6 +373,8 @@ void Game::tick()
         if (!pad.isEmpty())
             m_padActive = true;
     }
+    if (m_inventory->isVisible() && !isInventoryScreen())
+        m_inventory->hide();   // left for another screen
     if (m_screen == Screen::Playing)
         tickPlaying(dt);
     else
@@ -925,17 +929,26 @@ void Game::offerUpgrade()
     m_screen = Screen::Choosing;
     m_input.clear();
     std::vector<MenuModel::Option> options;
-    QStringList lines;
+    QList<InventoryTile> tiles;
     for (size_t i = 0; i < m_offer.size(); ++i) {
         const UpgradeInfo info = Upgrades::info(m_offer[i]);
         const int have = m_upgrades.stacks(m_offer[i]);
-        options.push_back({OptUpgrade0 + int(i), QString("%1  %2%3").arg(i + 1).arg(info.name)
-                                                     .arg(have > 0 ? QString("  (%1/%2)").arg(have + 1).arg(info.maxStacks)
-                                                                   : QString())});
-        lines << QString("%1  %2: %3").arg(i + 1).arg(info.name, info.text);
+        options.push_back({OptUpgrade0 + int(i), info.name});
+        InventoryTile tile;
+        tile.icon = Icons::upgrade(m_offer[i]);
+        tile.name = info.name;
+        if (info.maxStacks > 1)
+            tile.badge = QString("%1 / %2").arg(have + 1).arg(info.maxStacks);
+        tile.badgeColor = QColor(255, 210, 120);
+        tile.detail = QString("%1: %2").arg(info.name, info.text);
+        tile.detail2 = m_touchMode ? QString("tap to take it") : QString("%1 or Enter to take it").arg(i + 1);
+        tiles << tile;
     }
     m_menu = MenuModel(std::move(options));
-    m_overlay->show("CHOOSE AN UPGRADE", QColor(255, 220, 90), lines.join("\n"), m_menu);
+    m_overlay->hide();
+    m_inventoryColumns = int(tiles.size());
+    m_inventory->show("CHOOSE AN UPGRADE", QColor(255, 220, 90), "one of three, for the rest of this run", tiles,
+                      m_inventoryColumns, 0, false);
     m_hud->tip({});
     m_hud->hint({});
     Sound::play(Sfx::Combo);
@@ -956,6 +969,7 @@ void Game::chooseUpgrade(int i)
     if (m_screen == Screen::Choosing) {
         m_screen = Screen::Playing;
         m_overlay->hide();
+        m_inventory->hide();
         m_input.clear();
         m_clock.restart();
     }

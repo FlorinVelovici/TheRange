@@ -75,6 +75,14 @@ void Game::mouseMoveEvent(QMouseEvent *event)
         }
         return;
     }
+    if (isInventoryScreen()) {
+        const int i = m_inventory->tileAt(mapToScene(event->position().toPoint()));
+        if (i >= 0 && i != m_menu.selectedIndex()) {
+            m_menu.select(i);
+            m_inventory->refresh(i);
+        }
+        return;
+    }
     const int i = m_overlay->optionAt(mapToScene(event->position().toPoint()));
     if (i >= 0 && i != m_menu.selectedIndex()) {
         m_menu.select(i);
@@ -95,6 +103,13 @@ void Game::mousePressEvent(QMouseEvent *event)
             m_levelView->refresh(m_grid);
             playLevel(level);
         }
+        return;
+    }
+    if (isInventoryScreen()) {
+        if (m_inventory->backAt(at))
+            activate(OptBack);
+        else if (const int i = m_inventory->tileAt(at); i >= 0)
+            inventoryActivate(i);
         return;
     }
     const int i = m_overlay->optionAt(at);
@@ -132,10 +147,8 @@ bool Game::viewportEvent(QEvent *event)
         // In menus the touch is left alone: Qt turns it into a mouse click.
         if (m_screen != Screen::Playing)
             return QGraphicsView::viewportEvent(event);
-        if (m_webTouch) {   // the page sends these fingers (readWebTouches)
-            event->accept();
-            return true;
-        }
+        if (m_webTouch)   // the page sends these fingers (readWebTouches); Qt still
+            return QGraphicsView::viewportEvent(event);   // sees them, or a finger lifted here stays "down" for its menus
         auto *touch = static_cast<QTouchEvent *>(event);
         for (const QEventPoint &p : touch->points()) {
             const QPointF at = mapToScene(p.position().toPoint());
@@ -201,6 +214,8 @@ void Game::runTestHooks()
     if (command.isString()) {
         const QString c = QString::fromStdString(command.as<std::string>());
         global.set("theRangeCommand", val::undefined());
+        if (c == "upgrade" && m_screen == Screen::Playing)
+            offerUpgrade();
         if (c.startsWith("lose:") && m_screen == Screen::Playing && m_player) {
             m_score.points = c.mid(5).toInt();
             while (m_player->health() > 0)
@@ -220,11 +235,11 @@ void Game::runTestHooks()
         buttons[QString::number(int(b.action))] = QJsonObject{{"at", at(b.center)}, {"r", b.radius * transform().m11()}};
     state["buttons"] = buttons;
     QJsonArray options;
-    if (m_overlay->isVisible()) {
-        const QList<QRectF> rects = m_overlay->optionRects();
-        for (int i = 0; i < rects.size() && i < m_menu.count(); ++i)
-            options.append(QJsonObject{{"label", m_menu.labelAt(i)}, {"at", at(rects[i].center())}});
-    }
+    const QList<QRectF> rects = m_inventory->isVisible() ? m_inventory->tileRects()
+                              : m_overlay->isVisible()   ? m_overlay->optionRects()
+                                                         : QList<QRectF>();
+    for (int i = 0; i < rects.size() && i < m_menu.count(); ++i)
+        options.append(QJsonObject{{"label", m_menu.labelAt(i)}, {"at", at(rects[i].center())}});
     state["options"] = options;
     if (m_player) {
         state["ship"] = int(m_player->ship());

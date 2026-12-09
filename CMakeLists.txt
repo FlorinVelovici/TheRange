@@ -16,6 +16,8 @@ qt_standard_project_setup()
 add_library(therange_core STATIC
     src/art/Art.h           src/art/Art.cpp
     src/art/Placeholders.h  src/art/Placeholders.cpp
+    src/art/PixelArt.h
+    src/art/Icons.h         src/art/Icons.cpp
     src/core/Balance.h
     src/core/Types.h
     src/core/Level.h        src/core/Level.cpp
@@ -64,6 +66,7 @@ add_library(therange_core STATIC
     src/ui/Overlay.h        src/ui/Overlay.cpp
     src/ui/OutlinedText.h   src/ui/OutlinedText.cpp
     src/ui/LevelSelect.h    src/ui/LevelSelect.cpp
+    src/ui/Inventory.h      src/ui/Inventory.cpp
 )
 target_include_directories(therange_core PUBLIC src)
 target_link_libraries(therange_core PUBLIC Qt6::Widgets)

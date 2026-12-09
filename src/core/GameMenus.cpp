@@ -23,6 +23,7 @@
 #include "fx/FloatingText.h"
 #include "fx/Sound.h"
 #include "systems/Share.h"
+#include "art/Icons.h"
 #include "fx/Particle.h"
 #include "entities/Player.h"
 #include "entities/Projectile.h"
@@ -58,6 +59,10 @@ void Game::tickMenu()
     }
     if (m_screen == Screen::Levels) {
         tickLevels();
+        return;
+    }
+    if (isInventoryScreen()) {
+        tickInventory();
         return;
     }
     if (m_input.pressed(Action::Up)) {
@@ -199,6 +204,7 @@ void Game::activate(int option)
                        : m_screen == Screen::Workshop ? OptWorkshop
                        : m_screen == Screen::Settings ? OptSettings
                        : m_screen == Screen::Levels ? OptLevels : OptInstructions;
+        m_inventory->hide();
         showMenu();
         m_menu.selectId(from);
         m_overlay->refresh(m_menu);
@@ -213,10 +219,7 @@ void Game::activate(int option)
                 perks.setOn(p, !perks.isOn(p));
             else
                 Sound::play(Sfx::Ricochet);   // locked
-            const int selected = m_menu.selectedIndex();
-            showWorkshop();
-            m_menu.select(selected);
-            m_overlay->refresh(m_menu);
+            showWorkshop(m_menu.selectedIndex());
         }
         break;
     }
@@ -311,41 +314,104 @@ void Game::showAchievements()
     m_screen = Screen::Achievements;
     QSettings settings;
     AchievementLog log(settings);
-    QStringList lines;
+    std::vector<MenuModel::Option> options;
+    QList<InventoryTile> tiles;
     for (int i = 0; i < kAchievementCount; ++i) {
-        const AchievementInfo info = achievementInfo(Achievement(i));
-        const bool got = log.has(Achievement(i));
-        lines << QString("%1 %2%3").arg(got ? QChar(0x2605) : QChar(0x00B7))   // star / dot
-                     .arg(QString(info.name), -16).arg(info.text);
+        const Achievement a = Achievement(i);
+        const AchievementInfo info = achievementInfo(a);
+        const bool got = log.has(a);
+        options.push_back({-1, info.name});   // nothing to activate: Enter does nothing
+        InventoryTile tile;
+        tile.icon = got ? Icons::achievement(a) : Icons::locked(Icons::achievement(a));
+        tile.name = info.name;
+        tile.locked = !got;
+        tile.owned = got;
+        tile.detail = info.name;
+        tile.detail2 = got ? QString("%1  -  unlocked").arg(info.text) : QString("to unlock: %1").arg(info.text);
+        tiles << tile;
     }
-    m_menu = MenuModel({{OptBack, "Back"}});
-    m_overlay->show(QString("ACHIEVEMENTS  %1/%2").arg(log.count()).arg(kAchievementCount), QColor(255, 220, 90),
-                    lines.join("\n"), m_menu);
+    m_menu = MenuModel(std::move(options));
+    m_overlay->hide();
+    m_inventoryColumns = 6;
+    m_inventory->show("ACHIEVEMENTS", QColor(255, 220, 90),
+                      QString("%1 of %2 unlocked").arg(log.count()).arg(kAchievementCount), tiles,
+                      m_inventoryColumns, 0, true);
 }
 
 // Perks bought with nothing but stars: each opens at a number of them and is
 // then on, unless turned off here.
-void Game::showWorkshop()
+void Game::showWorkshop(int selected)
 {
     m_screen = Screen::Workshop;
     QSettings settings;
     const int stars = LevelProgress(settings).totalStars();
     Perks perks(settings);
-    QStringList lines;
-    lines << QString("You have %1 of 75 stars. Stars open perks for good;").arg(stars)
-          << "each one can be turned on or off. Not in the daily challenge.";
     std::vector<MenuModel::Option> options;
+    QList<InventoryTile> tiles;
     for (int i = 0; i < kPerkCount; ++i) {
         const Perk p = Perk(i);
         const PerkInfo info = perkInfo(p);
-        lines << "" << QString("%1: %2").arg(info.name, info.text);
-        options.push_back({OptPerk0 + i, perks.isOpen(p, stars)
-                                             ? QString("%1:  %2").arg(info.name, perks.isOn(p) ? "ON" : "off")
-                                             : QString("%1:  %2 stars to open").arg(info.name).arg(info.stars)});
+        const bool open = perks.isOpen(p, stars);
+        const bool on = open && perks.isOn(p);
+        options.push_back({OptPerk0 + i, info.name});
+        InventoryTile tile;
+        tile.icon = open ? Icons::perk(p) : Icons::locked(Icons::perk(p));
+        tile.name = info.name;
+        tile.locked = !open;
+        tile.owned = on;
+        tile.badge = !open ? QString("%1 %2").arg(QChar(0x2605)).arg(info.stars) : on ? QString("ON") : QString("OFF");
+        tile.badgeColor = !open ? QColor(255, 215, 90) : on ? QColor(140, 255, 160) : QColor(170, 160, 185);
+        tile.detail = QString("%1: %2").arg(info.name, info.text);
+        tile.detail2 = !open ? QString("opens at %1 stars (you have %2)").arg(info.stars).arg(stars)
+                     : on    ? QString("on in every run  -  %1 to turn it off").arg(m_touchMode ? "tap" : "Enter")
+                             : QString("off  -  %1 to turn it on").arg(m_touchMode ? "tap" : "Enter");
+        tiles << tile;
     }
-    options.push_back({OptBack, "Back"});
-    m_menu = MenuModel(std::move(options));
-    m_overlay->show("WORKSHOP", QColor(140, 230, 255), lines.join("\n"), m_menu);
+    m_menu = MenuModel(std::move(options), qBound(0, selected, kPerkCount - 1));
+    m_overlay->hide();
+    m_inventoryColumns = kPerkCount;
+    m_inventory->show("WORKSHOP", QColor(140, 230, 255),
+                      QString("%1 of 75 stars  -  stars open perks for good (not in the daily challenge)").arg(stars),
+                      tiles, m_inventoryColumns, m_menu.selectedIndex(), true);
+}
+
+void Game::tickInventory()
+{
+    const int dx = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
+    const int dy = int(m_input.pressed(Action::Down)) - int(m_input.pressed(Action::Up));
+    if (dx != 0 || dy != 0) {
+        const int to = inventoryMove(m_menu.selectedIndex(), m_menu.count(), m_inventoryColumns, dx, dy);
+        if (to != m_menu.selectedIndex()) {
+            m_menu.select(to);
+            m_inventory->refresh(to);
+            Sound::play(Sfx::MenuMove);
+        }
+    }
+    if (m_input.pressed(Action::Mute))
+        Sound::setMuted(!Sound::muted());
+    if (m_screen == Screen::Choosing) {   // 1 / 2 / 3 pick directly
+        const Action keys[] = {Action::Speeder, Action::Bomber, Action::Destroyer};
+        for (int i = 0; i < 3; ++i)
+            if (m_input.pressed(keys[i]) && i < m_menu.count()) {
+                inventoryActivate(i);
+                return;
+            }
+    }
+    if (m_input.pressed(Action::Confirm))
+        inventoryActivate(m_menu.selectedIndex());
+    else if (m_input.pressed(Action::Back) && m_screen != Screen::Choosing)
+        activate(OptBack);
+}
+
+void Game::inventoryActivate(int index)
+{
+    if (index < 0 || index >= m_menu.count())
+        return;
+    m_menu.select(index);
+    m_inventory->refresh(index);
+    const int id = m_menu.selectedId();
+    if (id >= 0)   // achievements have nothing to do
+        activate(id);
 }
 
 void Game::loadBindings()
