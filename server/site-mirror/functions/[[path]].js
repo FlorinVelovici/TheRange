@@ -14,5 +14,9 @@ export async function onRequest({ request }) {
   });
   const headers = new Headers(upstream.headers);
   headers.set("Cache-Control", "public, max-age=60");
+  // The browser trusts the file types as sent, and other sites are not
+  // told which page of the game someone came from.
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   return new Response(upstream.body, { status: upstream.status, headers });
 }

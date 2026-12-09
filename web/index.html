@@ -157,8 +157,12 @@
     async function init() {
       try {
         await qtLoad({
-          // ?autoplay&level=2 in the address becomes --autoplay --level 2 (for testing)
-          arguments: [...new URLSearchParams(location.search)].flatMap(([k, v]) => v ? [`--${k}`, v] : [`--${k}`]),
+          // ?autoplay&level=2 in the address becomes --autoplay --level 2 (for
+          // testing). Only these: anything else (Qt's own -platform, -style...)
+          // from a shared link could break the game for whoever opens it.
+          arguments: [...new URLSearchParams(location.search)]
+            .filter(([k]) => ["test", "autoplay", "level", "difficulty", "mute", "boss", "tutorial", "levels", "touch"].includes(k))
+            .flatMap(([k, v]) => v ? [`--${k}`, v] : [`--${k}`]),
           qt: {
             onLoaded: () => { document.getElementById("loading").style.display = "none"; setTimeout(watchFrames, 3000); },
             onExit: e => { document.getElementById("status").textContent = "Stopped" + (e.text ? `: ${e.text}` : ""); },

@@ -29,7 +29,9 @@ QString OnlineScores::server()
 #ifdef Q_OS_WASM
     const emscripten::val search = emscripten::val::global("location")["search"];
     const QUrlQuery query(QString::fromStdString(search.as<std::string>()).mid(1));
-    if (query.hasQueryItem("api"))
+    // Only for the tests: a shared link with ?api= must not send someone's
+    // name and score to another server, or show its text in the game.
+    if (query.hasQueryItem("api") && query.hasQueryItem("test"))
         url = query.queryItemValue("api", QUrl::FullyDecoded);
 #else
     if (qEnvironmentVariableIsSet("THERANGE_API"))

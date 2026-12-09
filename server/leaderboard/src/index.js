@@ -5,6 +5,7 @@
 //   POST /scores { board, name, score, seconds }  -> { rank, best, total }
 //   POST /hit { kind: "visit" | "run", device, app }  -> 204   (counts players, nothing personal)
 //   GET  /stats?key=<STATS_KEY>  -> players and runs per day, last 30 days
+//   DELETE /scores?board=...&name=ABC&key=<STATS_KEY>  -> removes a cheater's score
 //
 // Boards: "daily:<yyyy-mm-dd>" (the daily challenge, UTC days), "level:<1-25>:<mode>"
 // and "run:<mode>", with mode easy, normal or hard.
@@ -87,8 +88,27 @@ function cors(request, env) {
 function json(body, status, headers) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", "X-Content-Type-Options": "nosniff", ...headers },
   });
+}
+
+// The bodies are a few dozen bytes: anything big is refused before reading.
+const MAX_BODY = 1024;
+async function readJson(request) {
+  const text = await request.text();
+  if (text.length > MAX_BODY)
+    throw new Error("too big");
+  return JSON.parse(text);
+}
+
+// The key without telling, by timing, how much of it was right.
+function sameKey(given, key) {
+  if (typeof given !== "string" || !key || given.length !== key.length)
+    return false;
+  let diff = 0;
+  for (let i = 0; i < key.length; i++)
+    diff |= given.charCodeAt(i) ^ key.charCodeAt(i);
+  return diff === 0;
 }
 
 async function playerHash(request, today) {
@@ -112,7 +132,7 @@ async function top(env, board, limit) {
 async function hit(request, env, headers) {
   let h;
   try {
-    h = await request.json();
+    h = await readJson(request);
   } catch {
     return json({ error: "not JSON" }, 400, headers);
   }
@@ -123,6 +143,8 @@ async function hit(request, env, headers) {
   const app = h.app ? 1 : 0;
   const today = new Date().toISOString().slice(0, 10);
   const player = await playerHash(request, today);
+  // Who played is only needed for today: older days go (the totals stay in "daily").
+  await env.DB.prepare("DELETE FROM players WHERE day < date('now', '-1 day')").run();
   const seen = await env.DB.prepare(
     "INSERT INTO players (day, player, runs) VALUES (?, ?, 0) ON CONFLICT (day, player) DO NOTHING")
     .bind(today, player).run();
@@ -142,7 +164,7 @@ async function hit(request, env, headers) {
 }
 
 async function stats(url, env, headers) {
-  if (!env.STATS_KEY || url.searchParams.get("key") !== env.STATS_KEY)
+  if (!sameKey(url.searchParams.get("key"), env.STATS_KEY))
     return json({ error: "not found" }, 404, headers);
   const { results } = await env.DB.prepare(
     "SELECT day, device, app, players, runs FROM daily WHERE day >= date('now', '-30 days') ORDER BY day DESC, players DESC")
@@ -197,7 +219,7 @@ export default {
       const today = new Date().toISOString().slice(0, 10);
       let s;
       try {
-        s = await request.json();
+        s = await readJson(request);
       } catch {
         return json({ error: "not JSON" }, 400, headers);
       }
@@ -227,6 +249,13 @@ export default {
       const { total } = await env.DB.prepare("SELECT COUNT(*) AS total FROM scores WHERE board = ?")
         .bind(s.board).first();
       return json({ rank: better + 1, best: best.score, total }, 200, headers);
+    }
+    if (request.method === "DELETE") {
+      if (!sameKey(url.searchParams.get("key"), env.STATS_KEY))
+        return json({ error: "not found" }, 404, headers);
+      const { meta } = await env.DB.prepare("DELETE FROM scores WHERE board = ? AND name = ?")
+        .bind(url.searchParams.get("board"), url.searchParams.get("name")).run();
+      return json({ removed: meta.changes }, 200, headers);
     }
     return json({ error: "method not allowed" }, 405, headers);
   },

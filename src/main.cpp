@@ -39,9 +39,12 @@ int main(int argc, char *argv[])
     if (args.contains("--mute"))
         Sound::forceMute();
     Sound::init();
-    // The real leaderboard server; the browser tests (?test) stay offline
-    // or bring their own (?api=).
-    if (!args.contains("--test"))
+    // The real leaderboard server, for normal games only: the browser tests
+    // (?test) stay offline or bring their own (?api=), and a bot or a run
+    // started on a chosen level (--autoplay, --level, --boss) must not reach
+    // the boards.
+    if (!args.contains("--test") && !args.contains("--autoplay") && !args.contains("--level")
+        && !args.contains("--boss"))
         OnlineScores::goLive();
     Game game;
     game.setSkipToBoss(args.contains("--boss"));   // straight to the boss, for testing
