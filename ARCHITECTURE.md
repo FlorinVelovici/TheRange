@@ -190,16 +190,60 @@ Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **De
 7. **Browser** — Qt for WebAssembly, publicat pe GitHub Pages.
 8. **După playtest** — totul pixel-art, cadre de mers, tutorial, ajutor la personajul greșit, muzică, endless, controale noi (Space / Q / E / Shift).
 9. **Conținut și finisaje** — power-up-uri, setări, nivelul 2 cu Warden, flash alb la lovitură, inel la schimbarea personajului, explozia jucătorului, GIF în README.
+10. **Niveluri** — 25 de niveluri în 5 lumi, grila de alegere cu stele, zece mecanici, trei bossi noi (Hive, Prism, Chroma), fundaluri pentru lumile 3-5.
+
+## Niveluri, mecanici și bossi
+
+Jocul are 25 de niveluri în 5 lumi. Tabelul lor stă în `core/Level.cpp` (`levelInfo(n)`): pentru fiecare nivel, lumea, numele, fundalul, mecanicile (un `unsigned` cu flag-uri `Mechanic`), mecanica pe care o introduce, ținta de kill-uri și multiplicatorii de viteză și ritm. Nivelurile 1-4 dintr-o lume se termină la ținta de kill-uri (`BossFight` primește `bossAfterKills = INT_MAX`, iar `Game::clearLevel()` încheie runda cu victorie); nivelul 5 e bossul lumii (`bossVariant` 1-5). Dificultatea crește încet cu numărul nivelului (`speedAt`, `paceAt`), peste modul Easy/Normal/Hard; restul se reglează pe nivel, cu botul.
+
+Progresul e în `systems/Records` (`LevelProgress`, în QSettings: `levels/unlocked`, `levels/<n>/best`, `levels/<n>/stars`). Stelele vin din `starsFor(health, max)`: 1 = terminat, 2 = cel puțin jumătate din viață, 3 = fără nicio viață pierdută. Grila de alegere e `ui/LevelSelect`: `LevelGridModel` e logică pură (selecție, mutare cu limite, ce se poate juca), `LevelSelectView` doar desenează.
+
+**Culoarea e separată de tip.** Înainte, tipul inamicului (mic/mediu/mare) hotăra și culoarea. Acum `Enemy::color()` e culoarea care îl poate răni, iar `Trait` îi dă comportamentul. Inamicii mecanicilor au sprite-uri gri (`Placeholders.cpp`), colorate la rulare cu `Art::tinted`; ochii și lentilele rămân cum au fost desenate. Simbolurile pentru daltoniști (`symbolGroup`) merg și pe ei.
+
+| Mecanică | Unde e logica | Regula |
+|---|---|---|
+| Swarm | `Spawner::special` | cinci mici în V, aceeași culoare |
+| Shifter | `Enemy` | își schimbă culoarea; clipește întâi în următoarea |
+| Shooter | `Enemy`, `MovementPattern::Hover` | stă sus și trage orb-uri de culoarea lui (strălucește întâi); orb-ul de culoarea ta e absorbit |
+| Armour | `Enemy::damage` | carapace de o culoare, miez de alta; după ce se sparge carapacea, inamicul ia culoarea miezului |
+| Splitter | `Combat` (`ev.splits`) | se sparge în doi mici de culoarea următoare |
+| Escort | `Spawner`, `Game::runEnemies` | un generator și doi însoțitori de celelalte culori, scutiți cât trăiește generatorul |
+| Wind | `systems/Hazards` (`Wind`) | Calm → Warning (săgeți) → Gust; împinge jucătorul lateral |
+| Overheat | `Hazards` (`Heat`) | fiecare armă se încinge când trage și se blochează la plin; se răcește când tragi cu alt personaj |
+| Meteors | `Hazards` (`MeteorRain`) | cad pe locuri marcate, colorați; uneori doi de culori diferite |
+| Darkness | `Hazards` (`inLight`) | culorile se văd doar lângă lumina jucătorului sau aproape de sol |
+
+Toate sunt logică pură, testate în `tests/test_mechanics.cpp`. Spawner-ul nu consumă numere aleatoare în plus pe nivelurile fără mecanici, deci provocarea zilnică și seed-urile vechi dau aceleași valuri.
+
+**Bossii.** O singură clasă, `Boss`, cu cinci variante. Tiparele de gloanțe sunt geometrie pură în `systems/BossPatterns` (pereche țintită, evantai, inel cu gol, pas de spirală, zid în trei secțiuni colorate, rază care mătură, oglindire), testate în `tests/test_boss.cpp`. Culoarea orb-ului i dintr-un atac e `colorAt(volley + i)`, așa că rândul de culori arătat sub boss în timpul pregătirii (`upcomingColors`) e exact ce vine; la zid, culorile sunt secțiunile, de la stânga la dreapta. Spiralele și razele ies în timp („stream”): bossul încetinește, dar nu se oprește, ca să nu fie o țintă ușoară.
+
+| Boss | Lumea | Faza 1 | Faza 2 | Faza 3 | Minioni |
+|---|---|---|---|---|---|
+| Nemesis | 1 | doar minioni | perechi țintite | evantai de trei | perechi, apoi amestecați |
+| The Warden | 2 | doar minioni | inele cu gol spre tine | inele mai dese și un orb țintit | amestecați din faza 2 |
+| The Hive | 3 | spirală, un braț pe culoare | spirală cu patru brațe | spirală dublă, în sensuri opuse | roiuri, apoi splitteri |
+| Prism | 4 | ziduri în trei culori | ziduri și o rază | raze și ziduri, mai des | perechi, apoi blindați |
+| Chroma | 5 | spirale oglindite din doi gemeni | inele, ziduri, gemeni | totul, mai repede | shifteri, apoi roiuri |
+
+Bossii noi iau mai multe nuke-uri (`Balance::bossExtraNukes`): Hive +1, Chroma +4. Sprite-urile lor (`hive`, `prism`, `chroma`) și fundalurile lumilor 3-5 (mlaștină, vulcan, Vid) sunt desenate în cod, prin același `Scenery` ca primele două.
+
+**Botul** vede culori, nu tipuri: `Bot::Seen` are culoarea fiecărui lucru (-1 dacă e în întuneric), dacă e scutit și care arme sunt supraîncălzite. Ocolește țintele scutite și armele fierbinți, merge sub inamicii pe care nu-i vede, iar când un orb de altă culoare nu mai poate fi evitat (zid, rază, inel), devine culoarea lui și îl absoarbe.
 
 ## Echilibrare
 
 Numerele din `Balance.h` și `Difficulty.h` au fost reglate cu `therange_balance`: botul joacă zeci de runde pe fiecare mod, fără fereastră și cu seed fix, iar tool-ul raportează cât de des câștigă, când ajunge la boss, cât durează lupta, câți inamici scapă și ce l-a lovit. Ținta: un jucător decent câștigă aproape mereu pe Easy, cam o dată din trei pe Normal și rar pe Hard.
 
-| Mod (nivelul 1) | Botul câștigă | Ajunge la boss |
-|---|---|---|
-| Easy | 100% | 100% |
-| Normal | 45% | 100% |
-| Hard | 11% | 58% |
+Cu nivelurile, ținta s-a mutat pe fiecare nivel (Normal, botul la 0.85, 40 de runde): 70-95% la început, 40-70% la mijloc, 30-60% la bossii lumilor, 15-40% în ultima lume, în general descrescător.
+
+| Lumea | 1 | 2 | 3 | 4 | Boss |
+|---|---|---|---|---|---|
+| 1 The Range | 90% | 85% | 90% | 75% | 52% |
+| 2 Frozen Wastes | 80% | 80% | 72% | 77% | 40% |
+| 3 Toxic Swamp | 70% | 70% | 60% | 62% | 60% |
+| 4 Volcano | 57% | 50% | 40% | 47% | 37% |
+| 5 The Void | 37% | 25% | 30% | 27% | 25% |
+
+Rezultatele au un zgomot de cam ±8%. Pe Easy botul trece toate nivelurile; pe Hard rar (nivelul 1: 0%, 13: 6%, 25: 10%), fiindcă Hard are mai puțină viață și ritm mai mare, iar ținta de kill-uri a nivelului 1 (28) e mai mare decât vechiul prag al bossului.
 
 Simularea e reproductibilă: aceleași seed-uri dau exact aceleași cifre. (Un timp nu a fost: botul își ținea minte ținta după adresa din memorie a inamicului, iar un inamic nou putea primi aceeași adresă. Acum fiecare inamic are un număr de serie.) Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compari modurile între ele și să vezi efectul unei schimbări; un playtest real rămâne ultimul cuvânt.
 

@@ -22,7 +22,7 @@ Your first game starts with a short tutorial: one kind of enemy at a time, with 
 
 ![Tutorial](docs/screenshots/tutorial.png)
 
-After enough kills (10 / 15 / 16 by mode) the boss, Nemesis, arrives. Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first, and after it the boss stands still for a moment: that is the time to fire the nuke. It also sinks slowly, a bit faster for every minion that gets past you; if it reaches the line, you lose. At 15 kills, then 37, 67 and so on, the game stops and you **choose 1 of 3 upgrades** for the rest of the run: fire faster, move faster, an extra life, a longer combo window, bigger chain bonuses, wrong shots that don't break the combo, stronger absorbing, or shots that pierce.
+At the end of the first world the boss, Nemesis, arrives (after 10 / 15 / 16 kills by mode). Normal shots bounce off it: only the nuke hurts it. You charge nukes by killing its minions with the right character, so the boss fight is the same matching game, taken to the end. It has three phases: it sweeps and summons minions of one colour, then fires orbs at you, then speeds up, summons mixed minions and fires orbs in a fan. Every attack is announced by a glow first, and after it the boss stands still for a moment: that is the time to fire the nuke. It also sinks slowly, a bit faster for every minion that gets past you; if it reaches the line, you lose. At 15 kills, then 37, 67 and so on, the game stops and you **choose 1 of 3 upgrades** for the rest of the run: fire faster, move faster, an extra life, a longer combo window, bigger chain bonuses, wrong shots that don't break the combo, stronger absorbing, or shots that pierce.
 
 Three kills in a row of the same colour make a **chain** (+100); chains in a row double the bonus, but a different colour in the middle of three breaks it.
 
@@ -30,13 +30,48 @@ The **daily challenge** gives everyone the same waves for the day (Normal mode, 
 
 The boss's orbs come in the three colours too: an orb of your current character's colour is **absorbed** instead of hurting you, and charges the nuke. Dodge, or switch and soak it.
 
-Beat it and the **second level** opens: the Frozen Wastes, with faster enemies and the Warden, a boss that fires rings of orbs with a gap aimed at you. After a victory you can also keep going in **endless** mode: health restored, and waves that keep getting faster until you fall.
-
 ![Boss](docs/screenshots/boss.png)
 
 Three difficulty modes (Easy, Normal, Hard) change enemy speed, spawn rate, health, score multiplier and the boss (when it comes, how many nukes it takes, how fast it sinks). Pick one in the main menu or with `--difficulty easy|normal|hard`. The high score is kept per mode, along with your last game.
 
 The original 2019 version is kept at the tag [`original-2019`](../../tree/original-2019). [COMPARISON.md](COMPARISON.md) puts the two side by side.
+
+## Levels
+
+There are **25 levels in 5 worlds**. Levels 1-4 of a world end when you reach a kill target; each one teaches one new idea, or mixes ones you already know. Level 5 of every world is its boss. **Play** starts the highest level you have opened; **Levels** opens a 5x5 grid (arrows or mouse, Enter to play). Clearing a level opens the next and gives up to three stars: one for clearing it, two with half your health or more left, three without losing a life. The end screen offers the next level; score and upgrades carry over and health is restored. Later levels are a little faster and denser, on top of the Easy / Normal / Hard mode.
+
+| World | Levels | New ideas | Boss |
+|---|---|---|---|
+| 1 The Range | 1 First Contact, 2 Swarm, 3 Shifting Colours, 4 Return Fire | swarms, shifters, shooters | 5 **Nemesis**: aimed pairs, then fans of three |
+| 2 Frozen Wastes | 6 Blizzard, 7 Ice Armour, 8 Whiteout, 9 Glacier Guard | wind, armour | 10 **The Warden**: rings with a gap aimed at you |
+| 3 Toxic Swamp | 11 Spawning Pools, 12 Hive Guard, 13 Brood, 14 Infestation | splitters, escorts | 15 **The Hive**: spirals with one arm per colour |
+| 4 Volcano | 16 Overheat, 17 Ashfall, 18 Magma Shells, 19 Eruption | overheating, meteors | 20 **Prism**: walls in three colours, sweeping beams |
+| 5 The Void | 21 Lights Out, 22 Phantoms, 23 Event Horizon, 24 Last Stand | darkness | 25 **Chroma**: mirrored spirals, then everything |
+
+Every mechanic is about the colour switch. The first time a level brings one, a tip says what to do.
+
+- **Swarm**: five small ones in a V, all one colour: stay one character and sweep the line.
+- **Shifter**: changes colour every few seconds; it blinks the next colour first.
+- **Shooter**: hovers and fires orbs of its own colour (it glows first). Become that colour and the orb is absorbed.
+- **Armour**: a shell of one colour around a core of another. Break the shell, then switch.
+- **Splitter**: bursts into two small ones of the next colour.
+- **Escort**: a generator with two escorts of the other colours; the escorts are shielded until the generator dies.
+- **Wind**: gusts push you sideways; arrows show the side first.
+- **Overheat**: each character's gun heats up while firing and locks when full. Rotate characters.
+- **Meteors**: fall on marked spots in a colour. Dodge, or be that colour and soak them.
+- **Darkness**: colours show only near your light or close to the ground.
+
+The bosses follow the same rule as Nemesis: only the nuke hurts them, the nuke is charged by killing their minions with the right character, and orbs of your colour are absorbed. Each has three phases, and every attack shows its colours under the boss before it comes.
+
+- **The Hive** spins out spirals with one arm per colour (a fourth arm from phase 2, two spirals turning both ways in phase 3) and summons swarms and splitters.
+- **Prism** drops walls of orbs in three coloured sections, with a gap where two meet: stand under your colour, or switch. From phase 2 it sweeps a beam of one colour across the screen, which you can't dodge, only absorb. It summons armoured minions.
+- **Chroma** fires mirrored spirals from two twins, then rings, walls and beams, faster in each phase. It summons shifters, and swarms in phase 3.
+
+After beating a boss you can keep going in **endless** mode: health restored, and waves that keep getting faster until you fall.
+
+![Level select](docs/screenshots/levels.png)
+
+![Prism, the boss of the Volcano](docs/screenshots/prism.png)
 
 ## Controls
 
@@ -88,22 +123,27 @@ Other options:
 | `--difficulty easy\|normal\|hard` | start in that mode |
 | `--autoplay` | a bot plays (demo) |
 | `--mute` | no sound for this run |
-| `--boss` | straight to the boss fight (testing) |
+| `--boss` | straight to the boss fight of the current world (testing) |
+| `--levels` | open the level select |
 | `--tutorial` | start with the tutorial |
 | `--no-vsync` | the old 16 ms timer instead of following the screen |
 | `--touch` | show the touch controls on a desktop |
-| `--level 2` | start on the second level (testing) |
+| `--level 13` | start on that level, 1-25 (testing) |
 | `--record <dir> --record-seconds <s>` | save frames at 20 FPS (for the animation above) |
 | `--dump-art <dir>` / `--dump-sounds <dir>` | write the art / sound effects and music to files |
 | `--shot <file> --shot-at <s>` | save a screenshot after some seconds and exit |
 
-`therange_balance [runs] [skill] [level]` plays many runs headless with the bot and prints, per mode, how often it wins and why it loses. It is how the difficulty was tuned (bot skill 0.85):
+`therange_balance [runs] [skill] [level] [mode]` plays many runs headless with the bot and prints how often it wins and why it loses (level 0: every level, one line each; mode: easy, normal, hard or all). It is how the levels were tuned. Bot (skill 0.85) on Normal, 40 runs per level:
 
-| Mode | Level 1: bot wins | Level 2: bot wins |
-|---|---|---|
-| Easy | 100% | 100% |
-| Normal | 45% | 36% |
-| Hard | 11% | 0% |
+| World | Level 1 | Level 2 | Level 3 | Level 4 | Boss |
+|---|---|---|---|---|---|
+| 1 The Range | 90% | 85% | 90% | 75% | Nemesis 52% |
+| 2 Frozen Wastes | 80% | 80% | 72% | 77% | Warden 40% |
+| 3 Toxic Swamp | 70% | 70% | 60% | 62% | Hive 60% |
+| 4 Volcano | 57% | 50% | 40% | 47% | Prism 37% |
+| 5 The Void | 37% | 25% | 30% | 27% | Chroma 25% |
+
+On Easy the bot clears every level; on Hard it rarely does (level 1: 0%, level 13: 6%, level 25: 10%).
 
 
 ## Roadmap
@@ -117,6 +157,7 @@ Other options:
 7. ~~Side-by-side comparison with the 2019 version ([COMPARISON.md](COMPARISON.md))~~
 8. ~~Pixel art for everything, walk frames, tutorial, wrong-character help, music, endless mode~~
 9. ~~Power-ups, settings (volume, remapping), a second level and boss, polish~~
+10. ~~25 levels in 5 worlds, level select with stars, ten mechanics, three new bosses (the Hive, Prism, Chroma)~~
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) (Romanian) for the design.
 
