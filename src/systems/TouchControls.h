@@ -29,6 +29,9 @@ public:
     void clear();
 
     QSet<Action> held() const;   // what the fingers on screen hold now
+    // held(), plus the buttons tapped and let go since the last call: a tap
+    // shorter than a frame still counts once. The game reads this each frame.
+    QSet<Action> take();
 
     const std::vector<Button> &buttons() const { return m_buttons; }
     bool buttonDown(Action a) const;
@@ -37,8 +40,10 @@ public:
     QPointF stickKnob() const;   // clamped to kStickRadius from the origin
 
 private:
-    struct Finger { bool stick = false; Action action = Action::Fire; QPointF origin, at; };
+    struct Finger { bool stick = false; Action action = Action::Fire; QPointF origin, at; bool seen = false; };
+    const Button *buttonAt(QPointF at) const;   // the nearest button within reach, or null
     QHash<int, Finger> m_fingers;
+    QSet<Action> m_tapped;
     std::vector<Button> m_buttons;
     int m_version = 0;
 };

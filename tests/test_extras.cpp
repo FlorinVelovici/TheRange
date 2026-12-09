@@ -249,6 +249,41 @@ private slots:
         QVERIFY(t.held().isEmpty());
     }
 
+    void touchNearestButtonSlideAndQuickTap()
+    {
+        TouchControls t;
+        QPointF speeder, bomber, destroyer;
+        for (const auto &b : t.buttons()) {
+            if (b.action == Action::Speeder)   speeder = b.center;
+            if (b.action == Action::Bomber)    bomber = b.center;
+            if (b.action == Action::Destroyer) destroyer = b.center;
+        }
+        // Closer to the Bomber, but within the Speeder's (generous) reach too.
+        const QPointF between = speeder + (bomber - speeder) * 0.6;
+        t.begin(1, between);
+        QVERIFY(t.buttonDown(Action::Bomber));
+        QVERIFY(t.take().contains(Action::Bomber));   // the game reads every frame
+        // Sliding onto the next button switches without lifting the thumb.
+        t.move(1, destroyer);
+        QVERIFY(t.held().contains(Action::Destroyer));
+        QVERIFY(!t.held().contains(Action::Bomber));
+        t.end(1);
+        // A tap shorter than a frame: down and up before the game looks.
+        QVERIFY(t.take().isEmpty());
+        t.begin(2, speeder);
+        t.end(2);
+        QVERIFY(t.held().isEmpty());
+        const QSet<Action> once = t.take();
+        QVERIFY(once.contains(Action::Speeder));
+        QVERIFY(once.contains(Action::Fire));
+        QVERIFY(t.take().isEmpty());   // counted once
+        // A finger the game already saw is not counted again when let go.
+        t.begin(3, bomber);
+        QVERIFY(t.take().contains(Action::Bomber));
+        t.end(3);
+        QVERIFY(t.take().isEmpty());
+    }
+
     void touchStickMovesInEightDirections()
     {
         TouchControls t;

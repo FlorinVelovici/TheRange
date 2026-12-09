@@ -204,6 +204,10 @@ private:
     bool m_padActive = false;      // the last input came from the controller
     TouchOverlay *m_touchItem = nullptr;
     bool m_touchMode = false;      // set by the first touch (or --touch)
+    // In the browser the fingers come straight from the page (web/index.html
+    // queues them), not through Qt: Safari's cancelled touches got lost there.
+    bool m_webTouch = false;
+    void readWebTouches();
     void applyTouch();
     void releaseTouch();
     QString pressText(ShipType ship) const;   // "press 1" or "tap the cyan button"

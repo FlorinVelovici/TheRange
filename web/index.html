@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, user-scalable=0">
+  <!-- No height=device-height: on an iPhone that is the upright height even
+       when the phone is sideways, so the page grew taller than the screen. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>TheRange</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
@@ -12,8 +14,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
-    html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #000; }
-    #screen { position: absolute; inset: 0; }
+    html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #000;
+                 overscroll-behavior: none; touch-action: none;
+                 -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    /* The visible area only (not under the iPhone's notch or rounded corners). */
+    #screen { position: fixed; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom);
+              left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
     #loading { color: #f2c15a; font: 600 28px sans-serif; position: absolute; inset: 0;
                display: flex; align-items: center; justify-content: center; flex-direction: column; }
     #loading small { color: #bbb; font-size: 16px; margin-top: 12px; }
@@ -29,7 +35,28 @@
   <div id="loading">THERANGE<small id="status">Loading...</small></div>
   <div id="screen"></div>
   <div id="rotate">&#x21BB; Turn your phone sideways<small>the game is made for a wide screen</small></div>
-  <script>if (navigator.maxTouchPoints > 0) document.body.classList.add("touch");</script>
+  <script>
+    if (navigator.maxTouchPoints > 0) document.body.classList.add("touch");
+    // Fingers go straight to the game: [kind, id, x, y] per change (kind 0
+    // down, 1 move, 2 up), x and y from the game's top-left corner. The game
+    // empties the queue every frame (Game::readWebTouches). Qt also gets the
+    // touches, and uses them for the menus.
+    if ("ontouchstart" in window) {
+      const queue = globalThis.theRangeTouches = [];
+      const kinds = { touchstart: 0, touchmove: 1, touchend: 2, touchcancel: 2 };
+      const screenElement = document.getElementById("screen");
+      const onTouch = e => {
+        const r = screenElement.getBoundingClientRect();
+        for (const t of e.changedTouches)
+          queue.push(kinds[e.type], t.identifier, t.clientX - r.left, t.clientY - r.top);
+        if (queue.length > 4000)   // the game is not reading (still loading)
+          queue.length = 0;
+        e.preventDefault();   // no zoom, text magnifier or drag on long presses
+      };
+      for (const type in kinds)
+        document.addEventListener(type, onTouch, { passive: false, capture: true });
+    }
+  </script>
   <script>
     // In the browser Qt draws on the CPU, and the cost grows with the pixels.
     // So the game draws at about 1280x720 at most (a device pixel ratio below

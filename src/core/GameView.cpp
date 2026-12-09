@@ -1,4 +1,8 @@
 #include "core/Game.h"
+#ifdef Q_OS_WASM
+#include <emscripten.h>
+#include <emscripten/val.h>
+#endif
 #include <QApplication>
 #include <cstdio>
 #include <QFont>
@@ -124,6 +128,10 @@ bool Game::viewportEvent(QEvent *event)
         // In menus the touch is left alone: Qt turns it into a mouse click.
         if (m_screen != Screen::Playing)
             return QGraphicsView::viewportEvent(event);
+        if (m_webTouch) {   // the page sends these fingers (readWebTouches)
+            event->accept();
+            return true;
+        }
         auto *touch = static_cast<QTouchEvent *>(event);
         for (const QEventPoint &p : touch->points()) {
             const QPointF at = mapToScene(p.position().toPoint());
@@ -146,13 +154,46 @@ bool Game::viewportEvent(QEvent *event)
 
 // The fingers on screen become actions, so the game itself does not need to
 // know about touch.
+void Game::readWebTouches()
+{
+#ifdef Q_OS_WASM
+    // The page queues [kind, id, x, y] per finger change: kind 0 down, 1 move,
+    // 2 up; x and y in CSS pixels from the game's top-left corner.
+    if (!m_webTouch)
+        return;
+    emscripten::val queue = emscripten::val::global("theRangeTouches");
+    if (queue.isUndefined() || queue.isNull())
+        return;
+    const int n = queue["length"].as<int>();
+    if (n == 0)
+        return;
+    if (!m_touchMode)
+        setTouchMode(true);
+    for (int i = 0; i + 3 < n; i += 4) {
+        const int kind = queue[i].as<int>();
+        const int id = queue[i + 1].as<int>();
+        const QPointF global(queue[i + 2].as<double>(), queue[i + 3].as<double>());
+        if (m_screen != Screen::Playing)
+            continue;   // menus get the same touch from Qt, as a click
+        const QPointF at = mapToScene(viewport()->mapFromGlobal(global).toPoint());
+        switch (kind) {
+        case 0: m_touch.begin(id, at); break;
+        case 1: m_touch.move(id, at); break;
+        default: m_touch.end(id); break;
+        }
+    }
+    queue.set("length", 0);
+#endif
+}
+
 void Game::applyTouch()
 {
+    readWebTouches();
     if (!m_touchMode)
         return;
     if (m_screen != Screen::Playing)
         m_touch.clear();   // a pause or the end screen lets every finger go
-    m_input.setDeviceActions(Input::Touch, m_touch.held());
+    m_input.setDeviceActions(Input::Touch, m_touch.take());
     if (m_touchItem) {
         m_touchItem->setVisible(m_screen == Screen::Playing);
         if (m_player && m_fight)

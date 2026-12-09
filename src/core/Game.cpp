@@ -180,6 +180,7 @@ void Game::start()
     // big menus from the start, not only after the first tap.
     if (emscripten_run_script_int("matchMedia('(pointer: coarse)').matches ? 1 : 0"))
         setTouchMode(true);
+    m_webTouch = emscripten_run_script_int("globalThis.theRangeTouches ? 1 : 0");
 #endif
     if (m_skipToBoss || m_bot || m_tutorialAtStart)
         startRun();   // tests and the autoplay demo skip the menu

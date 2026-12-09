@@ -14,18 +14,34 @@ TouchControls::TouchControls()
     };
 }
 
+static bool isCharacter(Action a)
+{
+    return a == Action::Speeder || a == Action::Bomber || a == Action::Destroyer;
+}
+
+const TouchControls::Button *TouchControls::buttonAt(QPointF at) const
+{
+    // A little more room than drawn: thumbs are not precise. The reach of
+    // neighbouring buttons overlaps, so the nearest one wins.
+    const Button *best = nullptr;
+    double bestDistance = 0;
+    for (const Button &b : m_buttons) {
+        const QPointF d = at - b.center;
+        const double distance = qSqrt(d.x() * d.x() + d.y() * d.y());
+        if (distance <= b.radius + 22 && (!best || distance < bestDistance)) {
+            best = &b;
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
+
 void TouchControls::begin(int id, QPointF at)
 {
     ++m_version;
-    for (const Button &b : m_buttons) {
-        const QPointF d = at - b.center;
-        // A little more room than drawn: thumbs are not precise.
-        if (d.x() * d.x() + d.y() * d.y() <= (b.radius + 22) * (b.radius + 22)) {
-            m_fingers[id] = {false, b.action, at, at};
-            return;
-        }
-    }
-    if (at.x() < Balance::kSceneWidth / 2)
+    if (const Button *b = buttonAt(at))
+        m_fingers[id] = {false, b->action, at, at};
+    else if (at.x() < Balance::kSceneWidth / 2)
         m_fingers[id] = {true, Action::Fire, at, at};
 }
 
@@ -33,14 +49,37 @@ void TouchControls::move(int id, QPointF at)
 {
     ++m_version;
     auto it = m_fingers.find(id);
-    if (it != m_fingers.end())
-        it->at = at;
+    if (it == m_fingers.end())
+        return;
+    it->at = at;
+    // A thumb sliding from one character button onto another switches.
+    if (!it->stick && isCharacter(it->action))
+        if (const Button *b = buttonAt(at); b && isCharacter(b->action))
+            it->action = b->action;
 }
 
 void TouchControls::end(int id)
 {
     ++m_version;
-    m_fingers.remove(id);
+    auto it = m_fingers.find(id);
+    if (it == m_fingers.end())
+        return;
+    if (!it->stick && !it->seen)   // down and up between two frames
+        m_tapped.insert(it->action);
+    m_fingers.erase(it);
+}
+
+QSet<Action> TouchControls::take()
+{
+    QSet<Action> out = held();
+    out.unite(m_tapped);
+    for (Action a : std::as_const(m_tapped))
+        if (isCharacter(a))
+            out.insert(Action::Fire);
+    m_tapped.clear();
+    for (Finger &f : m_fingers)
+        f.seen = true;
+    return out;
 }
 
 void TouchControls::clear()
@@ -48,6 +87,7 @@ void TouchControls::clear()
     if (!m_fingers.isEmpty())
         ++m_version;
     m_fingers.clear();
+    m_tapped.clear();
 }
 
 QSet<Action> TouchControls::held() const
@@ -56,7 +96,7 @@ QSet<Action> TouchControls::held() const
     for (const Finger &f : m_fingers) {
         if (!f.stick) {
             out.insert(f.action);
-            if (f.action == Action::Speeder || f.action == Action::Bomber || f.action == Action::Destroyer)
+            if (isCharacter(f.action))
                 out.insert(Action::Fire);
             continue;
         }
