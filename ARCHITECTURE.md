@@ -233,17 +233,17 @@ Bossii noi iau mai multe nuke-uri (`Balance::bossExtraNukes`): Hive +1, Chroma +
 
 Numerele din `Balance.h` și `Difficulty.h` au fost reglate cu `therange_balance`: botul joacă zeci de runde pe fiecare mod, fără fereastră și cu seed fix, iar tool-ul raportează cât de des câștigă, când ajunge la boss, cât durează lupta, câți inamici scapă și ce l-a lovit. Ținta: un jucător decent câștigă aproape mereu pe Easy, cam o dată din trei pe Normal și rar pe Hard.
 
-Cu nivelurile, ținta s-a mutat pe fiecare nivel (Normal, botul la 0.85, 40 de runde): 70-95% la început, 40-70% la mijloc, 30-60% la bossii lumilor, 15-40% în ultima lume, în general descrescător.
+Cu nivelurile, ținta s-a mutat pe fiecare nivel (botul la 0.85, 40 de runde, Normal / Hard): pe Normal 70-95% la început, 40-70% la mijloc, 30-60% la bossii lumilor, 15-40% în ultima lume, în general descrescător; pe Hard de la ~60% la ~10%, mereu sub Normal.
 
 | Lumea | 1 | 2 | 3 | 4 | Boss |
 |---|---|---|---|---|---|
-| 1 The Range | 90% | 85% | 90% | 75% | 52% |
-| 2 Frozen Wastes | 80% | 80% | 72% | 77% | 40% |
-| 3 Toxic Swamp | 70% | 70% | 60% | 62% | 60% |
-| 4 Volcano | 57% | 50% | 40% | 47% | 37% |
-| 5 The Void | 37% | 25% | 30% | 27% | 25% |
+| 1 The Range | 90% / 62% | 85% / 62% | 90% / 72% | 75% / 47% | 52% / 47% |
+| 2 Frozen Wastes | 80% / 60% | 80% / 27% | 72% / 55% | 77% / 45% | 40% / 20% |
+| 3 Toxic Swamp | 70% / 40% | 70% / 45% | 60% / 35% | 62% / 17% | 60% / 40% |
+| 4 Volcano | 77% / 20% | 50% / 10% | 40% / 22% | 47% / 20% | 37% / 10% |
+| 5 The Void | 37% / 20% | 25% / 17% | 30% / 17% | 27% / 7% | 25% / 10% |
 
-Rezultatele au un zgomot de cam ±8%. Pe Easy botul trece toate nivelurile; pe Hard rar (nivelul 1: 0%, 13: 6%, 25: 10%), fiindcă Hard are mai puțină viață și ritm mai mare, iar ținta de kill-uri a nivelului 1 (28) e mai mare decât vechiul prag al bossului.
+Rezultatele au un zgomot de cam ±8%. Pe Easy botul trece 90-100% din fiecare nivel. Hard a trebuit reglat separat: nivelurile cer acum 28-42 de kill-uri (vechiul prag al bossului pe Hard era 16), iar cu inamicii mult mai rapizi decât pe Normal botul pierdea aproape tot (0-10%). Acum Hard are inamici cu ~7% mai rapizi și spawn cu ~4% mai des decât Normal, 5 vieți în loc de 6, invulnerabilitate mai scurtă, iar bossul cere 7 nuke-uri în loc de 6 (ca bossii să rămână mai grei decât pe Normal, deși nuke-ul se încarcă la 3 kill-uri).
 
 Simularea e reproductibilă: aceleași seed-uri dau exact aceleași cifre. (Un timp nu a fost: botul își ținea minte ținta după adresa din memorie a inamicului, iar un inamic nou putea primi aceeași adresă. Acum fiecare inamic are un număr de serie.) Botul nu e un om: e rapid, dar planifică prost. Cifrele sunt bune ca să compari modurile între ele și să vezi efectul unei schimbări; un playtest real rămâne ultimul cuvânt.
 

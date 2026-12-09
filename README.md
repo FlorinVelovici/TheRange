@@ -133,17 +133,18 @@ Other options:
 | `--dump-art <dir>` / `--dump-sounds <dir>` | write the art / sound effects and music to files |
 | `--shot <file> --shot-at <s>` | save a screenshot after some seconds and exit |
 
-`therange_balance [runs] [skill] [level] [mode]` plays many runs headless with the bot and prints how often it wins and why it loses (level 0: every level, one line each; mode: easy, normal, hard or all). It is how the levels were tuned. Bot (skill 0.85) on Normal, 40 runs per level:
+`therange_balance [runs] [skill] [level] [mode]` plays many runs headless with the bot and prints how often it wins and why it loses (level 0: every level, one line each; mode: easy, normal, hard or all). It is how the levels were tuned. Bot (skill 0.85), 40 runs per level, Normal / Hard:
 
 | World | Level 1 | Level 2 | Level 3 | Level 4 | Boss |
 |---|---|---|---|---|---|
-| 1 The Range | 90% | 85% | 90% | 75% | Nemesis 52% |
-| 2 Frozen Wastes | 80% | 80% | 72% | 77% | Warden 40% |
-| 3 Toxic Swamp | 70% | 70% | 60% | 62% | Hive 60% |
-| 4 Volcano | 57% | 50% | 40% | 47% | Prism 37% |
-| 5 The Void | 37% | 25% | 30% | 27% | Chroma 25% |
+| 1 The Range | 90% / 62% | 85% / 62% | 90% / 72% | 75% / 47% | Nemesis 52% / 47% |
+| 2 Frozen Wastes | 80% / 60% | 80% / 27% | 72% / 55% | 77% / 45% | Warden 40% / 20% |
+| 3 Toxic Swamp | 70% / 40% | 70% / 45% | 60% / 35% | 62% / 17% | Hive 60% / 40% |
+| 4 Volcano | 77% / 20% | 50% / 10% | 40% / 22% | 47% / 20% | Prism 37% / 10% |
+| 5 The Void | 37% / 20% | 25% / 17% | 30% / 17% | 27% / 7% | Chroma 25% / 10% |
 
-On Easy the bot clears every level; on Hard it rarely does (level 1: 0%, level 13: 6%, level 25: 10%).
+On Easy the bot clears 90-100% of every level. Results move by about ±8% between changes.
+0%).
 
 
 ## Roadmap

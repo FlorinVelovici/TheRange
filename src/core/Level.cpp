@@ -7,11 +7,11 @@ namespace {
 constexpr double speedAt(int n) { return 1.0 + 0.005 * (n - 1); }
 constexpr double paceAt(int n) { return 1.0 - 0.006 * (n - 1); }
 
-constexpr const char *kNemesisTip = "NEMESIS: aimed orbs in pairs, then fans of three - be the colour that comes at you";
-constexpr const char *kWardenTip = "THE WARDEN: rings of orbs with a gap aimed at you - slip into the gap, or soak the arc";
-constexpr const char *kHiveTip = "THE HIVE: spirals with one arm per colour, and a brood that splits";
-constexpr const char *kPrismTip = "PRISM: walls in three colours - stand under your own colour, or switch to it";
-constexpr const char *kChromaTip = "CHROMA: everything you have learned, mirrored and faster";
+constexpr const char *kNemesisTip = "Aimed orbs in pairs, then fans of three - be the colour that comes at you";
+constexpr const char *kWardenTip = "Rings of orbs with a gap aimed at you - slip into the gap, or soak the arc";
+constexpr const char *kHiveTip = "Spirals with one arm per colour, and a brood that splits";
+constexpr const char *kPrismTip = "Walls in three colours - stand under your own colour, or switch to it";
+constexpr const char *kChromaTip = "Everything you have learned, mirrored and faster";
 
 #define WAVE(n, w, name, bg, mech, intro, kills, pace) \
     LevelInfo{n, w, name, bg, "", "", 0, mech, intro, kills, speedAt(n), paceAt(n) * pace, 1.0, ""}
@@ -20,7 +20,7 @@ constexpr const char *kChromaTip = "CHROMA: everything you have learned, mirrore
 
 const LevelInfo kLevels[kLevelCount] = {
     // World 1: The Range. The basics, then one idea at a time.
-    WAVE(1, 1, "First Contact", "background", MechNone, MechNone, 28, 0.80),
+    WAVE(1, 1, "First Contact", "background", MechNone, MechNone, 28, 0.86),
     WAVE(2, 1, "Swarm", "background", MechSwarm, MechSwarm, 30, 0.85),
     WAVE(3, 1, "Shifting Colours", "background", MechShifter, MechShifter, 30, 0.85),
     WAVE(4, 1, "Return Fire", "background", MechShooter, MechShooter, 32, 0.86),
@@ -38,7 +38,7 @@ const LevelInfo kLevels[kLevelCount] = {
     WAVE(14, 3, "Infestation", "background3", MechEscort | MechShifter | MechSplitter, MechNone, 38, 0.76),
     BOSS(15, 3, "The Hive", "background3", "THE HIVE", "hive", 3, MechSwarm, 0.95, kHiveTip),
     // World 4: Volcano. Hot guns and falling rocks.
-    WAVE(16, 4, "Overheat", "background4", MechHeat, MechHeat, 36, 0.95),
+    WAVE(16, 4, "Overheat", "background4", MechHeat, MechHeat, 32, 0.98),
     WAVE(17, 4, "Ashfall", "background4", MechMeteor, MechMeteor, 38, 1.05),
     WAVE(18, 4, "Magma Shells", "background4", MechHeat | MechArmor | MechSwarm, MechNone, 38, 0.88),
     WAVE(19, 4, "Eruption", "background4", MechMeteor | MechShooter | MechSplitter, MechNone, 40, 1.02),

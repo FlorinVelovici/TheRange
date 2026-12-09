@@ -27,7 +27,7 @@ inline DifficultySettings settingsFor(Difficulty d)
     switch (d) {
     case Difficulty::Easy:   return {"Easy",   0.70, 1.50, 8, 1.8, true,  50, 35, 15, 0.5, 10, 4, 2, 160};
     case Difficulty::Normal: return {"Normal", 0.90, 1.15, 6, 1.3, true,  45, 35, 20, 1.0, 15, 6, 4, 130};
-    case Difficulty::Hard:   return {"Hard",   1.10, 1.00, 5, 1.0, true,  40, 35, 25, 2.0, 16, 6, 3, 130};
+    case Difficulty::Hard:   return {"Hard",   0.96, 1.10, 5, 1.0, true,  40, 35, 25, 2.0, 16, 7, 3, 130};
     }
     return settingsFor(Difficulty::Normal);
 }

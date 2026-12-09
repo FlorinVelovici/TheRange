@@ -41,9 +41,13 @@ QString Game::modeLabel() const
 
 void Game::tickMenu()
 {
-    // The autoplay demo plays again by itself after a few seconds.
+    // The autoplay demo goes on by itself after a few seconds: to the next
+    // level after a win (the first option then), otherwise plays again.
     if (m_bot && m_screen == Screen::Ended && m_time - m_endedAt > 4.0) {
-        startRun();
+        if (m_menu.selectedId() == OptNextLevel)
+            activate(OptNextLevel);
+        else
+            startRun();
         return;
     }
     if (m_screen == Screen::Levels) {
@@ -450,10 +454,22 @@ void Game::showEnd()
     bool opened = false;
     if (cleared) {
         stars = starsFor(m_player ? m_player->health() : 0, m_player ? m_player->maxHealth() : 1);
+        LevelProgress progress(settings);
+        const int levelPoints = m_score.points - m_levelStartPoints;
+        const int levelBest = progress.best(m_level);
         if (counts && !m_daily)
-            opened = LevelProgress(settings).clear(m_level, m_score.points - m_levelStartPoints, stars);
+            opened = progress.clear(m_level, levelPoints, stars);
+        QString starText;
+        for (int i = 1; i <= 3; ++i)
+            starText += QString(i <= stars ? QChar(0x2605) : QChar(0x2606)) + ' ';   // filled / empty star
         lines << QString("Level %1: %2   %3").arg(m_level).arg(level.isBoss() ? QString(level.bossName) : QString(level.name))
-                     .arg(QString(stars >= 1 ? "*" : "-") + (stars >= 2 ? " *" : " -") + (stars >= 3 ? " *" : " -"));
+                     .arg(starText.trimmed());
+        if (!m_daily)
+            lines << (counts && levelPoints > levelBest && levelBest > 0
+                          ? QString("NEW LEVEL BEST!  %1  (was %2)").arg(levelPoints).arg(levelBest)
+                          : m_levelStartPoints > 0   // a run carried over: this level's share of the score
+                                ? QString("This level  %1    best  %2").arg(levelPoints).arg(qMax(levelBest, counts ? levelPoints : 0))
+                                : QString("Level best  %1").arg(qMax(levelBest, counts ? levelPoints : 0)));
         lines << (stars == 3 ? QString("3 stars: no life lost") : stars == 2 ? QString("2 stars: half your health or more left")
                                                                               : QString("1 star: cleared - lose less health for more"));
         if (opened && m_level < kLevelCount)
