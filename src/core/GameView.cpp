@@ -242,6 +242,8 @@ void Game::runTestHooks()
     for (int i = 0; i < rects.size() && i < m_menu.count(); ++i)
         options.append(QJsonObject{{"label", m_menu.labelAt(i)}, {"at", at(rects[i].center())}});
     state["options"] = options;
+    if (m_overlay->isVisible())
+        state["body"] = m_overlay->body();
     if (m_player) {
         state["ship"] = int(m_player->ship());
         state["player"] = at(m_player->pos());

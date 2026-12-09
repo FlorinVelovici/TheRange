@@ -6,9 +6,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if(EMSCRIPTEN)
-    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 else()
-    find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets Network Test)
 endif()
 qt_standard_project_setup()
 
@@ -62,6 +62,8 @@ add_library(therange_core STATIC
     src/systems/Records.h   src/systems/Records.cpp
     src/systems/Progress.h  src/systems/Progress.cpp
     src/systems/Share.h     src/systems/Share.cpp
+    src/systems/Leaderboard.h src/systems/Leaderboard.cpp
+    src/net/OnlineScores.h  src/net/OnlineScores.cpp
     src/ui/MenuModel.h
     src/ui/Overlay.h        src/ui/Overlay.cpp
     src/ui/OutlinedText.h   src/ui/OutlinedText.cpp
@@ -69,7 +71,7 @@ add_library(therange_core STATIC
     src/ui/Inventory.h      src/ui/Inventory.cpp
 )
 target_include_directories(therange_core PUBLIC src)
-target_link_libraries(therange_core PUBLIC Qt6::Widgets)
+target_link_libraries(therange_core PUBLIC Qt6::Widgets Qt6::Network)
 # Desktop: draw through OpenGL so frames follow the screen's refresh (vsync).
 # Not in the browser: there Qt's WebGL drawing measured slower than its CPU
 # drawing (integrated Intel GPU), and the download is smaller without it.

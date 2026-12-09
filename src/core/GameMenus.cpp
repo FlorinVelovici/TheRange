@@ -23,6 +23,7 @@
 #include "fx/FloatingText.h"
 #include "fx/Sound.h"
 #include "systems/Share.h"
+#include "systems/Leaderboard.h"
 #include "art/Icons.h"
 #include "fx/Particle.h"
 #include "entities/Player.h"
@@ -95,7 +96,7 @@ void Game::tickMenu()
                 setDifficulty(mode);
         m_menu.setLabel(OptMode, modeLabel());
     }
-    if (m_screen == Screen::Settings) {
+    if (m_screen == Screen::Settings || m_screen == Screen::NameEntry || m_screen == Screen::Leaderboards) {
         const int step = int(m_input.pressed(Action::Right)) - int(m_input.pressed(Action::Left));
         if (step != 0)
             stepOption(m_menu.selectedId(), step);
@@ -116,7 +117,9 @@ void Game::tickMenu()
         case Screen::Records:
         case Screen::Achievements:
         case Screen::Workshop:
-        case Screen::Settings:     activate(OptBack); break;
+        case Screen::Settings:
+        case Screen::NameEntry:
+        case Screen::Leaderboards: activate(OptBack); break;
         case Screen::Ended:        activate(OptMainMenu); break;
         case Screen::Menu:
         case Screen::Playing:
@@ -162,6 +165,13 @@ void Game::activate(int option)
     case OptResume:       resume(); break;
     case OptMainMenu:     showMenu(); break;
     case OptShare:        shareScore(); break;
+    case OptSubmit:       showNameEntry(); break;
+    case OptSend:         sendScores(); break;
+    case OptLetter0:
+    case OptLetter1:
+    case OptLetter2:      m_menu.move(1); m_overlay->refresh(m_menu); break;   // Enter: on to the next letter
+    case OptLeaderboards: showLeaderboards(); break;
+    case OptBoard:        stepOption(OptBoard, 1); break;
     case OptSettings:     showSettings(); break;
     case OptMusicVolume:  Sound::setMusicVolume(Sound::musicVolume() >= 10 ? 0 : Sound::musicVolume() + 1);
                           m_menu.setLabel(option, settingsLabel(option));
@@ -199,6 +209,16 @@ void Game::activate(int option)
         break;
     }
     case OptBack: {
+        if (m_screen == Screen::NameEntry) {
+            showEndAgain();
+            break;
+        }
+        if (m_screen == Screen::Leaderboards) {
+            showRecords();
+            m_menu.selectId(OptLeaderboards);
+            m_overlay->refresh(m_menu);
+            break;
+        }
         const int from = m_screen == Screen::Records ? OptRecords
                        : m_screen == Screen::Achievements ? OptAchievements
                        : m_screen == Screen::Workshop ? OptWorkshop
@@ -305,7 +325,8 @@ void Game::showRecords()
     } else {
         lines << "No game played yet.";
     }
-    m_menu = MenuModel({{OptBack, "Back"}});
+    m_menu = m_online->enabled() ? MenuModel({{OptLeaderboards, "Online leaderboards"}, {OptBack, "Back"}})
+                                 : MenuModel({{OptBack, "Back"}});
     m_overlay->show("RECORDS", QColor(255, 200, 90), lines.join("\n"), m_menu);
 }
 
@@ -428,12 +449,28 @@ void Game::loadBindings()
 bool Game::isStepOption(int option) const
 {
     return option == OptMode || option == OptMusicVolume || option == OptEffectsVolume || option == OptSymbols
-           || option == OptSpeed || option == OptShake;
+           || option == OptSpeed || option == OptShake || option == OptBoard
+           || (option >= OptLetter0 && option <= OptLetter2);
 }
 
 void Game::stepOption(int option, int step)
 {
     switch (option) {
+    case OptLetter0:
+    case OptLetter1:
+    case OptLetter2:
+        if (m_sent)
+            return;
+        m_name[option - OptLetter0] = Leaderboard::stepLetter(m_name[option - OptLetter0], step);
+        m_menu.setLabel(option, QString("<   %1   >").arg(m_name[option - OptLetter0]));
+        Sound::play(Sfx::MenuMove);
+        break;
+    case OptBoard:
+        m_boardIndex = (m_boardIndex + step + int(m_boards.size())) % int(m_boards.size());
+        m_menu.setLabel(OptBoard, QString("<  %1  >").arg(Leaderboard::boardTitle(m_boards[m_boardIndex])));
+        Sound::play(Sfx::MenuMove);
+        loadBoard();
+        break;
     case OptMode:
         setDifficulty(Difficulty((int(m_difficulty) + step + kDifficultyCount) % kDifficultyCount));
         m_menu.setLabel(OptMode, modeLabel());
@@ -692,12 +729,36 @@ void Game::showEnd()
         share.day = m_dailyDay;
         share.endlessTime = m_endless ? m_endlessTime : 0;
         m_shareText = shareMessage(share);
+        // Online: the daily has its own board; otherwise the run, and the
+        // level when it was cleared (its own share of the points).
+        m_submissions.clear();
+        m_sent = false;
+        m_submitSeconds = qMax(1.0, run.time);
+        if (m_daily) {
+            m_submissions << Submission{Leaderboard::dailyBoard(m_dailyDay), run.points};
+        } else {
+            m_submissions << Submission{Leaderboard::runBoard(m_difficulty), run.points};
+            if (cleared && m_score.points - m_levelStartPoints > 0)
+                m_submissions << Submission{Leaderboard::levelBoard(m_level, m_difficulty),
+                                            m_score.points - m_levelStartPoints};
+        }
+        if (m_online->enabled())
+            options.push_back({OptSubmit, "Submit online"});
         options.push_back({OptShare, "Share score"});
     }
     options.push_back({OptMainMenu, "Main menu"});
     m_menu = MenuModel(std::move(options));
     const QString title = m_endless ? "ENDLESS OVER" : won ? (level.isBoss() ? "VICTORY" : "LEVEL CLEAR") : "GAME OVER";
-    m_overlay->show(title, won || m_endless ? QColor(255, 220, 90) : QColor(255, 80, 100), lines.join("\n"), m_menu);
+    m_endTitle = title;
+    m_endMenuIds.clear();
+    m_endMenuLabels.clear();
+    for (int i = 0; i < m_menu.count(); ++i) {
+        m_endMenuIds << m_menu.idAt(i);
+        m_endMenuLabels << m_menu.labelAt(i);
+    }
+    m_endColor = won || m_endless ? QColor(255, 220, 90) : QColor(255, 80, 100);
+    m_endBody = lines.join("\n");
+    m_overlay->show(m_endTitle, m_endColor, m_endBody, m_menu);
 }
 
 // The phone's own share sheet in the browser (WhatsApp, Messages...), else
@@ -728,6 +789,97 @@ void Game::shareScore()
 #endif
     m_menu.setLabel(OptShare, done);
     m_overlay->refresh(m_menu);
+}
+
+// ---- Online leaderboards --------------------------------------------------------
+
+void Game::showNameEntry(int selected)
+{
+    m_screen = Screen::NameEntry;
+    m_name = Leaderboard::cleanName(m_name);
+    std::vector<MenuModel::Option> options;
+    for (int i = 0; i < 3; ++i)
+        options.push_back({OptLetter0 + i, QString("<   %1   >").arg(m_name[i])});
+    options.push_back({OptSend, m_sent ? QString("Sent") : QString("Send")});
+    options.push_back({OptBack, "Back"});
+    m_menu = MenuModel(std::move(options), selected);
+    if (!m_sent) {
+        QStringList lines{"Your name: three letters.", ""};
+        for (const Submission &s : m_submissions)
+            lines << QString("%1   %2").arg(Leaderboard::boardTitle(s.board), -22).arg(s.score, 8);
+        m_submitBody = lines.join('\n');
+    }
+    m_overlay->show("ONLINE", QColor(140, 230, 255), m_submitBody, m_menu);
+}
+
+void Game::sendScores()
+{
+    if (m_sent || m_submissions.isEmpty())
+        return;
+    m_sent = true;
+    QSettings().setValue("online/name", m_name);
+    m_menu.setLabel(OptSend, "Sending...");
+    m_overlay->refresh(m_menu);
+    // Every board answers on its own; the screen shows them as they come.
+    auto results = std::make_shared<QStringList>();
+    auto left = std::make_shared<int>(int(m_submissions.size()));
+    for (const Submission &s : std::as_const(m_submissions)) {
+        const QString title = Leaderboard::boardTitle(s.board);
+        m_online->submit(s.board, m_name, s.score, m_submitSeconds,
+                         [this, title, results, left](bool ok, const QByteArray &body, const QString &problem) {
+            const auto placed = ok ? Leaderboard::parsePlaced(body) : std::nullopt;
+            *results << (placed ? QString("%1   #%2 of %3").arg(title, -22).arg(placed->rank).arg(placed->total)
+                                : QString("%1   not sent: %2").arg(title, -22).arg(problem.isEmpty() ? "offline" : problem));
+            if (--*left > 0)
+                return;
+            m_submitBody = QString("%1, your places:\n\n").arg(m_name) + results->join('\n');
+            if (m_screen == Screen::NameEntry) {
+                m_menu.setLabel(OptSend, "Sent");
+                m_overlay->show("ONLINE", QColor(140, 230, 255), m_submitBody, m_menu);
+            }
+        });
+    }
+}
+
+void Game::showEndAgain()
+{
+    m_screen = Screen::Ended;
+    std::vector<MenuModel::Option> options;
+    // The end screen's options as they were, with Submit marked when done.
+    if (m_endMenuIds.isEmpty())
+        return showMenu();
+    for (int i = 0; i < m_endMenuIds.size(); ++i)
+        options.push_back({m_endMenuIds[i], m_endMenuIds[i] == OptSubmit && m_sent ? QString("Submitted")
+                                                                                   : m_endMenuLabels[i]});
+    m_menu = MenuModel(std::move(options));
+    m_menu.selectId(OptSubmit);
+    m_overlay->show(m_endTitle, m_endColor, m_endBody, m_menu);
+}
+
+void Game::showLeaderboards()
+{
+    m_screen = Screen::Leaderboards;
+    m_boards = Leaderboard::browseBoards(QDateTime::currentDateTimeUtc().date(), m_difficulty);
+    m_boardIndex = qBound(0, m_boardIndex, int(m_boards.size()) - 1);
+    m_menu = MenuModel({{OptBoard, QString("<  %1  >").arg(Leaderboard::boardTitle(m_boards[m_boardIndex]))},
+                        {OptBack, "Back"}});
+    loadBoard();
+}
+
+void Game::loadBoard()
+{
+    const int request = ++m_topRequest;
+    const QString board = m_boards.value(m_boardIndex);
+    m_boardBody = "Loading...";
+    m_overlay->show("LEADERBOARDS", QColor(140, 230, 255), m_boardBody, m_menu);
+    m_online->top(board, 10, [this, request](bool ok, const QByteArray &body, const QString &) {
+        if (request != m_topRequest || m_screen != Screen::Leaderboards)
+            return;   // another board was chosen meanwhile, or the screen left
+        const auto top = ok ? Leaderboard::parseTop(body) : std::nullopt;
+        m_boardBody = top ? Leaderboard::table(*top, QSettings().value("online/name").toString())
+                          : QString("Could not reach the leaderboards.\nAre you online?");
+        m_overlay->show("LEADERBOARDS", QColor(140, 230, 255), m_boardBody, m_menu);
+    });
 }
 
 // ---- Level select --------------------------------------------------------------

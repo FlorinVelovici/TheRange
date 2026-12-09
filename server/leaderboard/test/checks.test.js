@@ -1,0 +1,30 @@
+// The checks, without a server: node --test test/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkScore, validBoard } from "../src/index.js";
+
+const today = "2026-12-09";
+const ok = { board: "daily:2026-12-09", name: "FLO", score: 4200, seconds: 95 };
+
+test("boards", () => {
+  assert.ok(validBoard("daily:2026-12-09", today));
+  assert.ok(validBoard("daily:2026-12-08", today));     // a day either side
+  assert.ok(!validBoard("daily:2026-12-01", today));    // not an old day
+  assert.ok(validBoard("level:25:hard", today));
+  assert.ok(!validBoard("level:26:hard", today));
+  assert.ok(!validBoard("level:3:insane", today));
+  assert.ok(validBoard("run:easy", today));
+  assert.ok(!validBoard("run:easy:x", today));
+  assert.ok(!validBoard("anything", today));
+});
+
+test("scores", () => {
+  assert.equal(checkScore(ok, today), null);
+  assert.match(checkScore({ ...ok, name: "fl" }, today), /three letters/);
+  assert.match(checkScore({ ...ok, name: "flo" }, today), /three letters/);
+  assert.match(checkScore({ ...ok, score: 0 }, today), /no score/);
+  assert.match(checkScore({ ...ok, score: 1.5 }, today), /no score/);
+  assert.match(checkScore({ ...ok, seconds: 0 }, today), /bad time/);
+  assert.match(checkScore({ ...ok, score: 10000000, seconds: 10 }, today), /too high/);
+  assert.equal(checkScore({ ...ok, score: 150000, seconds: 100 }, today), null);   // a great run is fine
+});

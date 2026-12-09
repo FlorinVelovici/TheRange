@@ -24,6 +24,7 @@
 #include "ui/MenuModel.h"
 #include "ui/LevelSelect.h"
 #include "ui/Inventory.h"
+#include "net/OnlineScores.h"
 #include "systems/Spawner.h"
 #include "systems/Tutorial.h"
 #include "systems/Hazards.h"
@@ -91,12 +92,13 @@ protected:
 private:
     // What is on screen. Only Playing runs the game; the others are menus.
     enum class Screen { Menu, Instructions, Records, Settings, Playing, Paused, Ended, Choosing, Levels,
-                        Achievements, Workshop };
+                        Achievements, Workshop, NameEntry, Leaderboards };
     enum Option { OptPlay, OptTutorial, OptMode, OptInstructions, OptRecords, OptExit,
                   OptResume, OptRestart, OptMainMenu, OptBack, OptEndless,
                   OptSettings, OptMusicVolume, OptEffectsVolume, OptKeyFire, OptKeyNuke, OptKeyPrev,
                   OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake,
                   OptUpgrade0, OptUpgrade1, OptUpgrade2, OptLevels, OptAchievements, OptWorkshop, OptShare,
+                  OptSubmit, OptLeaderboards, OptBoard, OptLetter0, OptLetter1, OptLetter2, OptSend,
                   OptPerk0 = 100 };   // OptPerk0 + i: the workshop's perk i
 
     void tick();
@@ -218,6 +220,28 @@ private:
     TouchOverlay *m_touchItem = nullptr;
     bool m_touchMode = false;      // set by the first touch (or --touch)
     QString m_shareText;           // the end screen's "Share score" message
+    // Online leaderboards (systems/Leaderboard, net/OnlineScores).
+    OnlineScores *m_online = nullptr;
+    struct Submission { QString board; int score = 0; };
+    QList<Submission> m_submissions;   // what the end screen can send
+    double m_submitSeconds = 0;
+    bool m_sent = false;
+    QString m_name;                    // three letters, remembered
+    QString m_submitBody;
+    QList<QString> m_boards;           // the Leaderboards screen steps through these
+    int m_boardIndex = 0;
+    int m_topRequest = 0;              // answers for an older board are dropped
+    QString m_boardBody;
+    // The end screen as shown, to come back to it from the name entry.
+    QString m_endTitle, m_endBody;
+    QList<int> m_endMenuIds;
+    QStringList m_endMenuLabels;
+    QColor m_endColor;
+    void showNameEntry(int selected = 0);
+    void sendScores();
+    void showEndAgain();
+    void showLeaderboards();
+    void loadBoard();
     void shareScore();
     // In the browser the fingers come straight from the page (web/index.html
     // queues them), not through Qt: Safari's cancelled touches got lost there.

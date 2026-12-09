@@ -64,6 +64,7 @@ void Overlay::show(const QString &title, const QColor &titleColor, const QString
 {
     clearItems();
     m_visible = true;
+    m_body = body;
     const double cx = Balance::kSceneWidth / 2;
 
     auto *dim = m_scene->addRect(0, 0, Balance::kSceneWidth, Balance::kSceneHeight, QPen(Qt::NoPen),

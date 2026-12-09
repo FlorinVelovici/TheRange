@@ -97,6 +97,8 @@ After beating a boss you can keep going in **endless** mode: health restored, an
 
 On a phone or tablet the controls appear on screen: a stick anywhere on the left half, and three coloured buttons on the right. Holding a button turns you into that character and fires, so one thumb switches and shoots. The menus get bigger for fingers, and a phone held upright is asked to turn sideways.
 
+**Online leaderboards**: at the end of a run, "Submit online" sends your score under three letters, arcade style, to the daily challenge's board of the day, or to the best-run board of your mode and the board of the level you cleared; you get your place back. Records, then "Online leaderboards", shows the top 10 of each board. The server is a small Cloudflare Worker with a D1 database (`server/leaderboard`): it keeps each name's best score per board, refuses scores too high for the time played and slows down floods. It stores no address: the player is a hash that changes every day.
+
 On phones wider than the game, the buttons move into the black bar beside it, so nothing covers the play field. At the end of a run, "Share score" opens the phone's share sheet (WhatsApp, Messages...) with your score and a link; on a computer it copies them.
 
 The browser version can be installed as an app ("Add to Home screen" on a phone, the install button in a desktop browser): it opens full screen, with its own icon, and plays offline once loaded.

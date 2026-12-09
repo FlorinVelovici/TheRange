@@ -24,6 +24,7 @@
 #include "systems/TouchControls.h"
 #include "systems/Share.h"
 #include "ui/Inventory.h"
+#include "systems/Leaderboard.h"
 #include "entities/Boss.h"
 #include "core/Level.h"
 #include "systems/PowerUps.h"
@@ -311,6 +312,36 @@ private slots:
         QVERIFY(t.held().contains(Action::Bomber));
         t.begin(2, {-60, 700});              // the left bar moves you too
         QVERIFY(t.stickActive());
+    }
+
+    void leaderboardBoardsNamesAndTables()
+    {
+        using namespace Leaderboard;
+        QCOMPARE(dailyBoard(QDate(2026, 12, 9)), QString("daily:2026-12-09"));
+        QCOMPARE(levelBoard(7, Difficulty::Hard), QString("level:7:hard"));
+        QCOMPARE(runBoard(Difficulty::Easy), QString("run:easy"));
+        QCOMPARE(boardTitle("level:7:hard"), QString("Level 7 (Hard)"));
+        QCOMPARE(boardTitle("run:normal"), QString("Best run (Normal)"));
+        QCOMPARE(browseBoards(QDate(2026, 12, 9), Difficulty::Normal).size(), 4 + 25);
+        // Names: three capital letters, stepping wraps.
+        QCOMPARE(stepLetter('A', -1), QChar('Z'));
+        QCOMPARE(stepLetter('Z', 1), QChar('A'));
+        QCOMPARE(stepLetter('C', 2), QChar('E'));
+        QCOMPARE(cleanName("fl"), QString("FLA"));
+        QCOMPARE(cleanName("f1l0o!x"), QString("FLO"));
+        // The server's answers.
+        const auto top = parseTop(R"({"board":"run:hard","top":[{"rank":1,"name":"ANA","score":5100,"seconds":120},)"
+                                  R"({"rank":2,"name":"FLO","score":4200,"seconds":95}]})");
+        QVERIFY(top && top->size() == 2);
+        QCOMPARE(top->at(1).name, QString("FLO"));
+        const QString t = table(*top, "FLO");
+        QVERIFY(t.contains("ANA") && t.contains("5100") && t.contains("2:00"));
+        QVERIFY(t.split('\n')[1].startsWith('>'));   // your own row
+        QVERIFY(!parseTop("not json"));
+        QCOMPARE(table({}, "FLO"), QString("No scores yet: be the first!"));
+        const auto placed = parsePlaced(R"({"rank":3,"best":4200,"total":41})");
+        QVERIFY(placed && placed->rank == 3 && placed->total == 41);
+        QCOMPARE(serverError(R"({"error":"too many scores, wait a minute"})"), QString("too many scores, wait a minute"));
     }
 
     void inventoryCursorStopsAtTheEdges()

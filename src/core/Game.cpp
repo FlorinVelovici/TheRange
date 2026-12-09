@@ -1,5 +1,6 @@
 #include "core/Game.h"
 #include "art/Icons.h"
+#include "systems/Leaderboard.h"
 #include "systems/Progress.h"
 #include "fx/Darkness.h"
 #ifdef Q_OS_WASM
@@ -75,6 +76,8 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_overlay = std::make_unique<Overlay>(&m_scene);
     m_levelView = std::make_unique<LevelSelectView>(&m_scene);
     m_inventory = std::make_unique<InventoryView>(&m_scene);
+    m_online = new OnlineScores(this);
+    m_name = Leaderboard::cleanName(QSettings().value("online/name", "AAA").toString());
     viewport()->setMouseTracking(true);
     viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 

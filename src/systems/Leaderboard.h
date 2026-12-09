@@ -1,0 +1,43 @@
+#pragma once
+#include <QByteArray>
+#include <QDate>
+#include <QList>
+#include <QString>
+#include <optional>
+#include "core/Difficulty.h"
+
+// Online leaderboards, the part without the network (server/leaderboard is
+// the other end). A board is a name the server knows: "daily:2026-12-09",
+// "level:7:normal" or "run:hard".
+namespace Leaderboard {
+
+QString dailyBoard(QDate day);
+QString levelBoard(int level, Difficulty mode);
+QString runBoard(Difficulty mode);
+QString boardTitle(const QString &board);   // "Daily 2026-12-09", "Level 7 (Normal)", "Best run (Hard)"
+
+// The boards the Leaderboards screen steps through: today's daily, the best
+// run in each mode, then every level in `mode`.
+QList<QString> browseBoards(QDate today, Difficulty mode);
+
+struct Entry
+{
+    int rank = 0;
+    QString name;
+    int score = 0;
+    double seconds = 0;
+};
+// The server's {"top": [...]}; nothing if the answer is not one.
+std::optional<QList<Entry>> parseTop(const QByteArray &json);
+// The table shown on screen; the row with `you` (your name) is marked.
+QString table(const QList<Entry> &entries, const QString &you);
+
+struct Placed { int rank = 0; int total = 0; };
+std::optional<Placed> parsePlaced(const QByteArray &json);
+QString serverError(const QByteArray &json);   // its "error", or ""
+
+// Names are three letters, A to Z: one letter stepped up or down, wrapping.
+QChar stepLetter(QChar letter, int step);
+QString cleanName(const QString &name);   // three capital letters, "AAA" filled in
+
+} // namespace Leaderboard

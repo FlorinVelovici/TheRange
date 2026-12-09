@@ -39,6 +39,7 @@ public:
         if (!empty())
             m_selected = ((m_selected + delta) % count() + count()) % count();
     }
+    int idAt(int index) const { return index >= 0 && index < count() ? m_options[index].id : -1; }
     QString labelAt(int index) const { return index >= 0 && index < count() ? m_options[index].label : QString(); }
     void setLabel(int id, const QString &label)
     {

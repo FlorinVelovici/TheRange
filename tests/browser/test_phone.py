@@ -140,3 +140,58 @@ def test_choose_an_upgrade(phone, site_url):
     phone.shot("upgrade")
     phone.tap(s["options"][1]["at"])
     phone.wait(lambda s: s["screen"] == PLAYING, "the game to go on after choosing")
+
+
+import pytest
+
+
+@pytest.mark.parametrize("name", list(PHONES))
+def test_online_leaderboard(playwright, site_url, name):
+    """Submit a score and read a board. The server is played by the test
+    (requests to it are answered here), so no network is needed. The service
+    worker is off: it would fetch the fake address itself, past the test."""
+    import json as _json
+    browser, phone = make_game(playwright, name, service_workers="block")
+    sent = []
+
+    def server(route):
+        request = route.request
+        if request.method == "OPTIONS":
+            return route.fulfill(status=204, headers={"Access-Control-Allow-Origin": "*",
+                                                       "Access-Control-Allow-Headers": "Content-Type",
+                                                       "Access-Control-Allow-Methods": "GET, POST, OPTIONS"})
+        cors = {"Access-Control-Allow-Origin": "*"}
+        if request.method == "POST":
+            sent.append(_json.loads(request.post_data))
+            return route.fulfill(status=200, headers=cors, content_type="application/json",
+                                 body=_json.dumps({"rank": 3, "best": 4321, "total": 41}))
+        return route.fulfill(status=200, headers=cors, content_type="application/json",
+                             body=_json.dumps({"board": "x", "top": [{"rank": 1, "name": "ANA", "score": 9000, "seconds": 120}]}))
+
+    # On the game's own address: no cross-origin preflight, which WebKit's
+    # test driver cannot answer (the real server answers it; see server/leaderboard).
+    api = site_url.rsplit("/", 1)[0] + "/fake-leaderboard"
+    phone.page.route(api + "/**", server)
+    phone.open(site_url, f"test&api={api}")
+    phone.tap_option("Play")
+    phone.wait(lambda s: s["screen"] == 4 and "ship" in s, "the game")
+    phone.page.evaluate("globalThis.theRangeCommand = 'lose:4321'")
+    phone.wait(lambda s: s["screen"] == ENDED, "the end screen")
+    phone.tap_option("Submit online")
+    s = phone.wait(lambda s: s["screen"] == 11, "the name entry")
+    first = s["options"][0]["at"]
+    phone.tap([first[0] + 60, first[1]])   # the right half of the first letter: A -> B
+    phone.wait(lambda s: s["options"][0]["label"].strip("<> ") == "B", "the letter to step")
+    phone.tap_option("Send")
+    s = phone.wait(lambda s: "#3 of 41" in s.get("body", ""), "the place from the server")
+    assert sent and sent[0]["name"] == "BAA" and sent[0]["score"] == 4321 and sent[0]["board"] == "run:normal"
+    phone.shot("online_sent")
+    phone.page.keyboard.press("Escape")
+    phone.wait(lambda s: s["screen"] == ENDED and any(o["label"] == "Submitted" for o in s["options"]), "Submitted")
+    phone.tap_option("Main menu")
+    phone.tap_option("Records")
+    phone.tap_option("Online leaderboards")
+    s = phone.wait(lambda s: "ANA" in s.get("body", ""), "the board from the server")
+    phone.shot("online_board")
+    assert not phone.errors, phone.errors
+    browser.close()

@@ -24,6 +24,7 @@ public:
               const MenuModel &menu, bool legend = false);
     void hide();
     bool isVisible() const { return m_visible; }
+    QString body() const { return m_body; }   // the text shown (tests read it)
     // Touch screens: bigger options, easier to hit with a finger (from the next show()).
     void setLarge(bool on) { m_large = on; }
 
@@ -38,6 +39,7 @@ private:
 
     QGraphicsScene *m_scene;
     bool m_visible = false;
+    QString m_body;
     bool m_large = false;
     QList<QGraphicsItem *> m_items;               // everything shown now
     QList<QGraphicsSimpleTextItem *> m_optionTexts;

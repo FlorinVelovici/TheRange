@@ -1,0 +1,16 @@
+# Online leaderboards for TheRange: a Cloudflare Worker with a D1 database.
+#   npx wrangler d1 create therange-leaderboard   (once; put the id below)
+#   npx wrangler d1 execute therange-leaderboard --remote --file=schema.sql
+#   npx wrangler deploy
+name = "therange-leaderboard"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "therange-leaderboard"
+database_id = "local"   # replaced by the real id after "wrangler d1 create"
+
+[vars]
+# Pages allowed to send scores (the game's own site, and local testing).
+ORIGINS = "https://florinvelovici.github.io,http://localhost:8000,http://localhost:8765,http://127.0.0.1:8765"
