@@ -24,6 +24,8 @@ public:
               const MenuModel &menu, bool legend = false);
     void hide();
     bool isVisible() const { return m_visible; }
+    // Touch screens: bigger options, easier to hit with a finger (from the next show()).
+    void setLarge(bool on) { m_large = on; }
 
     void refresh(const MenuModel &menu);          // labels and selection changed
     int optionAt(QPointF scenePos) const;         // -1 if none
@@ -35,6 +37,7 @@ private:
 
     QGraphicsScene *m_scene;
     bool m_visible = false;
+    bool m_large = false;
     QList<QGraphicsItem *> m_items;               // everything shown now
     QList<QGraphicsSimpleTextItem *> m_optionTexts;
     QList<QRectF> m_optionRects;

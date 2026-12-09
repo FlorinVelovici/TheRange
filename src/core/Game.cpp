@@ -175,6 +175,12 @@ void Game::start()
     m_timer.start();
     if (m_vsync)
         viewport()->update();   // the first frame starts the loop
+#ifdef Q_OS_WASM
+    // A phone or tablet (a finger is the main pointer): touch controls and
+    // big menus from the start, not only after the first tap.
+    if (emscripten_run_script_int("matchMedia('(pointer: coarse)').matches ? 1 : 0"))
+        setTouchMode(true);
+#endif
     if (m_skipToBoss || m_bot || m_tutorialAtStart)
         startRun();   // tests and the autoplay demo skip the menu
     else if (m_openLevels)

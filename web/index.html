@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, user-scalable=0">
   <title>TheRange</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#120a20">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
     html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #000; }
     #screen { position: absolute; inset: 0; }
@@ -111,6 +118,9 @@
       }
     }
     window.addEventListener("load", init);
+    // Installable and playable offline (sw.js); not on a plain local server test.
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
+      navigator.serviceWorker.register("sw.js");
   </script>
   <script src="TheRange.js"></script>
   <script src="qtloader.js"></script>

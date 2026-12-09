@@ -104,6 +104,7 @@ void Game::mousePressEvent(QMouseEvent *event)
 void Game::setTouchMode(bool on)
 {
     m_touchMode = on;
+    m_overlay->setLarge(on);
     if (!m_touchItem) {
         m_touchItem = new TouchOverlay(m_touch);
         m_scene.addItem(m_touchItem);

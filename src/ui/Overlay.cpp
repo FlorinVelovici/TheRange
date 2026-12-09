@@ -75,7 +75,7 @@ void Overlay::show(const QString &title, const QColor &titleColor, const QString
     t->setPos(cx - t->boundingRect().width() / 2, 110);
     double y = 280;
 
-    if (legend) {
+    if (legend && !m_large) {   // on a phone the room goes to bigger options
         // The core rule at a glance: character -> the enemy it destroys.
         const ShipType ships[] = {ShipType::Speeder, ShipType::Bomber, ShipType::Destroyer};
         const EnemyKind kinds[] = {EnemyKind::Small, EnemyKind::Medium, EnemyKind::Big};
@@ -120,10 +120,12 @@ void Overlay::show(const QString &title, const QColor &titleColor, const QString
     m_highlight->setZValue(kZ + 1);
     m_items << m_highlight;
     // Long menus (Settings) are packed tighter so they still fit on screen.
-    const double h = menu.count() > 0 ? qBound(50.0, (kSceneBottom - y) / menu.count(), kOptionHeight) : kOptionHeight;
+    const double tallest = m_large ? kOptionHeight * 1.35 : kOptionHeight;
+    const double width = m_large ? kOptionWidth * 1.4 : kOptionWidth;
+    const double h = menu.count() > 0 ? qBound(50.0, (kSceneBottom - y) / menu.count(), tallest) : tallest;
     for (int i = 0; i < menu.count(); ++i) {
-        m_optionRects << QRectF(cx - kOptionWidth / 2, y + i * h, kOptionWidth, h - 10);
-        m_optionTexts << addText({}, h < 64 ? 32 : 40, true, Qt::white);
+        m_optionRects << QRectF(cx - width / 2, y + i * h, width, h - 10);
+        m_optionTexts << addText({}, h < 64 ? 32 : h < 84 ? 40 : 48, true, Qt::white);
     }
     refresh(menu);
 }

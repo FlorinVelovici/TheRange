@@ -51,7 +51,7 @@ jobs:
       - name: Collect the site
         run: |
           mkdir -p site
-          cp web/index.html site/index.html   # our page: draws at ~1280x720, scaled by the browser
+          cp -r web/. site/   # our page (adaptive resolution), app manifest, icons, service worker
           cp build-wasm/TheRange.js build-wasm/TheRange.wasm build-wasm/qtloader.js site/
 
       - uses: actions/upload-pages-artifact@v3
