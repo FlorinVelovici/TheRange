@@ -80,8 +80,8 @@ class Game:
         raise AssertionError(f"{self.name}: waited {timeout} s for {what}; last state {self.state()}")
 
     def screen_point(self, at):
-        """Game coordinates are from the game's corner; the page adds its offset."""
-        box = self.page.evaluate("(() => { const r = document.getElementById('screen').getBoundingClientRect(); return [r.left, r.top]; })()")
+        """The game counts from the page's corner (Qt does); the viewport may be scrolled."""
+        box = self.page.evaluate("(() => { const r = document.body.getBoundingClientRect(); return [r.left, r.top]; })()")
         return at[0] + box[0], at[1] + box[1]
 
     def tap(self, at):
@@ -104,12 +104,21 @@ class Game:
         return self.wait(lambda s: s["screen"] == PLAYING and "ship" in s, "the game to start")
 
 
-def make_game(playwright, name, **context):
+# An iPhone with a camera cut-out (Dynamic Island) keeps the page out of the
+# corners: env(safe-area-inset-*). The emulators have none, so the tests that
+# need it push the game in by the same amount.
+NOTCH_CSS = "#screen { left: 59px !important; right: 59px !important; bottom: 21px !important; }"
+
+
+def make_game(playwright, name, notch=False, **context):
     browser_name, device = PHONES[name]
     browser = getattr(playwright, browser_name).launch()
     options = dict(playwright.devices[device]) if device else {}
     options.update(context)
     page = browser.new_context(**options).new_page()
+    if notch:
+        page.add_init_script(f"""document.addEventListener("DOMContentLoaded", () => {{
+            const s = document.createElement("style"); s.textContent = {NOTCH_CSS!r}; document.head.appendChild(s); }});""")
     return browser, Game(page, name)
 
 

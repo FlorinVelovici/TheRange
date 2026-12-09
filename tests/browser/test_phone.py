@@ -29,6 +29,20 @@ def test_taps_switch_characters(phone, site_url):
         phone.wait(lambda s: s["ship"] == SHIP[action], f"the character of button {action}")
 
 
+def test_taps_land_on_buttons_beside_a_camera_cutout(playwright, site_url):
+    """iPhone 15: the game sits in from the edges; taps on a button's centre
+    must still hit it (they landed a cut-out's width off before)."""
+    for name in PHONES:
+        browser, game = make_game(playwright, name, notch=True)
+        s = game.start_playing(site_url)
+        assert s["field"][0][0] > 59, "the game is pushed in"
+        for action in (BOMBER, DESTROYER, SPEEDER):
+            game.tap(game.button(action))
+            game.wait(lambda s: s["ship"] == SHIP[action], f"{name}: the character of button {action}")
+        game.shot("notch")
+        browser.close()
+
+
 def test_share_score(phone, site_url):
     phone.start_playing(site_url)
     phone.page.evaluate("navigator.share = data => { globalThis.shared = data; return Promise.resolve(); }")

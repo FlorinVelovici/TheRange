@@ -38,15 +38,16 @@
   <script>
     if (navigator.maxTouchPoints > 0) document.body.classList.add("touch");
     // Fingers go straight to the game: [kind, id, x, y] per change (kind 0
-    // down, 1 move, 2 up), x and y from the game's top-left corner. The game
+    // down, 1 move, 2 up), x and y from the page's top-left corner, as Qt
+    // counts them (not from the game's: on an iPhone the game sits right of
+    // the camera's cut-out, and the taps landed off by its width). The game
     // empties the queue every frame (Game::readWebTouches). Qt also gets the
     // touches, and uses them for the menus.
     if ("ontouchstart" in window) {
       const queue = globalThis.theRangeTouches = [];
       const kinds = { touchstart: 0, touchmove: 1, touchend: 2, touchcancel: 2 };
-      const screenElement = document.getElementById("screen");
       const onTouch = e => {
-        const r = screenElement.getBoundingClientRect();
+        const r = document.body.getBoundingClientRect();
         for (const t of e.changedTouches)
           queue.push(kinds[e.type], t.identifier, t.clientX - r.left, t.clientY - r.top);
         if (queue.length > 4000)   // the game is not reading (still loading)

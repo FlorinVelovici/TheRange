@@ -175,7 +175,8 @@ void Game::readWebTouches()
 {
 #ifdef Q_OS_WASM
     // The page queues [kind, id, x, y] per finger change: kind 0 down, 1 move,
-    // 2 up; x and y in CSS pixels from the game's top-left corner.
+    // 2 up; x and y in CSS pixels from the page's top-left corner (Qt's
+    // global coordinates there).
     if (!m_webTouch)
         return;
     emscripten::val queue = emscripten::val::global("theRangeTouches");
@@ -222,7 +223,7 @@ void Game::runTestHooks()
                 m_player->loseHealth();
         }
     }
-    // Where things are, in CSS pixels from the game's top-left corner.
+    // Where things are, in CSS pixels from the page's top-left corner.
     auto at = [this](QPointF scenePoint) {
         const QPointF p = viewport()->mapToGlobal(mapFromScene(scenePoint));
         return QJsonArray{p.x(), p.y()};
