@@ -1,5 +1,6 @@
 #include "core/Game.h"
 #include <QApplication>
+#include <cstdio>
 #include <QFont>
 #include <QGraphicsRectItem>
 #include <QLinearGradient>
@@ -181,7 +182,12 @@ void Game::paintEvent(QPaintEvent *event)
         t.start();
     QGraphicsView::paintEvent(event);
     if (m_profile) {
-        m_profPaint += t.nsecsElapsed() / 1e6;
+        const double paintMs = t.nsecsElapsed() / 1e6;
+        m_profPaint += paintMs;
+        if (paintMs > 12.0) {
+            const QRect area = event->region().boundingRect();
+            std::fprintf(stderr, "slow paint %.1f ms, %dx%d\n", paintMs, area.width(), area.height());
+        }
         ++m_profPaints;
     }
 }

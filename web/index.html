@@ -35,8 +35,9 @@
       get: () => Math.min(realRatio, width() / Math.max(window.innerWidth, window.innerHeight * 16 / 9)),
     });
 
-    // Adaptive resolution: every 2 seconds, look at how long the browser's
-    // frames took. Slower than ~50 per second twice in a row (one busy moment
+    // Adaptive resolution: every 2 seconds, look at how long the frames took:
+    // the browser's, and the game's own (it counts them in theRangeTicks;
+    // a slow paint can hold the game back while the browser looks fine). Slower than ~50 per second twice in a row (one busy moment
     // is not enough): one step down. Fast for 10 seconds: one step up, but
     // never back to a step that was too slow.
     let tooSlow = widths.length;   // lowest step found too slow
@@ -47,16 +48,18 @@
     }
     function watchFrames() {
       let frames = 0, last = performance.now(), worst = 0, since = last, fastFor = 0, slow = 0, settle = false;
+      let ticks = globalThis.theRangeTicks | 0;
       function frame(now) {
         if (now - last > 250) {   // hidden tab or a pause: start the window again
-          frames = 0; since = now; worst = 0;
+          frames = 0; since = now; worst = 0; ticks = globalThis.theRangeTicks | 0;
         } else {
           frames++;
           worst = Math.max(worst, now - last);
         }
         last = now;
         if (now - since >= 2000 && frames > 0) {
-          const avg = (now - since) / frames;
+          const gameFrames = (globalThis.theRangeTicks | 0) - ticks;
+          const avg = Math.max((now - since) / frames, gameFrames > 0 ? (now - since) / gameFrames : 0);
           if (settle) {   // the window right after a change repaints everything: skip it
             settle = false;
           } else if (avg > 20 && step > 0 && ++slow >= 2) {
@@ -73,8 +76,8 @@
             fastFor = 0; slow = 0;
           }
           if (window.theRangeDebug)
-            console.log(`frames avg ${avg.toFixed(1)} ms, worst ${worst.toFixed(1)} ms, width ${widths[step]}`);
-          frames = 0; since = now; worst = 0;
+            console.log(`frames avg ${avg.toFixed(1)} ms (game ${gameFrames}), worst ${worst.toFixed(1)} ms, width ${widths[step]}`);
+          frames = 0; since = now; worst = 0; ticks = globalThis.theRangeTicks | 0;
         }
         requestAnimationFrame(frame);
       }

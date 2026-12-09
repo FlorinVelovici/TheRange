@@ -21,6 +21,7 @@ private:
 
     QRectF m_scene;
     QPixmap m_light;   // the dark rim around the lit circle, transparent inside
+    QPixmap m_scaled;  // m_light at the view's scale
     double m_radius;   // of the whole light pixmap
     QPointF m_center;
 };

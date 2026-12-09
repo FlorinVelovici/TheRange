@@ -101,7 +101,14 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
         m_speedPercent = settings.value("gameSpeed", 100).toInt();
         if (m_speedPercent != 85 && m_speedPercent != 70)
             m_speedPercent = 100;
-        m_shakeOn = settings.value("shake", true).toBool();
+#ifdef Q_OS_WASM
+        // A shake moves the whole view, so the browser repaints all of it
+        // for every frame of the shake (30+ ms each): off unless chosen.
+        const bool shakeDefault = false;
+#else
+        const bool shakeDefault = true;
+#endif
+        m_shakeOn = settings.value("shake", shakeDefault).toBool();
     }
 
 #ifdef Q_OS_WASM
@@ -310,6 +317,10 @@ void Game::tick()
 {
     QElapsedTimer work;
     work.start();
+#ifdef Q_OS_WASM
+    // The page counts the game's frames to choose its resolution (index.html).
+    EM_ASM(globalThis.theRangeTicks = (globalThis.theRangeTicks | 0) + 1);
+#endif
     const qint64 gapNs = m_clock.nsecsElapsed();
     const double real = qMin(m_clock.restart() / 1000.0, Balance::kMaxFrameDt);
     if (m_profile) {
@@ -335,7 +346,10 @@ void Game::tick()
     updateDebugText(dt);
     m_input.endFrame();
     if (m_profile) {
-        m_profTick += work.nsecsElapsed() / 1e6;
+        const double tickMs = work.nsecsElapsed() / 1e6;
+        m_profTick += tickMs;
+        if (tickMs > 12.0)
+            std::fprintf(stderr, "slow tick %.1f ms at t=%.2f\n", tickMs, m_time);
         if (!m_profileClock.isValid())
             m_profileClock.start();
         if (m_profileClock.elapsed() > 2000 && m_profFrames > 0) {

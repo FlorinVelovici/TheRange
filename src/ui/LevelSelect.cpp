@@ -5,6 +5,7 @@
 #include <QGraphicsRectItem>
 #include <QGraphicsScene>
 #include <QGraphicsSimpleTextItem>
+#include "ui/OutlinedText.h"
 #include <QPainterPath>
 #include <QPen>
 #include <QStringList>
@@ -68,7 +69,9 @@ QRectF LevelSelectView::cellRect(int level)
 
 QGraphicsSimpleTextItem *LevelSelectView::addText(const QString &text, int px, bool bold, const QColor &color)
 {
-    auto *t = m_scene->addSimpleText(text);
+    auto *t = new OutlinedText;
+    t->setText(text);
+    m_scene->addItem(t);
     QFont f("sans-serif");
     f.setPixelSize(px);
     f.setBold(bold);

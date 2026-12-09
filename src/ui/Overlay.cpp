@@ -5,6 +5,7 @@
 #include <QGraphicsRectItem>
 #include <QGraphicsScene>
 #include <QGraphicsSimpleTextItem>
+#include "ui/OutlinedText.h"
 #include <QPen>
 #include "art/Art.h"
 #include "core/Balance.h"
@@ -39,7 +40,9 @@ void Overlay::clearItems()
 QGraphicsSimpleTextItem *Overlay::addText(const QString &text, int px, bool bold, const QColor &color,
                                           bool mono)
 {
-    auto *t = m_scene->addSimpleText(text);
+    auto *t = new OutlinedText;
+    t->setText(text);
+    m_scene->addItem(t);
     QFont f(mono ? "monospace" : "sans-serif");
     if (mono)
         f.setStyleHint(QFont::Monospace);
@@ -132,11 +135,15 @@ void Overlay::refresh(const MenuModel &menu)
     for (int i = 0; i < m_optionTexts.size() && i < menu.count(); ++i) {
         auto *t = m_optionTexts[i];
         const bool sel = i == menu.selectedIndex();
-        t->setText(menu.options()[i].label);
-        t->setBrush(sel ? kAccent : QColor(225, 215, 235));
+        // Called every frame: set only what changed (each set redraws the text).
+        if (t->text() != menu.options()[i].label)
+            t->setText(menu.options()[i].label);
+        const QBrush brush(sel ? kAccent : QColor(225, 215, 235));
+        if (t->brush() != brush)
+            t->setBrush(brush);
         const QRectF r = m_optionRects[i];
         t->setPos(r.center().x() - t->boundingRect().width() / 2, r.center().y() - t->boundingRect().height() / 2);
-        if (sel)
+        if (sel && m_highlight->rect() != r)
             m_highlight->setRect(r);
     }
     m_highlight->setVisible(menu.count() > 0);

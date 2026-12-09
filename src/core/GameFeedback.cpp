@@ -296,7 +296,13 @@ void Game::updateOverlay(double dt)
 
     // Flash and screen shake.
     m_flash = qMax(0.0, m_flash - dt);
+#ifdef Q_OS_WASM
+    // The flash covers the whole screen: in the browser every change of it
+    // repaints everything, so it fades in a few steps instead of every frame.
+    m_flashItem->setOpacity(qMin(0.55, qCeil(m_flash * 1.8 / 0.11 - 1e-6) * 0.11));
+#else
     m_flashItem->setOpacity(qMin(0.55, m_flash * 1.8));
+#endif
     m_escapeFlash = qMax(0.0, m_escapeFlash - dt);
     m_escapeItem->setOpacity(m_escapeFlash / 0.45);
     m_shake *= qExp(-7.0 * dt);

@@ -60,6 +60,7 @@ add_library(therange_core STATIC
     src/systems/Records.h   src/systems/Records.cpp
     src/ui/MenuModel.h
     src/ui/Overlay.h        src/ui/Overlay.cpp
+    src/ui/OutlinedText.h   src/ui/OutlinedText.cpp
     src/ui/LevelSelect.h    src/ui/LevelSelect.cpp
 )
 target_include_directories(therange_core PUBLIC src)

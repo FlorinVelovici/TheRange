@@ -6,6 +6,7 @@
 #include <QGraphicsRectItem>
 #include <QGraphicsScene>
 #include <QGraphicsSimpleTextItem>
+#include "ui/OutlinedText.h"
 #include <QPen>
 #include "art/Art.h"
 #include "core/Balance.h"
@@ -26,14 +27,37 @@ EnemyKind targetOf(ShipType t)
     return EnemyKind::Small;
 }
 
+// Qt repaints (and, for cached texts, re-renders) an item on every set,
+// even to the same value: the HUD sets things every frame, so only on change.
+void setTextIf(QGraphicsSimpleTextItem *t, const QString &text)
+{
+    if (t->text() != text)
+        t->setText(text);
+}
+
+void setBrushIf(QAbstractGraphicsShapeItem *t, const QBrush &brush)
+{
+    if (t->brush() != brush)
+        t->setBrush(brush);
+}
+
+template <typename... Args>
+void setRectIf(QGraphicsRectItem *t, Args... args)
+{
+    const QRectF r(args...);
+    if (t->rect() != r)
+        t->setRect(r);
+}
+
 QGraphicsSimpleTextItem *text(QGraphicsScene *scene, int px, bool bold, QPointF pos)
 {
-    auto *t = scene->addSimpleText({});
+    auto *t = new OutlinedText;
+    scene->addItem(t);
     QFont f("sans-serif", px);
     f.setPixelSize(px);
     f.setBold(bold);
     t->setFont(f);
-    t->setBrush(Qt::white);
+    setBrushIf(t, Qt::white);
     t->setPen(QPen(QColor(20, 10, 30), 1.2));
     t->setPos(pos);
     t->setZValue(kZ);
@@ -77,8 +101,8 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
 
     // Boss bar, top centre.
     m_bossName = own(text(scene, 30, true, {0, 14}));
-    m_bossName->setText("NEMESIS");
-    m_bossName->setBrush(QColor(255, 120, 140));
+    setTextIf(m_bossName, "NEMESIS");
+    setBrushIf(m_bossName, QColor(255, 120, 140));
     m_bossName->setPos(960 - m_bossName->boundingRect().width() / 2, 14);
     m_bossFrame = own(scene->addRect(560, 56, 800, 30, QPen(QColor(20, 10, 30), 4), QColor(40, 10, 30, 200)));
     m_bossFrame->setZValue(kZ);
@@ -108,7 +132,7 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
     m_hintBack->setZValue(kZ - 1);
     m_hint = own(text(scene, 30, true, {44, 906}));
     m_powers = own(text(scene, 28, true, {34, 192}));
-    m_powers->setBrush(QColor(140, 230, 255));
+    setBrushIf(m_powers, QColor(140, 230, 255));
 
     m_progress = own(text(scene, 30, true, {0, 18}));
     m_progressBack = own(scene->addRect(710, 60, 500, 12, QPen(QColor(20, 10, 30), 3), QColor(40, 20, 50, 180)));
@@ -125,7 +149,7 @@ Hud::Hud(QGraphicsScene *scene) : m_scene(scene)
         m_heatBars << bar;
     }
     m_heatText = own(text(scene, 26, true, {780, 980}));
-    m_heatText->setText("HEAT");
+    setTextIf(m_heatText, "HEAT");
 
     updateBoss(0, 0, 0);
     updateNuke(false, 0, 0);
@@ -154,10 +178,10 @@ void Hud::updateBoss(int hp, int maxHp, double descent01)
         }
     }
     for (int i = 0; i < m_bossSegments.size(); ++i)
-        m_bossSegments[i]->setBrush(i < hp ? QColor(230, 40, 70) : QColor(80, 30, 50, 120));
-    m_descent->setRect(560, 92, 800 * qBound(0.0, descent01, 1.0), 8);
+        setBrushIf(m_bossSegments[i], i < hp ? QColor(230, 40, 70) : QColor(80, 30, 50, 120));
+    setRectIf(m_descent, 560, 92, 800 * qBound(0.0, descent01, 1.0), 8);
     // Turns red in the last quarter.
-    m_descent->setBrush(descent01 > 0.75 ? QColor(255, 60, 60) : QColor(255, 200, 80));
+    setBrushIf(m_descent, descent01 > 0.75 ? QColor(255, 60, 60) : QColor(255, 200, 80));
 }
 
 void Hud::updateNuke(bool visible, int nukes, double charge01, const QString &key)
@@ -166,18 +190,24 @@ void Hud::updateNuke(bool visible, int nukes, double charge01, const QString &ke
         item->setVisible(visible);
     if (!visible)
         return;
-    m_nukeText->setText(nukes > 0 ? QString("NUKE x%1   %2").arg(nukes).arg(key.toUpper()) : QString("NUKE charging"));
-    m_nukeText->setBrush(nukes > 0 ? QColor(255, 210, 120) : QColor(200, 170, 160));
-    m_nukeBar->setRect(440, 1020, 290 * qBound(0.0, charge01, 1.0), 18);
+    setTextIf(m_nukeText, nukes > 0 ? QString("NUKE x%1   %2").arg(nukes).arg(key.toUpper()) : QString("NUKE charging"));
+    setBrushIf(m_nukeText, nukes > 0 ? QColor(255, 210, 120) : QColor(200, 170, 160));
+    setRectIf(m_nukeBar, 440, 1020, 290 * qBound(0.0, charge01, 1.0), 18);
 }
 
 void Hud::banner(const QString &title, const QString &subtitle, const QColor &color)
 {
-    m_bannerTitle->setText(title);
-    m_bannerTitle->setBrush(color);
-    m_bannerTitle->setPos(960 - m_bannerTitle->boundingRect().width() / 2, 380);
-    m_bannerSub->setText(subtitle);
-    m_bannerSub->setPos(960 - m_bannerSub->boundingRect().width() / 2, 530);
+    // An empty line only hides its text: keeping it means a blinking banner
+    // does not redraw its outlined text every time it comes back.
+    if (!title.isEmpty()) {
+        setTextIf(m_bannerTitle, title);
+        setBrushIf(m_bannerTitle, color);
+        m_bannerTitle->setPos(960 - m_bannerTitle->boundingRect().width() / 2, 380);
+    }
+    if (!subtitle.isEmpty()) {
+        setTextIf(m_bannerSub, subtitle);
+        m_bannerSub->setPos(960 - m_bannerSub->boundingRect().width() / 2, 530);
+    }
     m_bannerTitle->setVisible(!title.isEmpty());
     m_bannerSub->setVisible(!subtitle.isEmpty());
 }
@@ -191,21 +221,21 @@ void Hud::reset(int maxHealth, const QString &modeName, bool touch)
         pip->setZValue(kZ);
         m_pips << pip;
     }
-    m_mode->setText(touch ? modeName.toUpper() : modeName.toUpper() + "   Esc: pause");
+    setTextIf(m_mode, touch ? modeName.toUpper() : modeName.toUpper() + "   Esc: pause");
     m_shownShip = -1;
     m_shownCombo = -1;
 }
 
 void Hud::tip(const QString &title, const QString &subtitle, const QColor &color)
 {
-    m_tipTitle->setText(title);
-    m_tipTitle->setBrush(color);
+    setTextIf(m_tipTitle, title);
+    setBrushIf(m_tipTitle, color);
     m_tipTitle->setPos(960 - m_tipTitle->boundingRect().width() / 2, 150);
-    m_tipSub->setText(subtitle);
-    m_tipSub->setBrush(QColor(240, 230, 250));
+    setTextIf(m_tipSub, subtitle);
+    setBrushIf(m_tipSub, QColor(240, 230, 250));
     m_tipSub->setPos(960 - m_tipSub->boundingRect().width() / 2, 212);
     const double w = qMax(m_tipTitle->boundingRect().width(), m_tipSub->boundingRect().width()) + 60;
-    m_tipBack->setRect(960 - w / 2, 136, w, subtitle.isEmpty() ? 84 : 126);
+    setRectIf(m_tipBack, 960 - w / 2, 136, w, subtitle.isEmpty() ? 84 : 126);
     m_tipTitle->setVisible(!title.isEmpty());
     m_tipSub->setVisible(!title.isEmpty() && !subtitle.isEmpty());
     m_tipBack->setVisible(!title.isEmpty());
@@ -213,9 +243,9 @@ void Hud::tip(const QString &title, const QString &subtitle, const QColor &color
 
 void Hud::hint(const QString &text, const QColor &color)
 {
-    m_hint->setText(text);
-    m_hint->setBrush(color);
-    m_hintBack->setRect(24, 898, m_hint->boundingRect().width() + 40, 52);
+    setTextIf(m_hint, text);
+    setBrushIf(m_hint, color);
+    setRectIf(m_hintBack, 24, 898, m_hint->boundingRect().width() + 40, 52);
     m_hint->setVisible(!text.isEmpty());
     m_hintBack->setVisible(!text.isEmpty());
 }
@@ -223,12 +253,12 @@ void Hud::hint(const QString &text, const QColor &color)
 void Hud::powers(const QString &text)
 {
     if (m_powers->text() != text)
-        m_powers->setText(text);
+        setTextIf(m_powers, text);
 }
 
 void Hud::setBossName(const QString &name)
 {
-    m_bossName->setText(name);
+    setTextIf(m_bossName, name);
     m_bossName->setPos(960 - m_bossName->boundingRect().width() / 2, 14);
 }
 
@@ -239,43 +269,43 @@ void Hud::setVisible(bool on)
 
 void Hud::update(const Player &player, const Score &score)
 {
-    m_score->setText(QString::number(score.points));
+    setTextIf(m_score, QString::number(score.points));
 
     // Combo: chain and multiplier, with the time left to keep it going.
     const int chain = score.combo.chain();
     if (chain != m_shownCombo) {
         m_shownCombo = chain;
         const int m = score.combo.multiplier();
-        m_combo->setText(chain >= 2 ? (m > 1 ? QString("COMBO %1   x%2").arg(chain).arg(m)
+        setTextIf(m_combo, chain >= 2 ? (m > 1 ? QString("COMBO %1   x%2").arg(chain).arg(m)
                                              : QString("COMBO %1").arg(chain))
                                     : QString());
-        m_combo->setBrush(m >= 3 ? QColor(255, 120, 80) : m == 2 ? QColor(255, 200, 90) : QColor(240, 230, 250));
+        setBrushIf(m_combo, m >= 3 ? QColor(255, 120, 80) : m == 2 ? QColor(255, 200, 90) : QColor(240, 230, 250));
     }
     m_comboBar->setVisible(chain >= 2);
-    m_comboBar->setRect(34, 176, 220 * score.combo.timeLeft01(), 6);
+    setRectIf(m_comboBar, 34, 176, 220 * score.combo.timeLeft01(), 6);
 
     for (int i = 0; i < m_pips.size(); ++i)
-        m_pips[i]->setBrush(i < player.health() ? QColor(255, 80, 100) : QColor(60, 40, 70, 160));
+        setBrushIf(m_pips[i], i < player.health() ? QColor(255, 80, 100) : QColor(60, 40, 70, 160));
 
     const ColorChain &cc = score.chain;
     const QColor cc_color = shipColor(cc.color());
     for (int i = 0; i < m_chainPips.size(); ++i)
-        m_chainPips[i]->setBrush(i < cc.count() ? cc_color : QColor(60, 40, 70, 140));
-    m_chainText->setText(cc.level() > 0 ? QString("CHAIN %1").arg(cc.level()) : QString("chain"));
-    m_chainText->setBrush(cc.level() > 0 ? QColor(255, 230, 120) : QColor(200, 190, 210, 160));
+        setBrushIf(m_chainPips[i], i < cc.count() ? cc_color : QColor(60, 40, 70, 140));
+    setTextIf(m_chainText, cc.level() > 0 ? QString("CHAIN %1").arg(cc.level()) : QString("chain"));
+    setBrushIf(m_chainText, cc.level() > 0 ? QColor(255, 230, 120) : QColor(200, 190, 210, 160));
 
     if (int(player.ship()) != m_shownShip) {
         m_shownShip = int(player.ship());
         const QColor c = shipColor(player.ship());
         QColor bg = c.darker(300);
         bg.setAlpha(190);
-        m_card->setBrush(bg);
+        setBrushIf(m_card, bg);
         m_card->setPen(QPen(c, 4));
-        m_ship->setText(QString(shipName(player.ship())).toUpper());
-        m_ship->setBrush(c.lighter(120));
+        setTextIf(m_ship, QString(shipName(player.ship())).toUpper());
+        setBrushIf(m_ship, c.lighter(120));
         const EnemyKind target = targetOf(player.ship());
         static const char *const kColours[] = {"cyan", "magenta", "orange"};
-        m_target->setText(QString("destroys %1 enemies").arg(kColours[int(player.ship())]));
+        setTextIf(m_target, QString("destroys %1 enemies").arg(kColours[int(player.ship())]));
         const QString art = Balance::enemy(target).sprite;
         m_targetIcon->setPixmap(Art::get(art).pixmap.scaled(72, 72, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
@@ -290,10 +320,10 @@ void Hud::progress(const QString &text, double fraction01)
     if (!on)
         return;
     if (m_progress->text() != text) {
-        m_progress->setText(text);
+        setTextIf(m_progress, text);
         m_progress->setPos(960 - m_progress->boundingRect().width() / 2, 18);
     }
-    m_progressBar->setRect(710, 60, 500 * qBound(0.0, fraction01, 1.0), 12);
+    setRectIf(m_progressBar, 710, 60, 500 * qBound(0.0, fraction01, 1.0), 12);
 }
 
 void Hud::heat(bool visible, const double heat01[3], const bool overheated[3], int current)
@@ -304,12 +334,12 @@ void Hud::heat(bool visible, const double heat01[3], const bool overheated[3], i
         m_heatBars[i]->setVisible(visible);
         if (!visible)
             continue;
-        m_heatBars[i]->setRect(780 + i * 120, 1022, 100 * qBound(0.0, heat01[i], 1.0), 18);
-        m_heatBars[i]->setBrush(overheated[i] ? QColor(255, 60, 60) : shipColor(ShipType(i)));
+        setRectIf(m_heatBars[i], 780 + i * 120, 1022, 100 * qBound(0.0, heat01[i], 1.0), 18);
+        setBrushIf(m_heatBars[i], overheated[i] ? QColor(255, 60, 60) : shipColor(ShipType(i)));
         m_heatBacks[i]->setPen(QPen(i == current ? QColor(255, 255, 255) : QColor(20, 10, 30), 3));
     }
     if (visible)
-        m_heatText->setText(overheated[current] ? "OVERHEATED - switch!" : "HEAT");
+        setTextIf(m_heatText, overheated[current] ? "OVERHEATED - switch!" : "HEAT");
     if (visible)
-        m_heatText->setBrush(overheated[current] ? QColor(255, 90, 80) : QColor(255, 200, 150));
+        setBrushIf(m_heatText, overheated[current] ? QColor(255, 90, 80) : QColor(255, 200, 150));
 }
