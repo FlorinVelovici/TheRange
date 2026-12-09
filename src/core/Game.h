@@ -241,7 +241,7 @@ private:
     std::unique_ptr<Heat> m_heat;
     std::unique_ptr<MeteorRain> m_meteors;
     bool m_dark = false;
-    QGraphicsPixmapItem *m_darkItem = nullptr;
+    class Darkness *m_darkItem = nullptr;
     double m_windFx = 0;          // time to the next wind streak / arrow
     double m_shieldPopupCooldown = 0;
 

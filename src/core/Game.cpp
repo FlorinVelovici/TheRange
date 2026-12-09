@@ -1,4 +1,5 @@
 #include "core/Game.h"
+#include "fx/Darkness.h"
 #ifdef Q_OS_WASM
 #include <emscripten.h>
 #endif
@@ -88,30 +89,10 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
                                       QColor(120, 220, 255, 45));
     m_shieldItem->setZValue(11);
     m_shieldItem->setVisible(false);
-    {
-        // Darkness: the scene goes dark except for a light around the player.
-        // Drawn at a quarter size and scaled up (it is all soft gradients).
-        constexpr int w = 960, h = 540;
-        QImage dark(w, h, QImage::Format_ARGB32_Premultiplied);
-        dark.fill(QColor(6, 2, 14, 215));
-        QPainter p(&dark);
-        p.setCompositionMode(QPainter::CompositionMode_Source);
-        const double r = Balance::kLightRadius / 4;
-        QRadialGradient g(QPointF(w / 2.0, h / 2.0), r * 1.25);
-        g.setColorAt(0, QColor(6, 2, 14, 0));
-        g.setColorAt(0.68, QColor(6, 2, 14, 0));
-        g.setColorAt(0.85, QColor(6, 2, 14, 120));
-        g.setColorAt(1, QColor(6, 2, 14, 215));
-        p.setBrush(g);
-        p.setPen(Qt::NoPen);
-        p.drawEllipse(QPointF(w / 2.0, h / 2.0), r * 1.25, r * 1.25);
-        p.end();
-        m_darkItem = m_scene.addPixmap(QPixmap::fromImage(dark));
-        m_darkItem->setTransformationMode(Qt::SmoothTransformation);
-        m_darkItem->setScale(4);
-        m_darkItem->setZValue(20);
-        m_darkItem->setVisible(false);
-    }
+    m_darkItem = new Darkness(m_scene.sceneRect(), Balance::kLightRadius);
+    m_darkItem->setZValue(20);
+    m_darkItem->setVisible(false);
+    m_scene.addItem(m_darkItem);
     m_difficulty = difficultyFromKey(QSettings().value("difficulty").toString());
     loadBindings();
     {

@@ -1,4 +1,5 @@
 #include "core/Game.h"
+#include "fx/Darkness.h"
 #include <QApplication>
 #include <algorithm>
 #include <QFont>
@@ -283,7 +284,7 @@ void Game::updateOverlay(double dt)
         m_hud->heat(false, none, cool, 0);
     }
     if (m_dark && m_player)
-        m_darkItem->setPos(m_player->center() - QPointF(Balance::kSceneWidth, Balance::kSceneHeight));
+        m_darkItem->setCenter(m_player->center());
     m_wrongPopupCooldown = qMax(0.0, m_wrongPopupCooldown - dt);
     m_hintTime = qMax(0.0, m_hintTime - dt);
     if (m_hintTime > 0 && m_player && m_player->ship() != m_hintShip)
