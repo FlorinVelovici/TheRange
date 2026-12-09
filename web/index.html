@@ -10,11 +10,19 @@
     #loading { color: #f2c15a; font: 600 28px sans-serif; position: absolute; inset: 0;
                display: flex; align-items: center; justify-content: center; flex-direction: column; }
     #loading small { color: #bbb; font-size: 16px; margin-top: 12px; }
+    /* Phones held upright: the 16:9 game is a thin strip, so ask to turn it.
+       Shown in the empty space above the game; it does not block anything. */
+    #rotate { display: none; position: fixed; left: 0; right: 0; top: 12%; z-index: 10000;
+              pointer-events: none; text-align: center; color: #f2c15a; font: 600 22px sans-serif; }
+    #rotate small { display: block; color: #bbb; font-size: 15px; margin-top: 8px; }
+    @media (orientation: portrait) { .touch #rotate { display: block; } }
   </style>
 </head>
 <body>
   <div id="loading">THERANGE<small id="status">Loading...</small></div>
   <div id="screen"></div>
+  <div id="rotate">&#x21BB; Turn your phone sideways<small>the game is made for a wide screen</small></div>
+  <script>if (navigator.maxTouchPoints > 0) document.body.classList.add("touch");</script>
   <script>
     // In the browser Qt draws on the CPU, and the cost grows with the pixels.
     // So the game draws at about 1280x720 at most (a device pixel ratio below
