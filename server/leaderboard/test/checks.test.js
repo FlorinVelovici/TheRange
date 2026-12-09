@@ -27,4 +27,6 @@ test("scores", () => {
   assert.match(checkScore({ ...ok, seconds: 0 }, today), /bad time/);
   assert.match(checkScore({ ...ok, score: 10000000, seconds: 10 }, today), /too high/);
   assert.equal(checkScore({ ...ok, score: 150000, seconds: 100 }, today), null);   // a great run is fine
+  assert.match(checkScore({ ...ok, name: "ASS" }, today), /another name/);
+  assert.match(checkScore({ ...ok, name: "PUL" }, today), /another name/);
 });

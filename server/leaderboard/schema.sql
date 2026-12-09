@@ -16,3 +16,20 @@ CREATE TABLE IF NOT EXISTS sends (
     at     INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sends_by_player ON sends (player, at);
+
+-- Who played today (the daily hash: no address) and how many runs, to count
+-- each player once a day. Old days can be deleted; "daily" keeps the totals.
+CREATE TABLE IF NOT EXISTS players (
+    day    TEXT    NOT NULL,
+    player TEXT    NOT NULL,
+    runs   INTEGER NOT NULL,
+    PRIMARY KEY (day, player)
+);
+CREATE TABLE IF NOT EXISTS daily (
+    day     TEXT    NOT NULL,
+    device  TEXT    NOT NULL,   -- iphone, android, desktop, app (the desktop program), other
+    app     INTEGER NOT NULL,   -- 1: installed to the home screen
+    players INTEGER NOT NULL,
+    runs    INTEGER NOT NULL,
+    PRIMARY KEY (day, device, app)
+);

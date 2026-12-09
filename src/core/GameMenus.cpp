@@ -281,6 +281,16 @@ void Game::showMenu()
     m_menu = MenuModel(std::move(options));
     m_overlay->show("THERANGE", QColor(255, 200, 90),
                     {}, m_menu, true);
+    // Today's online leader on the daily line, and your place if you sent one.
+    const QString you = QSettings().contains("online/name") ? m_name : QString();
+    m_online->top(Leaderboard::dailyBoard(QDateTime::currentDateTimeUtc().date()), 1,
+                  [this](bool ok, const QByteArray &body, const QString &) {
+        const auto top = ok ? Leaderboard::parseTop(body) : std::nullopt;
+        if (!top || m_screen != Screen::Menu)
+            return;
+        m_menu.setLabel(OptDaily, QString("Daily challenge  (%1)").arg(Leaderboard::dailyLine(*top, Leaderboard::parseYou(body))));
+        m_overlay->refresh(m_menu);
+    }, you);
 }
 
 void Game::showInstructions()
@@ -816,6 +826,11 @@ void Game::sendScores()
 {
     if (m_sent || m_submissions.isEmpty())
         return;
+    if (!Leaderboard::allowedName(m_name)) {
+        m_submitBody = "Pick another name, please.";
+        m_overlay->show("ONLINE", QColor(140, 230, 255), m_submitBody, m_menu);
+        return;
+    }
     m_sent = true;
     QSettings().setValue("online/name", m_name);
     m_menu.setLabel(OptSend, "Sending...");

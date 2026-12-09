@@ -1,7 +1,10 @@
 // Online leaderboards for TheRange.
 //
-//   GET  /scores?board=daily:2026-12-09&limit=10  -> { board, top: [{ rank, name, score, seconds }] }
-//   POST /scores { board, name, score, seconds, kills }  -> { rank, best, total }
+//   GET  /scores?board=daily:2026-12-09&limit=10[&name=FLO]
+//        -> { board, total, top: [{ rank, name, score, seconds }], you: { rank, score } }
+//   POST /scores { board, name, score, seconds }  -> { rank, best, total }
+//   POST /hit { kind: "visit" | "run", device, app }  -> 204   (counts players, nothing personal)
+//   GET  /stats?key=<STATS_KEY>  -> players and runs per day, last 30 days
 //
 // Boards: "daily:<yyyy-mm-dd>" (the daily challenge, UTC days), "level:<1-25>:<mode>"
 // and "run:<mode>", with mode easy, normal or hard.
@@ -16,6 +19,15 @@ const SENDS_PER_MINUTE = 6;
 const POINTS_PER_SECOND = 1500;
 const POINTS_SPARE = 10000;
 const MAX_SECONDS = 4 * 3600;
+const DEVICES = ["iphone", "android", "desktop", "other", "app"];
+
+// Names nobody should see on a public board (English and Romanian).
+// The game refuses them too (Leaderboard::allowedName), with the same list.
+export const BLOCKED_NAMES = new Set([
+  "ASS", "CUM", "COC", "COK", "CNT", "DIC", "DIK", "DIX", "FAG", "FCK", "FUC", "FUK", "FKU", "JIZ",
+  "KKK", "NIG", "NGR", "NGA", "SEX", "SHT", "TIT", "TWT", "WNK", "NAZ", "KYS", "VAG", "HTL",
+  "PUL", "PZD", "PIZ", "FUT", "MUE", "MUI", "CUR", "CRV", "FMM", "MTA",
+]);
 
 export function validBoard(board, today) {
   if (typeof board !== "string" || board.length > 32)
@@ -49,6 +61,8 @@ export function checkScore(s, today) {
     return "unknown board";
   if (typeof s.name !== "string" || !/^[A-Z]{3}$/.test(s.name))
     return "the name is three letters";
+  if (BLOCKED_NAMES.has(s.name))
+    return "pick another name";
   if (!Number.isInteger(s.score) || s.score <= 0)
     return "no score";
   if (typeof s.seconds !== "number" || !(s.seconds > 0) || s.seconds > MAX_SECONDS)
@@ -92,12 +106,69 @@ async function top(env, board, limit) {
   return results.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, seconds: r.seconds }));
 }
 
+// How many play: per day, device and whether it runs installed. A player is
+// counted once a day (the daily hash, as for the scores); runs are counted
+// up to 200 a day per player, so a stuck loop cannot fill the numbers.
+async function hit(request, env, headers) {
+  let h;
+  try {
+    h = await request.json();
+  } catch {
+    return json({ error: "not JSON" }, 400, headers);
+  }
+  const kind = h?.kind;
+  if (kind !== "visit" && kind !== "run")
+    return json({ error: "unknown kind" }, 400, headers);
+  const device = DEVICES.includes(h.device) ? h.device : "other";
+  const app = h.app ? 1 : 0;
+  const today = new Date().toISOString().slice(0, 10);
+  const player = await playerHash(request, today);
+  const seen = await env.DB.prepare(
+    "INSERT INTO players (day, player, runs) VALUES (?, ?, 0) ON CONFLICT (day, player) DO NOTHING")
+    .bind(today, player).run();
+  const newPlayer = seen.meta.changes > 0 ? 1 : 0;
+  let run = 0;
+  if (kind === "run") {
+    const r = await env.DB.prepare("UPDATE players SET runs = runs + 1 WHERE day = ? AND player = ? AND runs < 200")
+      .bind(today, player).run();
+    run = r.meta.changes > 0 ? 1 : 0;
+  }
+  if (newPlayer || run)
+    await env.DB.prepare(
+      `INSERT INTO daily (day, device, app, players, runs) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (day, device, app) DO UPDATE SET players = players + excluded.players, runs = runs + excluded.runs`)
+      .bind(today, device, app, newPlayer, run).run();
+  return new Response(null, { status: 204, headers });
+}
+
+async function stats(url, env, headers) {
+  if (!env.STATS_KEY || url.searchParams.get("key") !== env.STATS_KEY)
+    return json({ error: "not found" }, 404, headers);
+  const { results } = await env.DB.prepare(
+    "SELECT day, device, app, players, runs FROM daily WHERE day >= date('now', '-30 days') ORDER BY day DESC, players DESC")
+    .all();
+  const days = {};
+  for (const r of results) {
+    const d = days[r.day] ??= { players: 0, runs: 0, devices: {} };
+    d.players += r.players;
+    d.runs += r.runs;
+    const key = r.device + (r.app ? " (installed)" : "");
+    d.devices[key] = (d.devices[key] || 0) + r.players;
+  }
+  const scores = (await env.DB.prepare("SELECT COUNT(*) AS n FROM scores").first()).n;
+  return json({ scores, days }, 200, headers);
+}
+
 export default {
   async fetch(request, env) {
     const headers = cors(request, env);
     const url = new URL(request.url);
     if (request.method === "OPTIONS")
       return new Response(null, { status: 204, headers });
+    if (url.pathname === "/hit" && request.method === "POST")
+      return hit(request, env, headers);
+    if (url.pathname === "/stats" && request.method === "GET")
+      return stats(url, env, headers);
     if (url.pathname !== "/scores")
       return json({ error: "not found" }, 404, headers);
 
@@ -106,8 +177,19 @@ export default {
       if (!validBoardToRead(board))
         return json({ error: "unknown board" }, 400, headers);
       const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "10", 10) || 10));
-      return json({ board, top: await top(env, board, limit) }, 200,
-                  { ...headers, "Cache-Control": "public, max-age=15" });
+      const answer = { board, top: await top(env, board, limit) };
+      answer.total = (await env.DB.prepare("SELECT COUNT(*) AS n FROM scores WHERE board = ?").bind(board).first()).n;
+      const name = url.searchParams.get("name");
+      if (name && /^[A-Z]{3}$/.test(name)) {
+        const mine = await env.DB.prepare("SELECT score, at FROM scores WHERE board = ? AND name = ?").bind(board, name).first();
+        if (mine) {
+          const { better } = await env.DB.prepare(
+            "SELECT COUNT(*) AS better FROM scores WHERE board = ? AND (score > ? OR (score = ? AND at < ?))")
+            .bind(board, mine.score, mine.score, mine.at).first();
+          answer.you = { rank: better + 1, score: mine.score };
+        }
+      }
+      return json(answer, 200, { ...headers, "Cache-Control": "public, max-age=15" });
     }
 
     if (request.method === "POST") {

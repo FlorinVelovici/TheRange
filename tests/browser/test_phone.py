@@ -152,7 +152,7 @@ def test_online_leaderboard(playwright, site_url, name):
     worker is off: it would fetch the fake address itself, past the test."""
     import json as _json
     browser, phone = make_game(playwright, name, service_workers="block")
-    sent = []
+    sent, hits = [], []
 
     def server(route):
         request = route.request
@@ -161,6 +161,9 @@ def test_online_leaderboard(playwright, site_url, name):
                                                        "Access-Control-Allow-Headers": "Content-Type",
                                                        "Access-Control-Allow-Methods": "GET, POST, OPTIONS"})
         cors = {"Access-Control-Allow-Origin": "*"}
+        if request.url.endswith("/hit"):
+            hits.append(_json.loads(request.post_data)["kind"])
+            return route.fulfill(status=204, headers=cors)
         if request.method == "POST":
             sent.append(_json.loads(request.post_data))
             return route.fulfill(status=200, headers=cors, content_type="application/json",
@@ -189,9 +192,48 @@ def test_online_leaderboard(playwright, site_url, name):
     phone.page.keyboard.press("Escape")
     phone.wait(lambda s: s["screen"] == ENDED and any(o["label"] == "Submitted" for o in s["options"]), "Submitted")
     phone.tap_option("Main menu")
+    # The menu's daily line shows today's leader.
+    phone.wait(lambda s: any("top ANA 9000" in o["label"] for o in s["options"]), "the daily leader in the menu")
+    assert hits[:2] == ["visit", "run"], hits
     phone.tap_option("Records")
     phone.tap_option("Online leaderboards")
     s = phone.wait(lambda s: "ANA" in s.get("body", ""), "the board from the server")
     phone.shot("online_board")
     assert not phone.errors, phone.errors
+    browser.close()
+
+
+def test_progress_survives_a_reload(phone, site_url):
+    """What the game saves (scores, unlocks) is still there after the page
+    is closed and opened again: Qt keeps QSettings in the page's localStorage."""
+    phone.start_playing(site_url)
+    phone.page.evaluate("globalThis.theRangeCommand = 'lose:4321'")
+    phone.wait(lambda s: s["screen"] == ENDED, "the end screen")
+    phone.page.reload()
+    phone.wait(lambda s: s["screen"] == MENU, "the menu again", timeout=60)
+    phone.tap_option("Records")
+    phone.wait(lambda s: "4321" in s.get("body", ""), "the score from before the reload")
+
+
+def test_install_banner_and_link_card(playwright, site_url):
+    """On an iPhone the page says once how to add the game to the home
+    screen; closing it is a plain tap, not one the game sees. The page also
+    has the card chats show for a link."""
+    browser, phone = make_game(playwright, "iphone")
+    phone.page.add_init_script("document.addEventListener('DOMContentLoaded', () => document.body.classList.add('touch'))")
+    phone.open(site_url, "test&hint")
+    banner = phone.page.locator("#install")
+    banner.wait_for(state="visible", timeout=10000)
+    assert "Add to Home Screen" in banner.inner_text()
+    phone.shot("install_banner")
+    phone.page.locator("#install-close").tap()
+    banner.wait_for(state="hidden", timeout=3000)
+    assert phone.page.evaluate("localStorage.getItem('theRangeInstall')") == "no"
+    assert phone.state()["screen"] == MENU   # the tap did not reach a menu option
+    card = phone.page.evaluate("[...document.querySelectorAll('meta[property^=og]')].map(m => m.content)")
+    assert "https://therange.pages.dev/og.png" in card
+    phone.page.reload()   # once closed, it does not come back
+    phone.wait(lambda s: s["screen"] == MENU, "the menu", timeout=60)
+    phone.page.wait_for_timeout(5000)
+    assert not banner.is_visible()
     browser.close()

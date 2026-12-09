@@ -13,7 +13,10 @@ namespace {
 // The deployed Worker (see server/leaderboard/wrangler.toml).
 constexpr const char *kServer = "https://therange-leaderboard.florinvel22.workers.dev";
 constexpr int kTimeoutMs = 8000;
+bool s_live = false;
 } // namespace
+
+void OnlineScores::goLive() { s_live = true; }
 
 OnlineScores::OnlineScores(QObject *parent)
     : QObject(parent), m_net(new QNetworkAccessManager(this)), m_server(server())
@@ -22,7 +25,7 @@ OnlineScores::OnlineScores(QObject *parent)
 
 QString OnlineScores::server()
 {
-    QString url = QString::fromUtf8(kServer);
+    QString url = s_live ? QString::fromUtf8(kServer) : QString();
 #ifdef Q_OS_WASM
     const emscripten::val search = emscripten::val::global("location")["search"];
     const QUrlQuery query(QString::fromStdString(search.as<std::string>()).mid(1));
@@ -52,7 +55,7 @@ static void watch(QNetworkReply *reply, const OnlineScores::Answer &answer)
     });
 }
 
-void OnlineScores::top(const QString &board, int limit, Answer answer)
+void OnlineScores::top(const QString &board, int limit, Answer answer, const QString &name)
 {
     if (!enabled()) {
         answer(false, {}, "offline");
@@ -62,10 +65,37 @@ void OnlineScores::top(const QString &board, int limit, Answer answer)
     QUrlQuery q;
     q.addQueryItem("board", board);
     q.addQueryItem("limit", QString::number(limit));
+    if (!name.isEmpty())
+        q.addQueryItem("name", name);
     url.setQuery(q);
     QNetworkRequest request(url);
     request.setTransferTimeout(kTimeoutMs);
     watch(m_net->get(request), answer);
+}
+
+void OnlineScores::count(const QString &kind)
+{
+    if (!enabled())
+        return;
+    QString device = "app";   // the desktop program
+    bool installed = false;
+#ifdef Q_OS_WASM
+    using emscripten::val;
+    const QString agent = QString::fromStdString(val::global("navigator")["userAgent"].as<std::string>());
+    const bool touch = val::global("navigator")["maxTouchPoints"].as<int>() > 1;
+    device = agent.contains("iPhone") || agent.contains("iPad") || (agent.contains("Macintosh") && touch) ? "iphone"
+             : agent.contains("Android")                                                              ? "android"
+             : !touch                                                                                 ? "desktop"
+                                                                                                      : "other";
+    installed = val::global("window").call<val>("matchMedia", std::string("(display-mode: standalone)"))["matches"].as<bool>()
+                || val::global("navigator")["standalone"].as<bool>();
+#endif
+    QNetworkRequest request(QUrl(m_server + "/hit"));
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    request.setTransferTimeout(kTimeoutMs);
+    const QJsonObject body{{"kind", kind}, {"device", device}, {"app", installed}};
+    QNetworkReply *reply = m_net->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);   // nothing to wait for
 }
 
 void OnlineScores::submit(const QString &board, const QString &name, int score, double seconds, Answer answer)

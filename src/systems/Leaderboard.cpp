@@ -85,6 +85,24 @@ std::optional<Placed> parsePlaced(const QByteArray &json)
     return Placed{o.value("rank").toInt(), o.value("total").toInt()};
 }
 
+std::optional<Placed> parseYou(const QByteArray &json)
+{
+    const QJsonObject o = QJsonDocument::fromJson(json).object();
+    if (!o.value("you").isObject())
+        return std::nullopt;
+    return Placed{o.value("you").toObject().value("rank").toInt(), o.value("total").toInt()};
+}
+
+QString dailyLine(const QList<Entry> &top, std::optional<Placed> you)
+{
+    if (top.isEmpty())
+        return "nobody yet today";
+    QString line = QString("top %1 %2").arg(top.first().name).arg(top.first().score);
+    if (you)
+        line += you->rank == 1 ? QString(": you!") : QString(", you #%1").arg(you->rank);
+    return line;
+}
+
 QString serverError(const QByteArray &json)
 {
     return QJsonDocument::fromJson(json).object().value("error").toString();
@@ -94,6 +112,15 @@ QChar stepLetter(QChar letter, int step)
 {
     const int i = letter.isUpper() && letter.unicode() <= 'Z' ? letter.unicode() - 'A' : 0;
     return QChar('A' + ((i + step) % 26 + 26) % 26);
+}
+
+bool allowedName(const QString &name)
+{
+    static const QStringList blocked{
+        "ASS", "CUM", "COC", "COK", "CNT", "DIC", "DIK", "DIX", "FAG", "FCK", "FUC", "FUK", "FKU", "JIZ",
+        "KKK", "NIG", "NGR", "NGA", "SEX", "SHT", "TIT", "TWT", "WNK", "NAZ", "KYS", "VAG", "HTL",
+        "PUL", "PZD", "PIZ", "FUT", "MUE", "MUI", "CUR", "CRV", "FMM", "MTA"};
+    return !blocked.contains(name);
 }
 
 QString cleanName(const QString &name)

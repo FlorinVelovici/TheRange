@@ -15,11 +15,16 @@ public:
 
     explicit OnlineScores(QObject *parent = nullptr);
 
-    // Where the server is: kServer, or THERANGE_API (desktop) / ?api= (browser) for tests.
+    // Where the server is: kServer once goLive() was called (the game does,
+    // not the tests and tools), or THERANGE_API (desktop) / ?api= (browser).
     static QString server();
+    static void goLive();
     bool enabled() const { return !m_server.isEmpty(); }
 
-    void top(const QString &board, int limit, Answer answer);
+    // `name`: also ask for that name's place ("you" in the answer).
+    void top(const QString &board, int limit, Answer answer, const QString &name = {});
+    // Counts players for the stats: "visit" once at start, "run" per game.
+    void count(const QString &kind);
     void submit(const QString &board, const QString &name, int score, double seconds, Answer answer);
 
 private:

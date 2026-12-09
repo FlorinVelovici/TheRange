@@ -5,7 +5,18 @@
   <!-- No height=device-height: on an iPhone that is the upright height even
        when the phone is sideways, so the page grew taller than the screen. -->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>TheRange</title>
+  <title>TheRange: a colour shooter for the browser</title>
+  <meta name="description" content="Three ships, three colours: hit each enemy with the ship of its colour. 25 levels, 5 bosses, a daily challenge and online leaderboards. Free, in the browser, on phone or computer.">
+  <!-- The card a link shows in chats and on social sites. -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://therange.pages.dev/">
+  <meta property="og:title" content="TheRange: beat my score">
+  <meta property="og:description" content="A colour shooter: hit each enemy with the ship of its colour. 25 levels, 5 bosses, a daily challenge. Free, plays in the browser.">
+  <meta property="og:image" content="https://therange.pages.dev/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TheRange: three coloured ships against a wave of enemies">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -29,11 +40,24 @@
               pointer-events: none; text-align: center; color: #f2c15a; font: 600 22px sans-serif; }
     #rotate small { display: block; color: #bbb; font-size: 15px; margin-top: 8px; }
     @media (orientation: portrait) { .touch #rotate { display: block; } }
+    /* Asks once to add the game to the home screen: there it runs full
+       screen, and Safari keeps its saves (a page not opened for 7 days
+       loses them). */
+    #install { display: none; position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 50%;
+               transform: translateX(-50%); z-index: 10001; max-width: 92vw; box-sizing: border-box;
+               padding: 8px 10px 8px 16px; border-radius: 22px; background: rgba(30, 18, 50, 0.94);
+               border: 1px solid #f2c15a; color: #f2e8f5; font: 15px sans-serif;
+               align-items: center; gap: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); }
+    #install.show { display: flex; }
+    #install button { font: 600 15px sans-serif; border: 0; border-radius: 16px; padding: 6px 12px;
+                      background: #f2c15a; color: #1e1232; }
+    #install button.close { background: none; color: #bbb; padding: 6px 8px; font-size: 18px; }
   </style>
 </head>
 <body>
   <div id="loading">THERANGE<small id="status">Loading...</small></div>
   <div id="screen"></div>
+  <div id="install"><span id="install-text"></span><button id="install-go" hidden>Install</button><button class="close" id="install-close" aria-label="Close">&#x2715;</button></div>
   <div id="rotate">&#x21BB; Turn your phone sideways<small>the game is made for a wide screen</small></div>
   <script>
     if (navigator.maxTouchPoints > 0) document.body.classList.add("touch");
@@ -47,6 +71,8 @@
       const queue = globalThis.theRangeTouches = [];
       const kinds = { touchstart: 0, touchmove: 1, touchend: 2, touchcancel: 2 };
       const onTouch = e => {
+        if (e.target.closest && e.target.closest("#install"))
+          return;   // the install banner's buttons: plain page taps
         const r = document.body.getBoundingClientRect();
         for (const t of e.changedTouches)
           queue.push(kinds[e.type], t.identifier, t.clientX - r.left, t.clientY - r.top);
@@ -146,6 +172,44 @@
       }
     }
     window.addEventListener("load", init);
+
+    // Saves are in localStorage: ask the browser not to clear them when
+    // space runs low (Android Chrome agrees for sites used often or installed).
+    navigator.storage?.persist?.();
+
+    // The install banner, once: phones only, not when already installed.
+    (() => {
+      const query = new URLSearchParams(location.search);
+      const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+      if (installed || !(navigator.maxTouchPoints > 0 || "ontouchstart" in window) || localStorage.getItem("theRangeInstall") === "no"
+          || (query.has("test") && !query.has("hint")))
+        return;
+      const banner = document.getElementById("install");
+      const text = document.getElementById("install-text");
+      const go = document.getElementById("install-go");
+      const close = () => { banner.classList.remove("show"); localStorage.setItem("theRangeInstall", "no"); };
+      document.getElementById("install-close").addEventListener("click", close);
+      const show = () => { banner.classList.add("show"); setTimeout(() => banner.classList.remove("show"), 20000); };
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+        // Safari has no install button: say where it is.
+        text.innerHTML = "Keep your progress: <b>Share &#x2191;</b> &rarr; <b>Add to Home Screen</b>";
+        setTimeout(show, 4000);
+      } else {
+        // Chrome on Android offers it; the button asks.
+        let prompt = null;
+        window.addEventListener("beforeinstallprompt", e => {
+          e.preventDefault();
+          prompt = e;
+          text.textContent = "Play full screen, saves kept:";
+          go.hidden = false;
+          setTimeout(show, 4000);
+        });
+        go.addEventListener("click", async () => {
+          close();
+          prompt?.prompt();
+        });
+      }
+    })();
     // Installable and playable offline (sw.js); not on a plain local server test.
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
       navigator.serviceWorker.register("sw.js");

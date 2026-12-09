@@ -341,6 +341,14 @@ private slots:
         QCOMPARE(table({}, "FLO"), QString("No scores yet: be the first!"));
         const auto placed = parsePlaced(R"({"rank":3,"best":4200,"total":41})");
         QVERIFY(placed && placed->rank == 3 && placed->total == 41);
+        QVERIFY(!allowedName("ASS") && !allowedName("PUL") && allowedName("FLO"));
+        QCOMPARE(dailyLine({}, std::nullopt), QString("nobody yet today"));
+        QCOMPARE(dailyLine(*top, std::nullopt), QString("top ANA 5100"));
+        const auto you = parseYou(R"({"top":[],"total":9,"you":{"rank":4,"score":10}})");
+        QVERIFY(you && you->rank == 4 && you->total == 9);
+        QCOMPARE(dailyLine(*top, you), QString("top ANA 5100, you #4"));
+        QCOMPARE(dailyLine(*top, Placed{1, 9}), QString("top ANA 5100: you!"));
+        QVERIFY(!parseYou(R"({"top":[]})"));
         QCOMPARE(serverError(R"({"error":"too many scores, wait a minute"})"), QString("too many scores, wait a minute"));
     }
 

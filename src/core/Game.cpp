@@ -78,6 +78,7 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     m_inventory = std::make_unique<InventoryView>(&m_scene);
     m_online = new OnlineScores(this);
     m_name = Leaderboard::cleanName(QSettings().value("online/name", "AAA").toString());
+    m_online->count("visit");
     viewport()->setMouseTracking(true);
     viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
@@ -198,6 +199,7 @@ void Game::start()
 
 void Game::startRun()
 {
+    m_online->count("run");
     m_score = {};
     m_runTime = 0;
     m_bossAt = -1;

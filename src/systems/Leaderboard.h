@@ -34,10 +34,16 @@ QString table(const QList<Entry> &entries, const QString &you);
 
 struct Placed { int rank = 0; int total = 0; };
 std::optional<Placed> parsePlaced(const QByteArray &json);
+// The board answer's "you" (asked with name=): your place, out of everyone on it.
+std::optional<Placed> parseYou(const QByteArray &json);
+// The main menu's daily line: "top ANA 9000, you #4", or "nobody yet today".
+QString dailyLine(const QList<Entry> &top, std::optional<Placed> you);
 QString serverError(const QByteArray &json);   // its "error", or ""
 
 // Names are three letters, A to Z: one letter stepped up or down, wrapping.
 QChar stepLetter(QChar letter, int step);
 QString cleanName(const QString &name);   // three capital letters, "AAA" filled in
+// Not a word nobody should see on a public board (the server has the same list).
+bool allowedName(const QString &name);
 
 } // namespace Leaderboard

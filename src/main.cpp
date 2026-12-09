@@ -9,6 +9,7 @@
 #include "core/Difficulty.h"
 #include "core/Game.h"
 #include "fx/Sound.h"
+#include "net/OnlineScores.h"
 
 int main(int argc, char *argv[])
 {
@@ -38,6 +39,10 @@ int main(int argc, char *argv[])
     if (args.contains("--mute"))
         Sound::forceMute();
     Sound::init();
+    // The real leaderboard server; the browser tests (?test) stay offline
+    // or bring their own (?api=).
+    if (!args.contains("--test"))
+        OnlineScores::goLive();
     Game game;
     game.setSkipToBoss(args.contains("--boss"));   // straight to the boss, for testing
     game.setStartWithTutorial(args.contains("--tutorial"));
