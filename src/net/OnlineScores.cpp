@@ -11,7 +11,7 @@
 
 namespace {
 // The deployed Worker (see server/leaderboard/wrangler.toml).
-constexpr const char *kServer = "";
+constexpr const char *kServer = "https://therange-leaderboard.florinvel22.workers.dev";
 constexpr int kTimeoutMs = 8000;
 } // namespace
 

@@ -9,7 +9,7 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "therange-leaderboard"
-database_id = "local"   # replaced by the real id after "wrangler d1 create"
+database_id = "08b5b41e-f926-4fa5-85b8-cd03e081cde1"
 
 [vars]
 # Pages allowed to send scores (the game's own site, and local testing).
