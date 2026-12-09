@@ -6,7 +6,7 @@ A 2D pixel-art shooter in C++ and Qt 6, remade from my 2019 bachelor's project.
 
 **[Play it in the browser](https://florinvelovici.github.io/TheRange/)**: keyboard, or touch on a phone; sound starts at the first click or tap.
 
-![A bot playing the first level](docs/demo.gif)
+![Trailer: the bot playing levels from all five worlds and two bosses](docs/trailer.gif)
 
 You switch between three characters, and each one is the only one that can destroy one kind of enemy:
 
