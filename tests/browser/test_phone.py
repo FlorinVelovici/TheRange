@@ -128,7 +128,7 @@ def test_inventory_screens(phone, site_url):
     phone.wait(lambda s: s["screen"] == MENU, "the menu after Esc")
     phone.tap_option("Workshop")
     s = phone.wait(lambda s: [o["label"] for o in s["options"]][:1] == ["Spare heart"], "the workshop's perks")
-    assert len(s["options"]) == 4
+    assert len(s["options"]) == 8   # 4 perks, then 4 looks
     phone.shot("workshop")
 
 
@@ -299,3 +299,87 @@ def test_android_vibrates_and_can_stop(android, site_url):
     android.page.evaluate("globalThis.theRangeCommand = 'lose:10'")
     android.wait(lambda s: s["screen"] == ENDED, "the end screen")
     assert android.page.evaluate("globalThis.buzzes") == [], "buzzed while off"
+
+
+def test_skins_open_with_stars(phone, site_url):
+    """A look is locked until you have its stars; then a tap wears it."""
+    phone.open(site_url)
+    phone.tap_option("Workshop")
+    s = phone.wait(lambda s: any(o["label"] == "Gold look" for o in s["options"]), "the looks")
+    gold = next(o["at"] for o in s["options"] if o["label"] == "Gold look")
+    phone.tap(gold)
+    phone.tap(gold)
+    time.sleep(0.5)
+    assert phone.state()["skin"] == 0, "a locked look was worn"
+    phone.page.keyboard.press("Escape")
+    phone.wait(lambda s: s["screen"] == MENU, "the menu")
+    phone.page.evaluate("globalThis.theRangeCommand = 'stars:20'")
+    phone.tap_option("Workshop")
+    s = phone.wait(lambda s: any(o["label"] == "Gold look" for o in s["options"]), "the looks")
+    gold = next(o["at"] for o in s["options"] if o["label"] == "Gold look")
+    phone.tap(gold)
+    phone.tap(gold)
+    phone.wait(lambda s: s["skin"] == 1, "the gold look to be worn")
+    phone.shot("skin_gold")
+    phone.page.keyboard.press("Escape")
+    phone.tap_option("Play")
+    phone.wait(lambda s: s["screen"] == PLAYING and "ship" in s, "a run in gold")
+    phone.shot("playing_gold")
+
+
+def _fake_server(phone, site_url):
+    """Answers the page's reports and notes like the server would; returns what came."""
+    import json as _json
+    got = []
+    api = site_url.rsplit("/", 1)[0] + "/fake-server"
+
+    def answer(route):
+        got.append((route.request.url.rsplit("/", 1)[1], _json.loads(route.request.post_data)))
+        route.fulfill(status=204)
+
+    phone.page.route(api + "/**", answer)
+    return api, got
+
+
+@pytest.mark.parametrize("name", list(PHONES))
+def test_crashes_are_reported(playwright, site_url, name):
+    browser, phone = make_game(playwright, name, service_workers="block")
+    api, got = _fake_server(phone, site_url)
+    phone.open(site_url, f"test&api={api}")
+    phone.page.evaluate("setTimeout(() => { throw new Error('boom from the test'); })")
+    deadline = time.time() + 5
+    while time.time() < deadline and not [g for g in got if g[0] == "error"]:
+        phone.page.wait_for_timeout(100)   # not time.sleep: Playwright answers the requests meanwhile
+    errors = [body for kind, body in got if kind == "error"]
+    assert errors, got
+    report = errors[0]
+    assert report["message"].endswith("boom from the test") and report["device"] in ("android", "iphone"), report
+    assert report["browser"] != "other", report
+    browser.close()
+
+
+SETTINGS = 3
+
+
+@pytest.mark.parametrize("name", list(PHONES))
+def test_send_feedback(playwright, site_url, name):
+    browser, phone = make_game(playwright, name, service_workers="block")
+    api, got = _fake_server(phone, site_url)
+    phone.open(site_url, f"test&api={api}")
+    phone.tap_option("Settings")
+    phone.wait(lambda s: any(o["label"] == "Send feedback" for o in s["options"]), "Send feedback")
+    phone.tap_option("Send feedback")
+    form = phone.page.locator("#feedback")
+    form.wait_for(state="visible", timeout=5000)
+    phone.page.locator("#feedback-text").tap()
+    phone.page.keyboard.type("Level 7 is too hard, add more hearts")
+    phone.page.keyboard.press("Backspace")
+    phone.page.keyboard.type("s")
+    assert phone.state()["screen"] == SETTINGS, "the typing reached the game"
+    phone.shot("feedback")
+    phone.page.locator("#feedback button[type=submit]").tap()
+    form.wait_for(state="hidden", timeout=5000)
+    notes = [body for kind, body in got if kind == "feedback"]
+    assert notes and notes[0]["text"] == "Level 7 is too hard, add more hearts", got
+    assert phone.state()["screen"] == SETTINGS, "a tap went through to the game"
+    browser.close()

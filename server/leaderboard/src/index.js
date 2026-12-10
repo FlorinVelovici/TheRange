@@ -6,6 +6,9 @@
 //   POST /hit { kind: "visit" | "run", device, app }  -> 204   (counts players, nothing personal)
 //   GET  /stats?key=<STATS_KEY>  -> players and runs per day, last 30 days
 //   DELETE /scores?board=...&name=ABC&key=<STATS_KEY>  -> removes a cheater's score
+//   POST /error { message, where, device, browser }  -> 204   (the page's own crash reports)
+//   POST /feedback { text, device, browser }  -> 204
+//   GET  /errors?key=..., /feedback?key=...  -> what came in, newest first
 //
 // Boards: "daily:<yyyy-mm-dd>" (the daily challenge, UTC days), "level:<1-25>:<mode>"
 // and "run:<mode>", with mode easy, normal or hard.
@@ -187,7 +190,78 @@ async function stats(url, env, headers) {
     d.devices[key] = (d.devices[key] || 0) + r.players;
   }
   const scores = (await env.DB.prepare("SELECT COUNT(*) AS n FROM scores").first()).n;
-  return json({ scores, days }, 200, headers);
+  const errors = (await env.DB.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM errors WHERE day >= date('now', '-7 days')").first()).n;
+  const notes = (await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback").first()).n;
+  return json({ scores, errors_last_7_days: errors, feedback: notes, days }, 200, headers);
+}
+
+// A short, plain text from the page (no markup is ever shown from it: the
+// readers are JSON answers), cut to `max` characters.
+function text(value, max) {
+  return typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) : "";
+}
+
+// How many of `kind` one player may send a day (the daily hash again).
+async function allowed(request, env, kind, max) {
+  const today = new Date().toISOString().slice(0, 10);
+  const player = await playerHash(request, today);
+  await env.DB.prepare("DELETE FROM quota WHERE day < ?").bind(today).run();
+  const r = await env.DB.prepare(
+    `INSERT INTO quota (day, player, kind, n) VALUES (?, ?, ?, 1)
+     ON CONFLICT (day, player, kind) DO UPDATE SET n = n + 1 WHERE n < ?`)
+    .bind(today, player, kind, max).run();
+  return r.meta.changes > 0;
+}
+
+// Crash reports: the same error from the same kind of phone is one row, counted.
+async function report(request, env, headers) {
+  let e;
+  try {
+    e = await readJson(request);
+  } catch {
+    return json({ error: "not JSON" }, 400, headers);
+  }
+  const message = text(e?.message, 300);
+  if (!message)
+    return json({ error: "no message" }, 400, headers);
+  if (!(await allowed(request, env, "error", 10)))
+    return new Response(null, { status: 204, headers });
+  const today = new Date().toISOString().slice(0, 10);
+  await env.DB.prepare(
+    `INSERT INTO errors (day, device, browser, message, place, count) VALUES (?, ?, ?, ?, ?, 1)
+     ON CONFLICT (day, device, browser, message) DO UPDATE SET count = count + 1`)
+    .bind(today, DEVICES.includes(e.device) ? e.device : "other", text(e.browser, 40), message, text(e.where, 200)).run();
+  return new Response(null, { status: 204, headers });
+}
+
+async function feedback(request, env, headers) {
+  let f;
+  try {
+    f = await readJson(request);
+  } catch {
+    return json({ error: "not JSON" }, 400, headers);
+  }
+  const body = text(f?.text, 1000);
+  if (body.length < 3)
+    return json({ error: "write a few words" }, 400, headers);
+  if (!(await allowed(request, env, "feedback", 5)))
+    return json({ error: "thanks, that is enough for today" }, 429, headers);
+  await env.DB.prepare("INSERT INTO feedback (at, device, browser, text) VALUES (?, ?, ?, ?)")
+    .bind(Math.floor(Date.now() / 1000), DEVICES.includes(f.device) ? f.device : "other", text(f.browser, 40), body).run();
+  return new Response(null, { status: 204, headers });
+}
+
+async function reports(url, env, headers) {
+  if (!sameKey(url.searchParams.get("key"), env.STATS_KEY))
+    return json({ error: "not found" }, 404, headers);
+  if (url.pathname === "/errors") {
+    const { results } = await env.DB.prepare(
+      "SELECT day, device, browser, message, place, count FROM errors WHERE day >= date('now', '-14 days') ORDER BY day DESC, count DESC LIMIT 200").all();
+    return json({ errors: results }, 200, headers);
+  }
+  const { results } = await env.DB.prepare(
+    "SELECT datetime(at, 'unixepoch') AS at, device, browser, text FROM feedback ORDER BY at DESC LIMIT 200").all();
+  return json({ feedback: results }, 200, headers);
 }
 
 export default {
@@ -200,6 +274,12 @@ export default {
       return hit(request, env, headers);
     if (url.pathname === "/stats" && request.method === "GET")
       return stats(url, env, headers);
+    if (url.pathname === "/error" && request.method === "POST")
+      return report(request, env, headers);
+    if (url.pathname === "/feedback" && request.method === "POST")
+      return feedback(request, env, headers);
+    if ((url.pathname === "/errors" || url.pathname === "/feedback") && request.method === "GET")
+      return reports(url, env, headers);
     if (url.pathname !== "/scores")
       return json({ error: "not found" }, 404, headers);
 

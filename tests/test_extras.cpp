@@ -26,6 +26,7 @@
 #include "ui/Inventory.h"
 #include "systems/Leaderboard.h"
 #include "systems/Challenge.h"
+#include "art/Skins.h"
 #include <QTemporaryDir>
 #include "entities/Boss.h"
 #include "core/Level.h"
@@ -416,6 +417,22 @@ private slots:
         QCOMPARE(rivalResult(*r, 5000), QString("You beat FLO's 4321 by 679!"));
         QCOMPARE(rivalResult(*r, 100), QString("FLO still leads: 4321 to your 100"));
         QCOMPARE(rivalResult({{}, 50, today}, 10), QString("Your friend still leads: 50 to your 10"));
+    }
+
+    void skinsRecolourOnlyTheGreys()
+    {
+        QImage image(3, 1, QImage::Format_ARGB32);
+        image.setPixel(0, 0, qRgb(128, 128, 128));   // metal
+        image.setPixel(1, 0, qRgb(40, 200, 255));    // Speeder's cyan: says who it kills
+        image.setPixel(2, 0, qRgb(20, 10, 28));      // the ink outline
+        const QPixmap pixmap = QPixmap::fromImage(image);
+        QCOMPARE(Skins::apply(pixmap, Skins::Skin::Classic).toImage().pixel(0, 0), image.pixel(0, 0));
+        const QImage gold = Skins::apply(pixmap, Skins::Skin::Gold).toImage().convertToFormat(QImage::Format_ARGB32);
+        QVERIFY(QColor(gold.pixel(0, 0)).hsvSaturationF() > 0.3);   // the grey took the colour
+        QCOMPARE(gold.pixel(1, 0), image.pixel(1, 0));
+        QCOMPARE(gold.pixel(2, 0), image.pixel(2, 0));
+        for (int i = 1; i < Skins::kSkinCount; ++i)   // dearer as they go
+            QVERIFY(Skins::info(Skins::Skin(i)).stars > Skins::info(Skins::Skin(i - 1)).stars);
     }
 
     void inventoryCursorStopsAtTheEdges()

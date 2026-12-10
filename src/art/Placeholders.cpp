@@ -1,6 +1,7 @@
 #include "art/Placeholders.h"
 #include "art/PixelArt.h"
 #include "art/Icons.h"
+#include "art/Skins.h"
 #include <QRegularExpression>
 #include <QImage>
 #include <QLinearGradient>
@@ -969,6 +970,8 @@ static QStringList iconNames()
         out << QString("icon_perk%1").arg(i);
     for (int i = 0; i < kUpgradeCount; ++i)
         out << QString("icon_upgrade%1").arg(i);
+    for (int i = 0; i < Skins::kSkinCount; ++i)
+        out << QString("icon_skin%1").arg(i);
     return out;
 }
 
@@ -1032,6 +1035,7 @@ QPixmap draw(const QString &name)
         if (ok && name.startsWith("icon_achievement") && n < kAchievementCount) return Icons::achievement(Achievement(n));
         if (ok && name.startsWith("icon_perk") && n < kPerkCount)               return Icons::perk(Perk(n));
         if (ok && name.startsWith("icon_upgrade") && n < kUpgradeCount)         return Icons::upgrade(Upgrade(n));
+        if (ok && name.startsWith("icon_skin") && n < Skins::kSkinCount)        return Skins::icon(Skins::Skin(n));
         return {};
     }
     if (name == "swarmer")         return swarmer();

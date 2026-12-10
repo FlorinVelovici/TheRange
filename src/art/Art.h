@@ -23,7 +23,11 @@ const Sprite &get(const QString &name);
 // Destroyer / big, and the orbs each one absorbs). Changes the sprites made after it.
 void setSymbols(bool on);
 bool symbols();
-QString cacheTag();   // "" or "#sym": part of every cache key built on get()
+// The characters' look (art/Skins): changes the character sprites made after it.
+void setSkin(int skin);
+int skin();
+QPixmap plain(const QString &name);   // the sprite without the skin
+QString cacheTag();   // "", "#sym", "#skin2"...: part of every cache key built on get()
 
 // The sprite at exactly `size`, with a coloured outline around its shape:
 // every enemy wears the colour of the character that destroys it, also when

@@ -33,3 +33,29 @@ CREATE TABLE IF NOT EXISTS daily (
     runs    INTEGER NOT NULL,
     PRIMARY KEY (day, device, app)
 );
+
+-- The page's crash reports: one row per day, kind of device, browser and message.
+CREATE TABLE IF NOT EXISTS errors (
+    day     TEXT    NOT NULL,
+    device  TEXT    NOT NULL,
+    browser TEXT    NOT NULL,   -- "Safari 18", "Chrome 131"
+    message TEXT    NOT NULL,
+    place   TEXT    NOT NULL,   -- file:line, when the browser says
+    count   INTEGER NOT NULL,
+    PRIMARY KEY (day, device, browser, message)
+);
+-- What players wrote with "Send feedback" (no name, no address).
+CREATE TABLE IF NOT EXISTS feedback (
+    at      INTEGER NOT NULL,
+    device  TEXT    NOT NULL,
+    browser TEXT    NOT NULL,
+    text    TEXT    NOT NULL
+);
+-- How many reports and notes each player sent today (the daily hash).
+CREATE TABLE IF NOT EXISTS quota (
+    day    TEXT    NOT NULL,
+    player TEXT    NOT NULL,
+    kind   TEXT    NOT NULL,
+    n      INTEGER NOT NULL,
+    PRIMARY KEY (day, player, kind)
+);

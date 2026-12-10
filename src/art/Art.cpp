@@ -1,4 +1,5 @@
 #include "art/Art.h"
+#include "art/Skins.h"
 #include <QDir>
 #include <QFile>
 #include <QPainter>
@@ -28,6 +29,7 @@ namespace Art {
 
 namespace {
 bool g_symbols = false;
+int g_skin = 0;
 
 // Which colour group a sprite belongs to (-1: none).
 int symbolGroup(const QString &name)
@@ -61,13 +63,36 @@ QPixmap withSymbol(const QPixmap &in, int group)
 
 void setSymbols(bool on) { g_symbols = on; }
 bool symbols() { return g_symbols; }
-QString cacheTag() { return g_symbols ? QStringLiteral("#sym") : QString(); }
+void setSkin(int skin) { g_skin = qBound(0, skin, Skins::kSkinCount - 1); }
+int skin() { return g_skin; }
+QPixmap plain(const QString &name)
+{
+    const int was = g_skin;
+    g_skin = 0;
+    const QPixmap out = get(name).pixmap;
+    g_skin = was;
+    return out;
+}
+QString cacheTag()
+{
+    QString tag = g_symbols ? QStringLiteral("#sym") : QString();
+    if (g_skin > 0)
+        tag += QString("#skin%1").arg(g_skin);
+    return tag;
+}
+
+static bool isCharacter(const QString &name)
+{
+    const QString base = name.section('@', 0, 0);
+    return base == "speeder" || base == "bomber" || base == "destroyer";
+}
 
 const Sprite &get(const QString &name)
 {
     static QHash<QString, Sprite> cache;
     const int group = g_symbols ? symbolGroup(name) : -1;
-    const QString key = group >= 0 ? name + cacheTag() : name;
+    const bool skinned = g_skin > 0 && isCharacter(name);
+    const QString key = group >= 0 || skinned ? name + cacheTag() : name;
     auto it = cache.find(key);
     if (it != cache.end())
         return *it;
@@ -83,6 +108,8 @@ const Sprite &get(const QString &name)
     } else {
         s.pixmap = Placeholders::draw(name);
     }
+    if (skinned)
+        s.pixmap = Skins::apply(s.pixmap, Skins::Skin(g_skin));
     if (group >= 0 && !s.pixmap.isNull())
         s.pixmap = withSymbol(s.pixmap, group);
     return *cache.insert(key, s);

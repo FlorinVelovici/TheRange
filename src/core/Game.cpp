@@ -110,6 +110,7 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     {
         QSettings settings;
         Art::setSymbols(settings.value("symbols", false).toBool());
+        Art::setSkin(settings.value("skin", 0).toInt());
         m_speedPercent = settings.value("gameSpeed", 100).toInt();
         if (m_speedPercent != 85 && m_speedPercent != 70)
             m_speedPercent = 100;

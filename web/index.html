@@ -52,12 +52,32 @@
     #install button { font: 600 15px sans-serif; border: 0; border-radius: 16px; padding: 6px 12px;
                       background: #f2c15a; color: #1e1232; }
     #install button.close { background: none; color: #bbb; padding: 6px 8px; font-size: 18px; }
+    /* "Send feedback": a plain page form over the game (typing on a phone
+       works best in a real text box). */
+    #feedback { display: none; position: fixed; inset: 0; z-index: 10002; background: rgba(8, 4, 16, 0.7);
+                align-items: center; justify-content: center; font: 16px sans-serif; color: #f2e8f5; }
+    #feedback.show { display: flex; }
+    #feedback form { width: min(520px, 90vw); box-sizing: border-box; padding: 18px; border-radius: 14px;
+                     background: #1e1232; border: 1px solid #f2c15a; display: flex; flex-direction: column; gap: 10px; }
+    #feedback h2 { margin: 0; color: #f2c15a; font-size: 20px; }
+    #feedback textarea { height: 22vh; min-height: 60px; resize: none; border-radius: 8px; border: 1px solid #6a5a80;
+                         background: #120a20; color: #f2e8f5; font: 16px sans-serif; padding: 8px; }
+    #feedback .row { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+    #feedback .row span { flex: 1; color: #bbb; font-size: 14px; }
+    #feedback button { font: 600 16px sans-serif; border: 0; border-radius: 8px; padding: 8px 16px;
+                       background: #f2c15a; color: #1e1232; }
+    #feedback button[type=button] { background: #3a2a50; color: #f2e8f5; }
   </style>
 </head>
 <body>
   <div id="loading">THERANGE<small id="status">Loading...</small></div>
   <div id="screen"></div>
   <div id="install"><span id="install-text"></span><button id="install-go" hidden>Install</button><button class="close" id="install-close" aria-label="Close">&#x2715;</button></div>
+  <div id="feedback"><form id="feedback-form">
+    <h2>Send feedback</h2>
+    <textarea id="feedback-text" maxlength="1000" placeholder="A bug, a level that felt unfair, an idea... (no name needed)"></textarea>
+    <div class="row"><span id="feedback-status"></span><button type="button" id="feedback-cancel">Cancel</button><button type="submit">Send</button></div>
+  </form></div>
   <div id="rotate">&#x21BB; Turn your phone sideways<small>the game is made for a wide screen</small></div>
   <script>
     if (navigator.maxTouchPoints > 0) document.body.classList.add("touch");
@@ -71,8 +91,8 @@
       const queue = globalThis.theRangeTouches = [];
       const kinds = { touchstart: 0, touchmove: 1, touchend: 2, touchcancel: 2 };
       const onTouch = e => {
-        if (e.target.closest && e.target.closest("#install"))
-          return;   // the install banner's buttons: plain page taps
+        if (e.target.closest && e.target.closest("#install, #feedback"))
+          return;   // the install banner and the feedback form: plain page taps
         const r = document.body.getBoundingClientRect();
         for (const t of e.changedTouches)
           queue.push(kinds[e.type], t.identifier, t.clientX - r.left, t.clientY - r.top);
@@ -83,6 +103,75 @@
       for (const type in kinds)
         document.addEventListener(type, onTouch, { passive: false, capture: true });
     }
+  </script>
+  <script>
+    // The leaderboard server also takes crash reports and feedback. Tests
+    // (?test) send nowhere unless they bring their own server (?api=).
+    const query = new URLSearchParams(location.search);
+    const api = query.has("test") ? query.get("api") : "https://therange-leaderboard.florinvel22.workers.dev";
+    // What kind of phone or computer, in a few words: no more than that is sent.
+    const agent = navigator.userAgent;
+    const touchy = navigator.maxTouchPoints > 1;
+    const device = /iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && touchy) ? "iphone"
+                 : /Android/.test(agent) ? "android" : touchy ? "other" : "desktop";
+    const browser = (() => {
+      const names = { Edg: "Edge", CriOS: "Chrome", FxiOS: "Firefox", SamsungBrowser: "Samsung" };
+      let m = agent.match(/(Edg|SamsungBrowser|Firefox|CriOS|FxiOS|Chrome)\/(\d+)/);
+      if (m)
+        return `${names[m[1]] || m[1]} ${m[2]}`;
+      m = agent.match(/Version\/(\d+).*Safari/);
+      return m ? `Safari ${m[1]}` : "other";
+    })();
+    // Text/plain: the browser sends it without asking the server first.
+    function send(path, body) {
+      if (!api)
+        return Promise.reject(new Error("offline"));
+      return fetch(`${api}${path}`, { method: "POST", body: JSON.stringify({ ...body, device, browser }),
+                                       headers: { "Content-Type": "text/plain" }, keepalive: true });
+    }
+    // Crash reports: the first few per visit, each message once.
+    const reported = new Set();
+    function report(message, where) {
+      message = String(message || "unknown").slice(0, 300);
+      if (reported.size >= 5 || reported.has(message))
+        return;
+      reported.add(message);
+      send("/error", { message, where: String(where || "").slice(0, 200) }).catch(() => {});
+    }
+    window.addEventListener("error", e => report(e.message, e.filename ? `${e.filename.split("/").pop()}:${e.lineno}:${e.colno}` : ""));
+    window.addEventListener("unhandledrejection", e => report(e.reason?.message || e.reason, "promise"));
+
+    // The feedback form, opened by the game (Settings, "Send feedback").
+    (() => {
+      const box = document.getElementById("feedback");
+      const textBox = document.getElementById("feedback-text");
+      const status = document.getElementById("feedback-status");
+      const close = () => { box.classList.remove("show"); textBox.blur(); };
+      // Typing here is not for the game.
+      for (const type of ["keydown", "keyup", "keypress"])
+        box.addEventListener(type, e => { e.stopPropagation(); if (e.key === "Escape" && type === "keydown") close(); });
+      document.getElementById("feedback-cancel").addEventListener("click", close);
+      document.getElementById("feedback-form").addEventListener("submit", async e => {
+        e.preventDefault();
+        const text = textBox.value.trim();
+        if (text.length < 3) { status.textContent = "Write a few words first."; return; }
+        status.textContent = "Sending...";
+        try {
+          const r = await send("/feedback", { text });
+          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+          status.textContent = "Thank you!";
+          textBox.value = "";
+          setTimeout(close, 1200);
+        } catch (err) {
+          status.textContent = err.message === "offline" ? "Could not send: are you online?" : `Could not send: ${err.message}`;
+        }
+      });
+      globalThis.theRangeFeedback = () => {
+        status.textContent = "";
+        box.classList.add("show");
+        setTimeout(() => textBox.focus(), 50);
+      };
+    })();
   </script>
   <script>
     // In the browser Qt draws on the CPU, and the cost grows with the pixels.
@@ -165,7 +254,11 @@
             .flatMap(([k, v]) => v ? [`--${k}`, v] : [`--${k}`]),
           qt: {
             onLoaded: () => { document.getElementById("loading").style.display = "none"; setTimeout(watchFrames, 3000); },
-            onExit: e => { document.getElementById("status").textContent = "Stopped" + (e.text ? `: ${e.text}` : ""); },
+            onExit: e => {
+              document.getElementById("status").textContent = "Stopped" + (e.text ? `: ${e.text}` : "");
+              if (e.crashed || e.code)
+                report(`exit: ${e.text || e.code}`, "qtLoad");
+            },
             entryFunction: window.TheRange_entry,
             containerElements: [screen],
           }
@@ -173,6 +266,7 @@
       } catch (e) {
         document.getElementById("status").textContent = "Could not start: " + e;
         console.error(e);
+        report(`could not start: ${e?.message || e}`, "init");
       }
     }
     window.addEventListener("load", init);

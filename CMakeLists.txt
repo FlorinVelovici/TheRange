@@ -64,6 +64,7 @@ add_library(therange_core STATIC
     src/systems/Share.h     src/systems/Share.cpp
     src/systems/Leaderboard.h src/systems/Leaderboard.cpp
     src/systems/Challenge.h src/systems/Challenge.cpp
+    src/art/Skins.h         src/art/Skins.cpp
     src/fx/Haptics.h        src/fx/Haptics.cpp
     src/net/OnlineScores.h  src/net/OnlineScores.cpp
     src/ui/MenuModel.h

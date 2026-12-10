@@ -1,6 +1,7 @@
 #include "core/Game.h"
 #ifdef Q_OS_WASM
 #include <emscripten/val.h>
+#include <emscripten.h>
 #endif
 #include <QClipboard>
 #include <QDateTime>
@@ -26,6 +27,7 @@
 #include "systems/Leaderboard.h"
 #include "systems/Challenge.h"
 #include "fx/Haptics.h"
+#include "art/Skins.h"
 #include "art/Icons.h"
 #include "fx/Particle.h"
 #include "entities/Player.h"
@@ -39,6 +41,8 @@
 #include <QStringList>
 #include <QRandomGenerator>
 #include <QSettings>
+#include <QDesktopServices>
+#include <QUrl>
 #include "systems/Progress.h"
 
 // Game: the menus and screens around a run (main menu, instructions, records,
@@ -151,6 +155,14 @@ void Game::activate(int option)
     case OptLevels:       showLevels(); break;
     case OptDaily:        startDaily(); break;
     case OptWeekly:       startWeekly(); break;
+    case OptFeedback:
+#ifdef Q_OS_WASM
+        // A page form (web/index.html): typing works best in a real text box.
+        EM_ASM(if (globalThis.theRangeFeedback) globalThis.theRangeFeedback(););
+#else
+        QDesktopServices::openUrl(QUrl("https://github.com/FlorinVelovici/TheRange/issues"));
+#endif
+        break;
     case OptChallenges:   showChallenges(); break;
     case OptRival:        startDaily(m_rival->day); m_rivalRun = true; break;
     case OptTutorial:     leaveDaily(); m_forceTutorial = true; m_startLevel = 1; startRun(); break;
@@ -252,6 +264,16 @@ void Game::activate(int option)
                 perks.setOn(p, !perks.isOn(p));
             else
                 Sound::play(Sfx::Ricochet);   // locked
+            showWorkshop(m_menu.selectedIndex());
+        } else if (option >= OptSkin0 && option < OptSkin0 + Skins::kSkinCount) {   // workshop: wear a skin
+            const int skin = option - OptSkin0;
+            if (workshopStars() >= Skins::info(Skins::Skin(skin)).stars) {
+                Art::setSkin(skin);
+                QSettings().setValue("skin", skin);
+                Sound::play(Sfx::MenuSelect);
+            } else {
+                Sound::play(Sfx::Ricochet);   // locked
+            }
             showWorkshop(m_menu.selectedIndex());
         }
         break;
@@ -445,11 +467,31 @@ void Game::showWorkshop(int selected)
                              : QString("off  -  %1 to turn it on").arg(m_touchMode ? "tap" : "Enter");
         tiles << tile;
     }
-    m_menu = MenuModel(std::move(options), qBound(0, selected, kPerkCount - 1));
+    // The second row: looks for the characters.
+    for (int i = 0; i < Skins::kSkinCount; ++i) {
+        const Skins::Skin skin = Skins::Skin(i);
+        const Skins::SkinInfo info = Skins::info(skin);
+        const bool open = stars >= info.stars;
+        const bool worn = Art::skin() == i;
+        options.push_back({OptSkin0 + i, QString("%1 look").arg(info.name)});
+        InventoryTile tile;
+        tile.icon = open ? Skins::icon(skin) : Icons::locked(Skins::icon(skin));
+        tile.name = QString("%1 look").arg(info.name);
+        tile.locked = !open;
+        tile.owned = worn;
+        tile.badge = !open ? QString("%1 %2").arg(QChar(0x2605)).arg(info.stars) : worn ? QString("WORN") : QString("WEAR");
+        tile.badgeColor = !open ? QColor(255, 215, 90) : worn ? QColor(140, 255, 160) : QColor(170, 160, 185);
+        tile.detail = QString("%1 look: the characters' metal and hair in a new colour").arg(info.name);
+        tile.detail2 = !open ? QString("opens at %1 stars (you have %2)").arg(info.stars).arg(stars)
+                     : worn  ? QString("worn now: their own colours stay, so you still see who destroys what")
+                             : QString("%1 to wear it").arg(m_touchMode ? "tap" : "Enter");
+        tiles << tile;
+    }
+    m_menu = MenuModel(std::move(options), qBound(0, selected, kPerkCount + Skins::kSkinCount - 1));
     m_overlay->hide();
-    m_inventoryColumns = kPerkCount;
+    m_inventoryColumns = 4;   // perks on the first row, looks on the second
     m_inventory->show("WORKSHOP", QColor(140, 230, 255),
-                      QString("%1 of 75 stars  -  stars open perks for good (not in the daily challenge)").arg(stars),
+                      QString("%1 stars  -  stars open perks (not in challenges) and looks for good").arg(stars),
                       tiles, m_inventoryColumns, m_menu.selectedIndex(), true);
 }
 
@@ -624,6 +666,7 @@ void Game::showSettings()
             options.push_back({id, settingsLabel(id)});
         options.push_back({OptResetKeys, "Reset controls"});
     }
+    options.push_back({OptFeedback, "Send feedback"});
     options.push_back({OptBack, "Back"});
     m_menu = MenuModel(std::move(options));
     const QString help = Sound::available()

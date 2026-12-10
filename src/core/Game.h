@@ -101,8 +101,9 @@ private:
                   OptKeyNext, OptResetKeys, OptNextLevel, OptDaily, OptSymbols, OptSpeed, OptShake,
                   OptUpgrade0, OptUpgrade1, OptUpgrade2, OptLevels, OptAchievements, OptWorkshop, OptShare,
                   OptSubmit, OptLeaderboards, OptBoard, OptLetter0, OptLetter1, OptLetter2, OptSend,
-                  OptChallenges, OptWeekly, OptRival, OptVibration,
-                  OptPerk0 = 100 };   // OptPerk0 + i: the workshop's perk i
+                  OptChallenges, OptWeekly, OptRival, OptVibration, OptFeedback,
+                  OptPerk0 = 100,     // OptPerk0 + i: the workshop's perk i
+                  OptSkin0 = 120 };   // OptSkin0 + i: the workshop's skin i
 
     void tick();
     void tickPlaying(double dt);

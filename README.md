@@ -38,6 +38,10 @@ Three kills in a row of the same colour make a **chain** (+100); chains in a row
 
 ![Challenges](docs/screenshots/challenges.png)
 
+**Looks**: the Workshop's second row dresses the characters in Gold, Frost or Obsidian (20, 40 and 60 stars). A look recolours only their grey parts, metal, hair and boots: the colour that says which enemies a character destroys stays the same.
+
+**Feedback and crash reports**: Settings, "Send feedback" opens a small form (on the desktop, the GitHub issues). If the page hits an error, it sends the message, the kind of device and the browser's name and version to the same server, at most a few a visit; nothing else.
+
 The boss's orbs come in the three colours too: an orb of your current character's colour is **absorbed** instead of hurting you, and charges the nuke. Dodge, or switch and soak it.
 
 ![Boss](docs/screenshots/boss.png)

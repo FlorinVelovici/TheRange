@@ -217,6 +217,8 @@ void Game::runTestHooks()
         global.set("theRangeCommand", val::undefined());
         if (c == "upgrade" && m_screen == Screen::Playing)
             offerUpgrade();
+        if (c.startsWith("stars:"))   // bonus stars, to open Workshop things
+            QSettings().setValue("streak/stars", c.mid(6).toInt());
         if (c.startsWith("lose:") && m_screen == Screen::Playing && m_player) {
             m_score.points = c.mid(5).toInt();
             while (m_player->health() > 0)
@@ -228,7 +230,7 @@ void Game::runTestHooks()
         const QPointF p = viewport()->mapToGlobal(mapFromScene(scenePoint));
         return QJsonArray{p.x(), p.y()};
     };
-    QJsonObject state{{"screen", int(m_screen)}, {"touch", m_touchMode}, {"side", m_sideRoom}};
+    QJsonObject state{{"screen", int(m_screen)}, {"touch", m_touchMode}, {"side", m_sideRoom}, {"skin", Art::skin()}};
     const QRectF field = m_scene.sceneRect();
     state["field"] = QJsonArray{at(field.topLeft()), at(field.bottomRight())};
     QJsonObject buttons;
