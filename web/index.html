@@ -275,11 +275,15 @@
     // space runs low (Android Chrome agrees for sites used often or installed).
     navigator.storage?.persist?.();
 
+    // Inside another site's frame (itch.io): that site is the home, so no
+    // install banner and no service worker caching an old copy of the game.
+    const embedded = window.self !== window.top;
+
     // The install banner, once: phones only, not when already installed.
     (() => {
       const query = new URLSearchParams(location.search);
       const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-      if (installed || !(navigator.maxTouchPoints > 0 || "ontouchstart" in window) || localStorage.getItem("theRangeInstall") === "no"
+      if (installed || embedded || !(navigator.maxTouchPoints > 0 || "ontouchstart" in window) || localStorage.getItem("theRangeInstall") === "no"
           || (query.has("test") && !query.has("hint")))
         return;
       const banner = document.getElementById("install");
@@ -309,7 +313,7 @@
       }
     })();
     // Installable and playable offline (sw.js); not on a plain local server test.
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
+    if (!embedded && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
       navigator.serviceWorker.register("sw.js");
   </script>
   <script src="TheRange.js"></script>
