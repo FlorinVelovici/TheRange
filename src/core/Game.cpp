@@ -194,6 +194,8 @@ void Game::start()
     if (emscripten_run_script_int("matchMedia('(pointer: coarse)').matches ? 1 : 0"))
         setTouchMode(true);
     m_webTouch = emscripten_run_script_int("globalThis.theRangeTouches ? 1 : 0");
+#elif defined(Q_OS_ANDROID)
+    setTouchMode(true);   // the Android app: a phone or tablet
 #endif
     if (m_skipToBoss || m_bot || m_tutorialAtStart)
         startRun();   // tests and the autoplay demo skip the menu

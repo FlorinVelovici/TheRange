@@ -3,6 +3,10 @@
 #include <QGuiApplication>
 #include <QSettings>
 #include <QDir>
+#ifdef Q_OS_ANDROID
+#include <QFont>
+#include <QFontDatabase>
+#endif
 #include <memory>
 #include <cstdio>
 #include "art/Art.h"
@@ -16,6 +20,13 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setApplicationName("TheRange");
     app.setOrganizationName("TheRange");
+#ifdef Q_OS_ANDROID
+    for (const char *file : {"LiberationSans-Regular", "LiberationSans-Bold", "LiberationMono-Regular"})
+        QFontDatabase::addApplicationFont(QString(":/fonts/%1.ttf").arg(file));
+    QFont::insertSubstitution("sans-serif", "Liberation Sans");
+    QFont::insertSubstitution("monospace", "Liberation Mono");
+    app.setFont(QFont("Liberation Sans"));
+#endif
 
     // --dump-art <dir>: write the placeholder art as PNGs and exit.
     const QStringList args = app.arguments();

@@ -142,6 +142,15 @@ cp -r web/. build-wasm/                # our page (adaptive resolution), app man
 python3 -m http.server -d build-wasm   # then open http://localhost:8000/ (add ?profile for frame timings)
 ```
 
+Android app (an APK, sideways and full screen, with the same touch controls). It needs Qt 6.8 for Android, the Android SDK and NDK 26, and a clone of [KDAB/android_openssl](https://github.com/KDAB/android_openssl), which supplies the HTTPS support for the leaderboards:
+
+```sh
+<qt>/android_arm64_v8a/bin/qt-cmake -S . -B build-android -DCMAKE_BUILD_TYPE=Release -DTHERANGE_ORIGINAL_ART=OFF \
+    -DQT_HOST_PATH=<qt>/gcc_64 -DANDROID_SDK_ROOT=<sdk> -DANDROID_NDK_ROOT=<sdk>/ndk/26.1.10909125 \
+    -DTHERANGE_ANDROID_OPENSSL=<android_openssl>
+cmake --build build-android --target apk   # then zipalign + apksigner with your own key
+```
+
 Phone tests on the browser build: Chromium as an Android phone and WebKit (Safari's engine) as an iPhone, played by touch (menus, character buttons, stick, Share, offline). They run on every push before the site is published; screenshots land in `tests/browser/out`.
 
 ```sh

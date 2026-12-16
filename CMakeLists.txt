@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if(EMSCRIPTEN)
+if(EMSCRIPTEN OR ANDROID)
     find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 else()
     find_package(Qt6 REQUIRED COMPONENTS Widgets Network Test)
@@ -103,6 +103,33 @@ target_compile_options(therange_core PRIVATE -Wall -Wextra -Wimplicit-fallthroug
 qt_add_executable(TheRange src/main.cpp)
 target_link_libraries(TheRange PRIVATE therange_core)
 
+# Android app (an APK for itch.io / sideloading): sideways, full screen,
+# with its own icon and manifest in android/.
+if(ANDROID)
+    set_target_properties(TheRange PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+        QT_ANDROID_PACKAGE_NAME "io.github.florinvelovici.therange"
+        QT_ANDROID_APP_NAME "TheRange"
+        QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+        QT_ANDROID_VERSION_CODE 1
+        QT_ANDROID_MIN_SDK_VERSION 28
+        QT_ANDROID_TARGET_SDK_VERSION 34)
+    # Android's own fonts draw outlined text with seams inside the letters:
+    # the app brings the Liberation fonts it has on Linux (SIL OFL, assets/fonts).
+    qt_add_resources(TheRange "fonts" PREFIX "/fonts" BASE assets/fonts
+        FILES assets/fonts/LiberationSans-Regular.ttf assets/fonts/LiberationSans-Bold.ttf
+              assets/fonts/LiberationMono-Regular.ttf)
+    # HTTPS (leaderboards) needs OpenSSL, which Android apps bring themselves:
+    # point THERANGE_ANDROID_OPENSSL at a clone of github.com/KDAB/android_openssl.
+    set(THERANGE_ANDROID_OPENSSL "" CACHE PATH "Clone of KDAB/android_openssl")
+    if(THERANGE_ANDROID_OPENSSL)
+        include("${THERANGE_ANDROID_OPENSSL}/android_openssl.cmake")
+        add_android_openssl_libraries(TheRange)
+    else()
+        message(WARNING "No THERANGE_ANDROID_OPENSSL: the app will have no online leaderboards")
+    endif()
+endif()
+
 # The 2019 images are third-party art and are not published. If you have
 # them, put them in assets/original/ and they replace the placeholders.
 option(THERANGE_ORIGINAL_ART "Use assets/original/ if present" ON)
@@ -116,8 +143,8 @@ if(THERANGE_ORIGINAL_ART AND ORIGINAL_ART)
     )
 endif()
 
-# In the browser (Qt for WebAssembly) only the game itself is built.
-if(EMSCRIPTEN)
+# In the browser (Qt for WebAssembly) and on Android only the game itself is built.
+if(EMSCRIPTEN OR ANDROID)
     return()
 endif()
 

@@ -91,6 +91,9 @@ void OnlineScores::count(const QString &kind)
                                                                                                       : "other";
     installed = val::global("window").call<val>("matchMedia", std::string("(display-mode: standalone)"))["matches"].as<bool>()
                 || val::global("navigator")["standalone"].as<bool>();
+#elif defined(Q_OS_ANDROID)
+    device = "android";   // the Android app counts as installed
+    installed = true;
 #endif
     QNetworkRequest request(QUrl(m_server + "/hit"));
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");

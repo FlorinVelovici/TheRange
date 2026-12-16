@@ -22,9 +22,9 @@ void Input::resetBindings()
         {Action::Destroyer,  {Qt::Key_3}},
         {Action::Nuke,       {Qt::Key_Shift}},
         {Action::Mute,       {Qt::Key_M}},
-        {Action::Pause,      {Qt::Key_Escape, Qt::Key_P}},
+        {Action::Pause,      {Qt::Key_Escape, Qt::Key_P, Qt::Key_Back}},   // Back: Android
         {Action::Confirm,    {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}},
-        {Action::Back,       {Qt::Key_Escape, Qt::Key_Backspace}},
+        {Action::Back,       {Qt::Key_Escape, Qt::Key_Backspace, Qt::Key_Back}},
         {Action::ModeEasy,   {Qt::Key_1}},
         {Action::ModeNormal, {Qt::Key_2}},
         {Action::ModeHard,   {Qt::Key_3}},

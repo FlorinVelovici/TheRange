@@ -3,6 +3,10 @@
 #include <emscripten/val.h>
 #include <emscripten.h>
 #endif
+#ifdef Q_OS_ANDROID
+#include <QCoreApplication>
+#include <QJniObject>
+#endif
 #include <QClipboard>
 #include <QDateTime>
 #include <QApplication>
@@ -926,6 +930,23 @@ void Game::shareScore()
     } else {
         done = "Could not share here";
     }
+#elif defined(Q_OS_ANDROID)
+    // Android's share sheet: an ACTION_SEND chooser with the text and link.
+    QJniObject intent("android/content/Intent");
+    const QJniObject action = QJniObject::getStaticObjectField<jstring>("android/content/Intent", "ACTION_SEND");
+    const QJniObject extra = QJniObject::getStaticObjectField<jstring>("android/content/Intent", "EXTRA_TEXT");
+    intent.callObjectMethod("setAction", "(Ljava/lang/String;)Landroid/content/Intent;", action.object<jstring>());
+    intent.callObjectMethod("setType", "(Ljava/lang/String;)Landroid/content/Intent;",
+                            QJniObject::fromString("text/plain").object<jstring>());
+    intent.callObjectMethod("putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                            extra.object<jstring>(), QJniObject::fromString(full).object<jstring>());
+    const QJniObject chooser = QJniObject::callStaticObjectMethod(
+        "android/content/Intent", "createChooser",
+        "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+        intent.object(), QJniObject::fromString("Share score").object<jstring>());
+    const QJniObject activity = QNativeInterface::QAndroidApplication::context();
+    activity.callMethod<void>("startActivity", "(Landroid/content/Intent;)V", chooser.object());
+    done = "Share score";
 #else
     QApplication::clipboard()->setText(full);
 #endif
