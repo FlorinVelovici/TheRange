@@ -323,7 +323,7 @@ private slots:
     // and the shots (all of them, streams included) use only those colours.
     void newBossesTelegraphTheColoursTheyFire()
     {
-        for (int variant : {3, 4, 5}) {
+        for (int variant : {3, 4, 5, 6}) {
             for (int hits : {0, 2, 4}) {
                 Boss b(6, normal(), 11 + variant, 960, variant, "nemesis");
                 for (int i = 0; i < hits; ++i)
@@ -375,15 +375,79 @@ private slots:
 
     void everyBossHasThreePhasesThatChangeSomething()
     {
-        for (int v = 1; v <= 5; ++v) {
+        for (int v = 1; v <= 6; ++v) {
             QVERIFY(Boss::attacksFor(v, 1) != Boss::attacksFor(v, 2) || Boss::attacksFor(v, 2) != Boss::attacksFor(v, 3));
             QVERIFY(!Boss::attacksFor(v, 3).empty());
             QVERIFY(!Boss::phaseText(v, 2).isEmpty());
             QVERIFY(!Boss::phaseText(v, 3).isEmpty());
         }
         // The new bosses fight from the start.
-        for (int v = 3; v <= 5; ++v)
+        for (int v = 3; v <= 6; ++v)
             QVERIFY(!Boss::attacksFor(v, 1).empty());
+    }
+
+    void geminiCrossfireIsOneColourPerMouthAimedAtYou()
+    {
+        const QPointF from(700, 300), you(960, 950);
+        for (int count : {1, 2, 3}) {
+            const auto s = BossPatterns::crossfire(from, you, 360, ShipType::Bomber, count, 17);
+            QCOMPARE(int(s.size()), count);
+            for (const auto &o : s) {
+                QCOMPARE(o.color, ShipType::Bomber);
+                QVERIFY(qAbs(std::hypot(o.velocity.x(), o.velocity.y()) - 360) < 1e-6);
+            }
+            // the first (or the middle one of a fan) goes straight at you
+            const auto &aimed = count == 3 ? s[1] : s[0];
+            const QPointF d = you - from;
+            QVERIFY(qAbs(std::atan2(aimed.velocity.y(), aimed.velocity.x()) - std::atan2(d.y(), d.x())) < 1e-6);
+        }
+    }
+
+    void geminiFiresTwoColoursFromTwoMouthsOneAfterTheOther()
+    {
+        Boss b(6, normal(), 3, 960, 6, "gemini");
+        Input in;
+        arrive(b, in);
+        std::vector<ShipType> shown;
+        std::vector<std::pair<double, OrbShot>> fired;
+        double t = 0;
+        for (int i = 0; i < 60 * 8 && fired.size() < 2; ++i) {
+            b.update(1.0 / 60, Frame{in, {960, 950}});
+            t += 1.0 / 60;
+            if (b.startedWindupThisFrame())
+                shown = b.upcomingColors();
+            for (const auto &s : b.takeShots())
+                fired.push_back({t, s});
+            b.takeSummons();
+        }
+        QCOMPARE(int(fired.size()), 2);   // phase 1: one orb from each mouth
+        QCOMPARE(int(shown.size()), 2);
+        QCOMPARE(fired[0].second.color, shown[0]);
+        QCOMPARE(fired[1].second.color, shown[1]);
+        QVERIFY(shown[0] != shown[1]);
+        QVERIFY(fired[0].second.from.x() < fired[1].second.from.x());   // left, then right
+        QVERIFY(qAbs(fired[1].first - fired[0].first - Balance::kCrossfireDelay) < 0.05);
+    }
+
+    void geminiSummonsLinkedPairs()
+    {
+        Boss b(6, normal(), 5, 960, 6, "gemini");
+        Input in;
+        arrive(b, in);
+        int pairs = 0;
+        for (int i = 0; i < 60 * 20; ++i) {
+            b.update(1.0 / 60, Frame{in, {960, 950}});
+            b.takeShots();
+            const auto s = b.takeSummons();
+            for (size_t k = 0; k + 1 < s.size(); k += 2) {
+                QCOMPARE(s[k].trait, Trait::Twin);
+                QCOMPARE(s[k].group, s[k + 1].group);
+                QVERIFY(s[k].group != 0);
+                QVERIFY(s[k].color != s[k + 1].color);
+                ++pairs;
+            }
+        }
+        QVERIFY(pairs >= 2);
     }
 };
 

@@ -323,6 +323,7 @@ private:
     std::unique_ptr<MeteorRain> m_meteors;
     bool m_dark = false;
     class Darkness *m_darkItem = nullptr;
+    class Tethers *m_tethers = nullptr;   // linked pairs (world 6)
     double m_windFx = 0;          // time to the next wind streak / arrow
     double m_shieldPopupCooldown = 0;
 

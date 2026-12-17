@@ -32,7 +32,7 @@ public:
     // The character that can hurt it now (a shifter changes it, an armoured
     // one changes it when the shell breaks).
     ShipType color() const { return m_color; }
-    bool canBeHurtBy(ShipType ship) const { return !m_shielded && ship == m_color; }
+    bool canBeHurtBy(ShipType ship) const { return !m_shielded && !isDormant() && ship == m_color; }
     int hp() const { return m_hp; }
     struct Hit { bool killed = false; bool shellBroken = false; };
     Hit damage(int amount);            // kills at 0 hp; flashes otherwise
@@ -64,6 +64,16 @@ public:
     ShipType guardColor() const { return m_guardColor; }
     void setShielded(bool on) { m_shielded = on; }
     bool shielded() const { return m_shielded; }
+    // Linked pair: its partner (another enemy). Killed while the partner
+    // lives, it only falls dormant: shots pass through it, and it wakes up
+    // when the window closes, unless the partner dies first.
+    void setPartner(quint64 serial, ShipType color) { m_partner = serial; m_partnerColor = color; }
+    quint64 partner() const { return m_partner; }
+    ShipType partnerColor() const { return m_partnerColor; }
+    void fallDormant(double seconds);
+    bool isDormant() const { return m_dormant > 0; }
+    double dormant01() const;            // 1 just fallen, 0 waking up
+    bool wokeThisFrame() const { return m_woke; }
     // Darkness: its colour can't be seen (grey) outside the player's light.
     void setHidden(bool on) { m_hidden = on; }
     bool hidden() const { return m_hidden; }
@@ -95,6 +105,10 @@ private:
     ShipType m_guardColor = ShipType::Speeder;
     bool m_shielded = false;
     bool m_hidden = false;
+    quint64 m_partner = 0;
+    ShipType m_partnerColor = ShipType::Speeder;
+    double m_dormant = 0, m_dormantFor = 0;
+    bool m_woke = false;
     QString m_spriteKey;
     QPointF m_velocity;
 };

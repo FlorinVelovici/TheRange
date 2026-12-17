@@ -7,6 +7,7 @@
 #include <QCoreApplication>
 #include <QJniObject>
 #endif
+#include "fx/Tethers.h"
 #include <QClipboard>
 #include <QDateTime>
 #include <QApplication>
@@ -288,6 +289,8 @@ void Game::showMenu()
 {
     m_screen = Screen::Menu;
     m_world.clear();
+    if (m_tethers)
+        m_tethers->setLinks({}, 0);
     m_player = nullptr;
     m_boss = nullptr;
     m_shake = 0;
@@ -1056,6 +1059,8 @@ void Game::showLevels()
 {
     m_screen = Screen::Levels;
     m_world.clear();
+    if (m_tethers)
+        m_tethers->setLinks({}, 0);
     m_player = nullptr;
     m_boss = nullptr;
     m_shake = 0;

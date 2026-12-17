@@ -47,6 +47,12 @@ std::vector<Boss::Attack> Boss::attacksFor(int variant, int phase)
             return {Attack::Wall};
         return phase == 2 ? std::vector<Attack>{Attack::Wall, Attack::Wall, Attack::Sweep}
                           : std::vector<Attack>{Attack::Sweep, Attack::Wall};
+    case 6:  // Gemini
+        if (phase == 1)
+            return {Attack::Crossfire};
+        if (phase == 2)
+            return {Attack::Crossfire, Attack::Ring, Attack::Crossfire};
+        return {Attack::Crossfire, Attack::Twins, Attack::Crossfire, Attack::Wall};
     case 5:  // Chroma
         if (phase == 1)
             return {Attack::Twins, Attack::Pair};
@@ -71,6 +77,9 @@ QString Boss::phaseText(int variant, int phase)
     case 5:
         return phase == 2 ? "rings, walls and twin spirals - watch the colours under it"
                           : "rage: everything, faster";
+    case 6:
+        return phase == 2 ? "rings between the crossfire - and its pairs come faster"
+                          : "rage: fans from both mouths, spirals and walls";
     default:
         return phase >= 3 ? "rage: faster, and more orbs at once"
                           : "it attacks now - watch the colours under it, and be that character";
@@ -84,6 +93,7 @@ double Boss::attackInterval() const
     case 3: return p == 1 ? 3.2 : p == 2 ? 2.8 : 2.5;
     case 4: return p == 1 ? 4.0 : p == 2 ? 3.5 : 3.0;
     case 5: return p == 1 ? 2.3 : p == 2 ? 2.0 : 1.7;
+    case 6: return p == 1 ? 2.3 : p == 2 ? 2.1 : 1.8;
     default: return p == 3 ? kBossAttackP3 : kBossAttackP2;
     }
 }
@@ -91,6 +101,11 @@ double Boss::attackInterval() const
 QPointF Boss::mouth() const
 {
     return m_center + QPointF(0, m_size.height() * 0.22);
+}
+
+QPointF Boss::mouthOf(int side) const
+{
+    return m_center + QPointF((side == 0 ? -1 : 1) * m_size.width() * 0.3, m_size.height() * 0.18);
 }
 
 double Boss::descent01() const
@@ -153,6 +168,21 @@ void Boss::summon()
             return;
         }
         break;
+    case 6: {   // Gemini: linked pairs; in phase 3 two of them, or a pair of shifters
+        const int pairs = p == 3 && m_summonCount % 2 == 0 ? 2 : 1;
+        for (int k = 0; k < pairs; ++k) {
+            const int group = ++m_groups;
+            const ShipType a = P::colorAt(int(c) + k), b = nextColor(a);
+            const QPointF mid = at(k, pairs, 420);
+            const double r = m_rng.generateDouble();
+            for (int side : {-1, 1}) {
+                const QPointF where(qBound(kSpawnMargin, mid.x() + side * kTwinSpacing / 2, kSceneWidth - kSpawnMargin),
+                                    mid.y());
+                m_summons.push_back({EnemyKind::Small, where, r, Trait::Twin, side < 0 ? a : b, side < 0 ? b : a, group});
+            }
+        }
+        return;
+    }
     case 5:   // Chroma: shifters, then swarms in phase 3
         if (p == 3 && m_summonCount % 2 == 0) {
             for (int i = 0; i < 4; ++i)
@@ -187,7 +217,8 @@ std::vector<ShipType> Boss::upcomingColors() const
     case Attack::None:   return {};
     case Attack::Sweep:  n = 1; break;
     case Attack::Pair:
-    case Attack::Twins:  n = 2; break;
+    case Attack::Twins:
+    case Attack::Crossfire: n = 2; break;
     case Attack::Fan:
     case Attack::Ring:
     case Attack::Spiral:
@@ -243,6 +274,14 @@ void Boss::startAttack(QPointF target)
         m_streamAngle = M_PI / 2 - M_PI / 4;
         m_streamTurn = qDegreesToRadians(kSpiralTurn * 1.2);
         break;
+    case Attack::Crossfire:
+        // The left mouth now, the right one a moment later, in the other
+        // colour: become the first, then the second.
+        m_aim = target;
+        m_crossSide = 0;
+        m_streamLeft = kCrossfireDelay + 0.1;   // ends once both have fired
+        m_streamTurn = 0;
+        break;
     case Attack::Sweep: {
         // From one side to the other, across where you stand.
         const bool leftFirst = m_rng.bounded(2);
@@ -293,6 +332,19 @@ void Boss::stream(double dt)
             m_shots.push_back(P::beamStep(from, m_streamAngle, kSweepSpeed * speed, P::colorAt(m_volley)));
             m_streamTimer += kSweepStep;
             break;
+        case Attack::Crossfire: {
+            if (m_crossSide > 1) {
+                m_streamLeft = 0;
+                break;
+            }
+            // Phase 2 adds one beside it (a step aside isn't enough), phase 3 a fan.
+            const auto s = P::crossfire(mouthOf(m_crossSide), m_aim, kCrossfireSpeed * speed,
+                                        P::colorAt(m_volley + m_crossSide), phase(), kBossFanAngle);
+            m_shots.insert(m_shots.end(), s.begin(), s.end());
+            ++m_crossSide;
+            m_streamTimer += kCrossfireDelay;
+            break;
+        }
         default:
             m_streamLeft = 0;
             break;

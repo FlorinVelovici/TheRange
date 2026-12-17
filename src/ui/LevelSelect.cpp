@@ -14,15 +14,15 @@
 
 namespace {
 constexpr int kZ = 1100;
-constexpr double kGridX = 520, kGridY = 200;
-constexpr double kCellW = 250, kCellH = 128, kGapX = 22, kGapY = 22;
+constexpr double kGridX = 520, kGridY = 178;
+constexpr double kCellW = 250, kCellH = 106, kGapX = 22, kGapY = 14;   // six worlds fit above the details
 const QColor kInk(20, 10, 30);
 const QColor kAccent(255, 200, 90);
 
 QColor worldColor(int world)
 {
     static const QColor kColors[kWorldCount] = {{230, 150, 210}, {140, 210, 255}, {140, 230, 110},
-                                                {255, 130, 70}, {180, 140, 255}};
+                                                {255, 130, 70}, {180, 140, 255}, {120, 230, 220}};
     return kColors[qBound(1, world, kWorldCount) - 1];
 }
 
@@ -103,10 +103,10 @@ void LevelSelectView::show(const LevelGridModel &model, const QList<CellInfo> &c
         const double y = kGridY + (w - 1) * (kCellH + kGapY);
         const bool open = model.unlocked() >= (w - 1) * kLevelsPerWorld + 1;
         auto *n = addText(QString("WORLD %1").arg(w), 24, true, open ? worldColor(w) : QColor(120, 110, 130));
-        n->setPos(120, y + 22);
+        n->setPos(120, y + 14);
         auto *name = addText(open ? QString(worldName(w)) : QString("? ? ?"), 36, true,
                              open ? worldColor(w).lighter(115) : QColor(120, 110, 130));
-        name->setPos(120, y + 54);
+        name->setPos(120, y + 44);
     }
 
     for (int level = 1; level <= kLevelCount; ++level) {
@@ -128,7 +128,7 @@ void LevelSelectView::show(const LevelGridModel &model, const QList<CellInfo> &c
             auto *name = addText(label, 21, true, info.isBoss() ? QColor(255, 150, 160) : QColor(230, 222, 240));
             if (name->boundingRect().width() > kCellW - 24)
                 name->setScale((kCellW - 24) / name->boundingRect().width());
-            name->setPos(r.left() + 14, r.bottom() - 38);
+            name->setPos(r.left() + 14, r.bottom() - 34);
             const int s = level - 1 < cells.size() ? cells[level - 1].stars : 0;
             for (int i = 0; i < 3; ++i) {
                 auto *st = m_scene->addPath(star(QPointF(r.right() - 100 + i * 36, r.top() + 34), 15),

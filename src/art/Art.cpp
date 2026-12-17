@@ -278,6 +278,23 @@ QPixmap shielded(const QPixmap &pixmap)
     return *cache.insert(pixmap.cacheKey(), out);
 }
 
+QPixmap faded(const QPixmap &pixmap, double opacity)
+{
+    static QHash<qint64, QPixmap> cache;
+    const qint64 key = pixmap.cacheKey() * 101 + qRound(opacity * 100);
+    if (auto it = cache.find(key); it != cache.end())
+        return *it;
+    QPixmap out(pixmap.size());
+    out.setDevicePixelRatio(pixmap.devicePixelRatio());
+    out.fill(Qt::transparent);
+    {
+        QPainter p(&out);
+        p.setOpacity(opacity);
+        p.drawPixmap(0, 0, pixmap);
+    }
+    return *cache.insert(key, out);
+}
+
 QPixmap silhouette(const QString &name, QSize size)
 {
     static QHash<QString, QPixmap> cache;

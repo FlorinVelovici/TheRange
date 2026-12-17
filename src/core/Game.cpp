@@ -3,6 +3,7 @@
 #include "systems/Leaderboard.h"
 #include "systems/Progress.h"
 #include "fx/Darkness.h"
+#include "fx/Tethers.h"
 #ifdef Q_OS_WASM
 #include <emscripten.h>
 #include <emscripten/val.h>
@@ -87,6 +88,9 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
     viewport()->setMouseTracking(true);
     viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
+    m_tethers = new Tethers;
+    m_tethers->setZValue(7.5);   // under the enemies (8)
+    m_scene.addItem(m_tethers);
     m_flashItem = m_scene.addRect(m_scene.sceneRect(), QPen(Qt::NoPen), Qt::white);
     m_flashItem->setZValue(950);
     m_flashItem->setOpacity(0);
@@ -265,6 +269,8 @@ int Game::workshopStars() const
 void Game::startLevel(quint32 seed, ShipType ship)
 {
     m_world.clear();
+    if (m_tethers)
+        m_tethers->setLinks({}, 0);
     const DifficultySettings mode = levelMode();
     m_player = m_world.add(std::make_unique<Player>(Balance::playerArea(), mode.playerHealth + m_upgrades.extraHealth() + perkBonusHealth(),
                                                     mode.invulnTime), 10);
@@ -668,7 +674,7 @@ void Game::spawnEnemies(double dt)
 
 void Game::spawnBatch(const std::vector<Spawner::Spawn> &spawns, double speed)
 {
-    QHash<int, Enemy *> generators;
+    QHash<int, Enemy *> generators, twins;
     for (const auto &s : spawns) {
         const EnemySpec spec{s.kind, s.trait, s.color, s.second};
         const double half = s.trait == Trait::Plain ? Balance::enemy(s.kind).size.height() / 2
@@ -682,15 +688,41 @@ void Game::spawnBatch(const std::vector<Spawner::Spawn> &spawns, double speed)
                 e->setShielded(true);
             }
         }
+        if (s.trait == Trait::Twin) {   // the second of a pair links both
+            if (Enemy *t = twins.take(s.group)) {
+                e->setPartner(t->serial(), t->color());
+                t->setPartner(e->serial(), e->color());
+            } else {
+                twins.insert(s.group, e);
+            }
+        }
     }
 }
 
 void Game::runEnemies()
 {
     QSet<quint64> alive;
-    for (Enemy *e : m_world.all<Enemy>())
-        alive.insert(e->serial());
+    QHash<quint64, Enemy *> bySerial;
     for (Enemy *e : m_world.all<Enemy>()) {
+        alive.insert(e->serial());
+        bySerial.insert(e->serial(), e);
+    }
+    // Linked pairs: a tether between the two, drawn once per pair.
+    std::vector<Tethers::Link> links;
+    for (Enemy *e : m_world.all<Enemy>()) {
+        Enemy *o = bySerial.value(e->partner());
+        if (!o || e->serial() > o->serial())
+            continue;
+        const double down = qMax(e->dormant01(), o->dormant01());
+        links.push_back({e->center(), o->center(), shipColor(e->color()), shipColor(o->color()), down});
+    }
+    m_tethers->setLinks(std::move(links), m_runTime);
+    for (Enemy *e : m_world.all<Enemy>()) {
+        if (e->wokeThisFrame()) {   // the other one of its pair wasn't killed in time
+            m_combat->ring(m_world, e->center(), shipColor(e->color()), 80, 2.6, 0.35);
+            m_world.add(std::make_unique<FloatingText>(e->center() - QPointF(0, 70), QString("TOO SLOW"),
+                                                       shipColor(e->color()).lighter(130), 36), 13);
+        }
         // Shooters: a glow, then an orb of their colour.
         if (e->startedWindupThisFrame()) {
             Particle::Spec spec;
@@ -815,8 +847,18 @@ void Game::runBoss()
         return;
     const double speed = levelMode().enemySpeed;
     m_boss->setMinionCount(int(m_world.all<Enemy>().size()));
-    for (const auto &s : m_boss->takeSummons())
-        m_world.add(makeEnemy({s.kind, s.trait, s.color, s.second}, s.at, s.random01, speed), 8);
+    QHash<int, Enemy *> twins;
+    for (const auto &s : m_boss->takeSummons()) {
+        Enemy *e = m_world.add(makeEnemy({s.kind, s.trait, s.color, s.second}, s.at, s.random01, speed), 8);
+        if (s.group == 0)
+            continue;
+        if (Enemy *t = twins.take(s.group)) {   // Gemini's linked pairs
+            e->setPartner(t->serial(), t->color());
+            t->setPartner(e->serial(), e->color());
+        } else {
+            twins.insert(s.group, e);
+        }
+    }
     for (const auto &s : m_boss->takeShots())
         m_world.add(std::make_unique<EnemyShot>(s.from, s.velocity, s.color), m_dark ? 21 : 11);
     if (m_boss->startedWindupThisFrame()) {
@@ -891,9 +933,14 @@ void Game::driveBot(double dt)
     s.ship = m_player->ship();
     s.playerSpeed = Balance::ship(m_player->ship()).speed;
     s.playerRadius = m_player->hitbox().width() / 2;
+    QSet<quint64> dormant;
+    for (Enemy *e : m_world.all<Enemy>())
+        if (e->isDormant())
+            dormant.insert(e->serial());
     for (Enemy *e : m_world.all<Enemy>())
         s.enemies.push_back({e->center(), e->velocity(), e->kind(), e->size().width() * 0.35, e->serial(),
-                             e->hidden() && !e->windingUp() ? -1 : int(e->color()), e->shielded()});
+                             e->hidden() && !e->windingUp() ? -1 : int(e->color()), e->shielded() || e->isDormant(),
+                             dormant.contains(e->partner())});
     if (m_heat)
         for (int i = 0; i < 3; ++i)
             s.overheated[i] = m_heat->overheated(ShipType(i));

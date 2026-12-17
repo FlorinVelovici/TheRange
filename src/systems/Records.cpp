@@ -93,7 +93,12 @@ QString levelKey(int level, const char *what) { return QString("levels/%1/%2").a
 
 int LevelProgress::unlocked() const
 {
-    return qBound(1, m_settings.value("levels/unlocked", 1).toInt(), kLevelCount);
+    int u = qBound(1, m_settings.value("levels/unlocked", 1).toInt(), kLevelCount);
+    // A cleared last level opens the next one too: who beat level 25 before
+    // world 6 came finds level 26 open.
+    while (u < kLevelCount && stars(u) > 0)
+        ++u;
+    return u;
 }
 
 int LevelProgress::best(int level) const
@@ -118,12 +123,13 @@ bool LevelProgress::clear(int level, int points, int stars)
 {
     if (level < 1 || level > kLevelCount)
         return false;
+    const int before = unlocked();
     if (points > best(level))
         m_settings.setValue(levelKey(level, "best"), points);
     if (stars > this->stars(level))
         m_settings.setValue(levelKey(level, "stars"), qBound(1, stars, 3));
     const int next = qMin(kLevelCount, level + 1);
-    const bool opened = next > unlocked();
+    const bool opened = next > before;
     if (opened)
         m_settings.setValue("levels/unlocked", next);
     m_settings.sync();

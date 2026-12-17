@@ -20,6 +20,8 @@
 //   3 the Hive    spirals with an arm per colour; summons swarms and splitters
 //   4 Prism       walls in three colours; then sweeping beams
 //   5 Chroma      mirrored spirals, rings, walls and beams, faster each phase
+//   6 Gemini      crossfire: two mouths, two colours, one right after the
+//                 other; summons linked pairs
 class Boss : public Entity
 {
 public:
@@ -32,8 +34,9 @@ public:
         Trait trait = Trait::Plain;
         ShipType color = ShipType::Speeder;
         ShipType second = ShipType::Speeder;
+        int group = 0;   // linked pairs: the two of one pair share it
     };
-    enum class Attack { None, Pair, Fan, Ring, Spiral, DoubleSpiral, Wall, Sweep, Twins };
+    enum class Attack { None, Pair, Fan, Ring, Spiral, DoubleSpiral, Wall, Sweep, Twins, Crossfire };
 
     Boss(int hp, const DifficultySettings &mode, quint32 seed, double startX = 960,
          int variant = 1, const QString &sprite = "nemesis");
@@ -57,6 +60,8 @@ public:
     Attack nextAttack() const { return m_next; }
     std::vector<ShipType> upcomingColors() const;
     QPointF mouth() const;
+    // Gemini's two mouths (left, right), for the crossfire.
+    QPointF mouthOf(int side) const;
     double descent01() const;          // 0 at the start, 1 at the line
     bool reachedLine() const { return descent01() >= 1.0; }
 
@@ -109,6 +114,9 @@ private:
     bool m_white = false;
     int m_kindIndex = 0;
     int m_summonCount = 0;
+    int m_groups = 0;
+    QPointF m_aim;           // the crossfire's target, taken when it starts
+    int m_crossSide = 0;     // the crossfire's mouths done so far
     EnemyKind m_order[3] = {EnemyKind::Small, EnemyKind::Medium, EnemyKind::Big};
     std::vector<Shot> m_shots;
     std::vector<Summon> m_summons;

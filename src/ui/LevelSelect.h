@@ -10,7 +10,7 @@ class QGraphicsItem;
 class QGraphicsRectItem;
 class QGraphicsSimpleTextItem;
 
-// The 5x5 grid of levels as pure logic: one row per world, a cursor that
+// The grid of levels (5 per world) as pure logic: one row per world, a cursor that
 // moves with the arrows and stops at the edges. Locked levels can be looked
 // at but not played.
 class LevelGridModel

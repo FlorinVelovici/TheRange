@@ -115,10 +115,21 @@ inline TraitStats traitStats(Trait t, EnemyKind kind)
     case Trait::Generator: return {"generator", 124, 2, 40};
     case Trait::Escort:    return {"escort", 104, 1, 20};
     case Trait::Phantom:   return {"phantom", 104, 1, 20};
+    case Trait::Twin:      return {"twin", 100, 1, 30};
     }
     const EnemyStats e = enemy(kind);
     return {e.sprite, e.size.width(), e.hp, e.score};
 }
+
+// Linked pairs (world 6): two of different colours on one tether. Kill one
+// and it only falls dormant: kill the other within the window and both die,
+// with a bonus; miss it and the first one wakes up again.
+constexpr double kTwinDown        = 120.0;   // px/s
+constexpr double kTwinSway        = 140.0;
+constexpr double kTwinHz          = 0.32;
+constexpr double kTwinSpacing     = 220.0;   // between the two, at the start
+constexpr double kTwinWindow      = 1.6;     // s to kill the other one
+constexpr int    kTwinPairBonus   = 60;
 
 constexpr double kSwarmDown       = 175.0;
 constexpr double kSwarmSway       = 80.0;
@@ -218,6 +229,8 @@ constexpr double kSpiralStep      = 0.11;   // s between its steps
 constexpr double kSpiralTurn      = 14.0;   // degrees it turns per step
 constexpr double kSpiralSpeed     = 250.0;  // px/s: slow, there are many
 constexpr double kTwinOffset      = 140.0;  // Chroma's two emitters, from its centre
+constexpr double kCrossfireDelay  = 0.45;   // s between Gemini's left and right mouth
+constexpr double kCrossfireSpeed  = 360.0;  // px/s
 constexpr double kWallSpeed       = 210.0;  // px/s, falling
 constexpr double kWallSpacing     = 64.0;   // px between the orbs of a wall
 constexpr double kWallGap         = 130.0;  // px of gap where two colours meet

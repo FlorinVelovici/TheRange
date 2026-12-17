@@ -189,6 +189,77 @@ private slots:
         QVERIFY(groups > 3);
     }
 
+    void linkedPairDiesOnlyWhenBothFallInTime()
+    {
+        Arena a;
+        Enemy *left = a.enemy({EnemyKind::Small, Trait::Twin, ShipType::Speeder, ShipType::Bomber}, {500, 300});
+        Enemy *right = a.enemy({EnemyKind::Small, Trait::Twin, ShipType::Bomber, ShipType::Speeder}, {800, 300});
+        left->setPartner(right->serial(), right->color());
+        right->setPartner(left->serial(), left->color());
+        QCOMPARE(a.shoot(ShipType::Bomber, {500, 300}).ricochets, 1);   // still the colour rule
+        const CombatEvents first = a.shoot(ShipType::Speeder, {500, 300});
+        QCOMPARE(first.twinsDown, 1);
+        QCOMPARE(first.kills, 0);
+        QVERIFY(!left->isDead() && left->isDormant());
+        QVERIFY(!left->canBeHurtBy(ShipType::Speeder));
+        QCOMPARE(a.shoot(ShipType::Speeder, {500, 300}).ricochets, 0);   // shots pass through it
+        const CombatEvents second = a.shoot(ShipType::Bomber, {800, 300});
+        QCOMPARE(second.kills, 2);
+        QCOMPARE(second.pairs, 1);
+        QVERIFY(left->isDead() && right->isDead());
+    }
+
+    void dormantTwinWakesUpWhenTheWindowCloses()
+    {
+        Arena a;
+        Enemy *left = a.enemy({EnemyKind::Small, Trait::Twin, ShipType::Speeder, ShipType::Bomber}, {500, 300});
+        Enemy *right = a.enemy({EnemyKind::Small, Trait::Twin, ShipType::Bomber, ShipType::Speeder}, {800, 300});
+        left->setPartner(right->serial(), right->color());
+        right->setPartner(left->serial(), left->color());
+        a.shoot(ShipType::Speeder, {500, 300});
+        QVERIFY(left->isDormant());
+        Input in;
+        const Frame f{in, {960, 950}};
+        left->update(Balance::kTwinWindow * 0.5, f);
+        QVERIFY(left->isDormant() && !left->wokeThisFrame());
+        left->update(Balance::kTwinWindow * 0.6, f);
+        QVERIFY(!left->isDormant() && left->wokeThisFrame());
+        // Awake again: killing the other one alone now only puts it to sleep.
+        QCOMPARE(a.shoot(ShipType::Bomber, {800, 300}).twinsDown, 1);
+        QVERIFY(!right->isDead());
+        // A twin whose partner is gone dies like any other.
+        right->kill();
+        a.world.sweep();
+        QCOMPARE(a.shoot(ShipType::Speeder, {500, 300}).kills, 1);
+    }
+
+    void linkedPairsAreTwoColoursSideBySide()
+    {
+        Spawner s(4, normal(), MechLinked);
+        int pairs = 0;
+        for (int i = 0; i < 60 * 120; ++i) {
+            const auto batch = s.update(1.0 / 60);
+            for (size_t k = 0; k < batch.size(); ++k) {
+                if (batch[k].trait != Trait::Twin)
+                    continue;
+                QVERIFY(k + 1 < batch.size());
+                const auto &a = batch[k], &b = batch[k + 1];
+                QCOMPARE(b.trait, Trait::Twin);
+                QCOMPARE(a.group, b.group);
+                QVERIFY(a.color != b.color);
+                QCOMPARE(a.second, b.color);
+                QCOMPARE(b.second, a.color);
+                QCOMPARE(a.random01, b.random01);   // the same sway: they keep side by side
+                QCOMPARE(b.x - a.x, Balance::kTwinSpacing);
+                QVERIFY(a.x - Balance::kTwinSway >= Balance::kSpawnMargin);
+                QVERIFY(b.x + Balance::kTwinSway <= Balance::kSceneWidth - Balance::kSpawnMargin);
+                ++pairs;
+                ++k;
+            }
+        }
+        QVERIFY(pairs > 3);
+    }
+
     void theVoidTurnsPlainEnemiesIntoPhantomsOfAnyColour()
     {
         Spawner s(3, normal(), MechDark);

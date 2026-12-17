@@ -5,14 +5,14 @@
 #include "systems/Records.h"
 #include "ui/LevelSelect.h"
 
-// The 25 levels: the table, the saved progress and the level select grid.
+// The 30 levels: the table, the saved progress and the level select grid.
 class TestLevels : public QObject
 {
     Q_OBJECT
 private slots:
-    void fiveWorldsOfFiveWithABossAtTheEnd()
+    void sixWorldsOfFiveWithABossAtTheEnd()
     {
-        QCOMPARE(kLevelCount, 25);
+        QCOMPARE(kLevelCount, 30);
         for (int i = 1; i <= kLevelCount; ++i) {
             const LevelInfo &l = levelInfo(i);
             QCOMPARE(l.number, i);
@@ -28,7 +28,7 @@ private slots:
             }
         }
         QCOMPARE(levelInfo(0).number, 1);    // clamped
-        QCOMPARE(levelInfo(99).number, 25);
+        QCOMPARE(levelInfo(99).number, 30);
     }
 
     void killTargetsGrowWithinAWorld()
@@ -95,10 +95,15 @@ private slots:
         QVERIFY(!p.clear(3, 100, 1));
         QCOMPARE(p.unlocked(), 10);
         // The last level opens nothing beyond itself.
-        s.setValue("levels/unlocked", 25);
-        QVERIFY(!p.clear(25, 100, 1));
-        QCOMPARE(p.unlocked(), 25);
+        s.setValue("levels/unlocked", 30);
+        QVERIFY(!p.clear(30, 100, 1));
+        QCOMPARE(p.unlocked(), 30);
         QCOMPARE(s.value("levels/1/best").toInt(), 900);   // the documented keys
+        // Who had cleared level 25 when it was the last finds 26 open.
+        s.remove("levels");
+        s.setValue("levels/unlocked", 25);
+        s.setValue("levels/25/stars", 2);
+        QCOMPARE(p.unlocked(), 26);
     }
 
     void gridMovesAndStopsAtTheEdges()
@@ -113,8 +118,8 @@ private slots:
         g.move(0, 1);
         QCOMPARE(g.selected(), 7);   // a row is a world
         g.move(10, 10);
-        QCOMPARE(g.selected(), 25);
-        QVERIFY(!g.canPlay(25));
+        QCOMPARE(g.selected(), 30);
+        QVERIFY(!g.canPlay(30));
         QVERIFY(g.canPlay(7));
         QVERIFY(!g.canPlay(8));
         QCOMPARE(LevelGridModel::levelAt(LevelGridModel::column(13), LevelGridModel::row(13)), 13);

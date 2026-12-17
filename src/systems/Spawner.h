@@ -20,7 +20,7 @@ public:
         ShipType color = ShipType::Speeder;
         ShipType second = ShipType::Speeder;   // armoured: the core; shifter: the next colour
         double dy = 0;     // formations: how far above the first one
-        int group = 0;     // escorts: the generator of the same group guards them
+        int group = 0;     // escorts: the generator of the same group guards them; twins: the pair
     };
 
     Spawner(quint32 seed, const DifficultySettings &mode, unsigned mechanics = 0);

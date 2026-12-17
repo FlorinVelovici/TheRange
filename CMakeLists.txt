@@ -34,6 +34,7 @@ add_library(therange_core STATIC
     src/fx/Dust.h           src/fx/Dust.cpp
     src/fx/Particle.h       src/fx/Particle.cpp
     src/fx/Darkness.h       src/fx/Darkness.cpp
+    src/fx/Tethers.h        src/fx/Tethers.cpp
     src/fx/FloatingText.h   src/fx/FloatingText.cpp
     src/fx/Synth.h          src/fx/Synth.cpp
     src/fx/Sound.h          src/fx/Sound.cpp

@@ -44,14 +44,14 @@ void Bot::drive(Input &input, const Seen &s, double dt)
                 continue;
             if (e.id == m_targetId)
                 current = i;
-            const double score = e.at.y() - 0.3 * qAbs(e.at.x() - s.player.x());
+            const double score = e.at.y() - 0.3 * qAbs(e.at.x() - s.player.x()) + (e.urgent ? 900 : 0);
             if (score > best) {
                 best = score;
                 m_targetIndex = i;
             }
         }
         // Stick to the current target unless another is much more urgent.
-        if (current >= 0 && m_targetIndex >= 0 && current != m_targetIndex
+        if (current >= 0 && m_targetIndex >= 0 && current != m_targetIndex && !s.enemies[m_targetIndex].urgent
             && s.enemies[m_targetIndex].at.y() < s.enemies[current].at.y() + 220)
             m_targetIndex = current;
         if (m_targetIndex >= 0) {

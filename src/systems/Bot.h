@@ -23,7 +23,8 @@ public:
         // color: the character that kills (enemy) or absorbs (orb) it;
         // -1 if it can't be seen (darkness). A shielded escort can't be hurt yet.
         struct Thing { QPointF at; QPointF velocity; EnemyKind kind; double radius; quint64 id = 0; int color = -1;
-                       bool shielded = false; };
+                       bool shielded = false;
+                       bool urgent = false; };   // the other one of a linked pair is down: now or never
         std::vector<Thing> enemies;
         std::vector<Thing> orbs;
         std::optional<QPointF> boss;

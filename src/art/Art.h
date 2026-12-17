@@ -45,6 +45,8 @@ QPixmap tinted(const QString &name, const QColor &color, QSize size, int group);
 QPixmap armored(const QColor &shell, const QColor &core, int shellGroup, int coreGroup, QSize size);
 // A bubble over the sprite: shots bounce off (escorts). Cached.
 QPixmap shielded(const QPixmap &pixmap);
+// The same sprite, see-through (`opacity` 0..1): a dormant linked enemy. Cached.
+QPixmap faded(const QPixmap &pixmap, double opacity);
 // Darkness: only the shape, in grey, no colour. Cached.
 QPixmap silhouette(const QString &name, QSize size);
 

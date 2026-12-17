@@ -50,6 +50,8 @@ struct CombatEvents
     struct Popup { QPointF at; QString text; QColor color; };
     std::vector<Popup> popups;
     int shellsBroken = 0;
+    int twinsDown = 0;   // linked pairs: one fell dormant, the other one is next
+    int pairs = 0;       // linked pairs killed both in time
     struct Split { QPointF at; ShipType color; };
     std::vector<Split> splits;   // splitters killed: the Game spawns what they burst into
 };

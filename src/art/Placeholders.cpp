@@ -443,6 +443,44 @@ QPixmap chromaEnemy()
     });
 }
 
+// Gemini (world 6, the last): two masks, one pale and one dark, joined by a
+// glowing chain; each has a mouth of its own (the crossfire).
+QPixmap geminiEnemy()
+{
+    return pixelArt(96, 4, [](QPainter &p) {
+        const QColor pale(226, 222, 240), paleDk(170, 164, 196), dark(52, 40, 76), darkLit(90, 74, 122);
+        const QColor glow(255, 236, 180);
+        for (int i = 0; i < 6; ++i)                                             // the chain between them
+            oval(p, 38 + i * 4 - (i % 2), 40 + (i % 2) * 2, 6, 5, i % 2 ? glow : glow.darker(130));
+        // the pale mask (left)
+        oval(p, 4, 18, 40, 46, kInk);
+        oval(p, 6, 20, 36, 42, pale);
+        oval(p, 8, 22, 18, 20, QColor(246, 244, 252));
+        oval(p, 12, 34, 9, 7, kInk);  oval(p, 26, 34, 9, 7, kInk);              // eyes
+        px(p, 15, 36, 16, 37, QColor(230, 40, 70)); px(p, 29, 36, 30, 37, QColor(230, 40, 70));
+        oval(p, 17, 48, 14, 9, kInk);                                            // mouth
+        oval(p, 19, 50, 10, 5, QColor(255, 200, 120));
+        px(p, 8, 56, 40, 58, paleDk);
+        // the dark mask (right)
+        oval(p, 52, 18, 40, 46, kInk);
+        oval(p, 54, 20, 36, 42, dark);
+        oval(p, 70, 22, 18, 18, darkLit);
+        oval(p, 61, 34, 9, 7, QColor(250, 246, 255)); oval(p, 75, 34, 9, 7, QColor(250, 246, 255));
+        px(p, 64, 36, 65, 37, kInk); px(p, 78, 36, 79, 37, kInk);
+        oval(p, 65, 48, 14, 9, kInk);
+        oval(p, 67, 50, 10, 5, QColor(255, 200, 120));
+        px(p, 56, 56, 88, 58, dark.darker(140));
+        // horns: one up, one down, like a sign of the zodiac
+        poly(p, {{14, 22}, {8, 4}, {22, 18}}, paleDk);
+        poly(p, {{34, 22}, {40, 4}, {28, 18}}, paleDk);
+        poly(p, {{62, 22}, {56, 6}, {70, 18}}, darkLit);
+        poly(p, {{82, 22}, {88, 6}, {76, 18}}, darkLit);
+        oval(p, 42, 8, 12, 12, glow);                                           // a star above, shared
+        px(p, 47, 4, 48, 23, glow.lighter(110));
+        px(p, 38, 13, 57, 14, glow.lighter(110));
+    });
+}
+
 // ---- Mechanic enemies: greys, 32x32 at 8x, tinted at run time -------------
 // Pure greys take the enemy's colour (Art::tinted); anything else (eyes,
 // lenses) stays as drawn.
@@ -593,6 +631,23 @@ QPixmap escort()
     });
 }
 
+// One of a linked pair: a round seed with a ring on its back for the tether.
+QPixmap twin()
+{
+    return pixelArt(32, 8, [](QPainter &p) {
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(grey(200), 2));
+        p.drawEllipse(QRect(10, 1, 12, 8));                                     // the ring
+        p.setPen(Qt::NoPen);
+        oval(p, 4, 6, 24, 24, grey(140));
+        oval(p, 6, 8, 14, 12, grey(205));
+        px(p, 8, 10, 10, 11, grey(250));
+        oval(p, 9, 15, 6, 7, kEyeWhite); oval(p, 17, 15, 6, 7, kEyeWhite);
+        px(p, 11, 17, 12, 19, kPupil);  px(p, 19, 17, 20, 19, kPupil);
+        px(p, 13, 24, 18, 25, grey(80));                                         // a small smile
+    });
+}
+
 // A ghost of the Void.
 QPixmap phantom()
 {
@@ -676,7 +731,7 @@ double ridge(double x, double seed, double base, double amp)
 }
 
 // The colours (and a few shapes) of one place.
-enum class Place { Range, Frozen, Swamp, Volcano, Void };
+enum class Place { Range, Frozen, Swamp, Volcano, Void, Twins };
 
 struct Scenery
 {
@@ -726,6 +781,15 @@ const Scenery kVoid{{{4, 2, 12}, {20, 8, 40}, {48, 20, 80}},
                     {{30, 18, 52}, {54, 30, 84}},
                     {{170, 120, 255, 140}, {10, 6, 24, 170}},
                     7.7, Place::Void};
+
+// Twin Moons: a teal night, two moons joined by a bridge of light, and
+// pillars standing in pairs on a pale plain.
+const Scenery kTwins{{{6, 18, 30}, {20, 58, 74}, {70, 130, 136}},
+                     {236, 240, 250}, {190, 200, 222}, {60, 50, 90, 230},
+                     {{36, 80, 92}, {26, 60, 72}, {18, 44, 54}},
+                     {{120, 150, 150}, {160, 186, 180}},
+                     {{220, 240, 236, 150}, {60, 90, 96, 150}},
+                     9.4, Place::Twins};
 
 QPixmap smoothBackground(const Scenery &sc)
 {
@@ -806,7 +870,31 @@ QPixmap smoothBackground(const Scenery &sc)
             p.setPen(Qt::NoPen);
         }
         p.setBrush(sc.smallMoon);
-        p.drawEllipse(QPointF(right ? 640 : 1140, 420), 56, 56);
+        if (sc.place == Place::Twins) {
+            // the second moon, as big as the first and dark, and the bridge between them
+            const QPointF other(1400, 300);
+            // a faint arch of light high above them (not a straight line:
+            // that would look like the tethers of the game)
+            QPainterPath arch;
+            arch.moveTo(moon + QPointF(60, -110));
+            arch.quadTo((moon + other) / 2 + QPointF(0, -330), other + QPointF(-60, -110));
+            QLinearGradient bridge(moon, other);
+            bridge.setColorAt(0, QColor(130, 240, 255, 60));
+            bridge.setColorAt(1, QColor(240, 130, 255, 60));
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QBrush(bridge), 46, Qt::SolidLine, Qt::RoundCap));
+            p.drawPath(arch);
+            p.setPen(QPen(QColor(255, 255, 255, 50), 12, Qt::SolidLine, Qt::RoundCap));
+            p.drawPath(arch);
+            p.setPen(Qt::NoPen);
+            p.setBrush(sc.smallMoon);
+            p.drawEllipse(other, 130, 130);
+            p.setBrush(QColor(90, 76, 130, 230));
+            for (QPointF crater : {QPointF(40, -40), QPointF(-50, 40), QPointF(-10, 80), QPointF(70, 30)})
+                p.drawEllipse(other + crater, 18, 18);
+        } else {
+            p.drawEllipse(QPointF(right ? 640 : 1140, 420), 56, 56);
+        }
 
         // three mountain layers, far to near
         for (int l = 0; l < 3; ++l) {
@@ -917,6 +1005,18 @@ QPixmap smoothBackground(const Scenery &sc)
                 p.drawEllipse(QPointF(rnd() * 1920, 770 + rnd() * 290), 4 + rnd() * 6, 4 + rnd() * 6);
             }
         }
+        if (sc.place == Place::Twins) {
+            // pillars in pairs, joined at the top
+            for (int i = 0; i < 5; ++i) {
+                const double x = 160 + i * 400 + rnd() * 60, h = 90 + rnd() * 60, y = 790 + rnd() * 30;
+                for (int side : {0, 1}) {
+                    p.setBrush(side ? QColor(40, 70, 80) : QColor(200, 222, 220));
+                    p.drawRect(QRectF(x + side * 70, y - h, 22, h));
+                }
+                p.setBrush(QColor(255, 236, 180, 200));
+                p.drawRect(QRectF(x, y - h - 8, 92, 8));
+            }
+        }
         if (sc.place == Place::Void) {
             // crystals growing out of the rock
             for (int i = 0; i < 10; ++i) {
@@ -980,10 +1080,10 @@ QStringList names()
     return QStringList{"speeder", "bomber", "destroyer", "speeder@0", "speeder@1", "speeder@2", "speeder@3",
             "bomber@0", "bomber@1", "bomber@2", "bomber@3", "destroyer@0", "destroyer@1", "destroyer@2", "destroyer@3",
             "small", "medium", "big", "nemesis",
-            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "background3", "background4", "background5", "warden", "hive", "prism", "chroma",
+            "speederbullet", "bomberbullet", "destroyerbullet", "nemesisbullet", "bossorb", "orb_speeder", "orb_bomber", "orb_destroyer", "background", "background2", "background3", "background4", "background5", "background6", "warden", "hive", "prism", "chroma", "gemini",
             "power_shield", "power_rapid", "power_heal", "power_nuke",
             "swarmer", "shifter", "shooter", "armor", "armor_core", "splitter", "spawnling", "generator", "escort",
-            "phantom", "meteor_speeder", "meteor_bomber", "meteor_destroyer"}
+            "phantom", "twin", "meteor_speeder", "meteor_bomber", "meteor_destroyer"}
            + iconNames();
 }
 
@@ -1020,10 +1120,12 @@ QPixmap draw(const QString &name)
     if (name == "background3")     return background(kSwamp);
     if (name == "background4")     return background(kVolcano);
     if (name == "background5")     return background(kVoid);
+    if (name == "background6")     return background(kTwins);
     if (name == "warden")          return wardenEnemy();
     if (name == "hive")            return hiveEnemy();
     if (name == "prism")           return prismEnemy();
     if (name == "chroma")          return chromaEnemy();
+    if (name == "gemini")          return geminiEnemy();
     if (name == "power_shield")    return Icons::powerUp(0);   // the gems share the icons' symbols
     if (name == "power_rapid")     return Icons::powerUp(1);
     if (name == "power_heal")      return Icons::powerUp(2);
@@ -1048,6 +1150,7 @@ QPixmap draw(const QString &name)
     if (name == "generator")       return generator();
     if (name == "escort")          return escort();
     if (name == "phantom")         return phantom();
+    if (name == "twin")            return twin();
     if (name == "meteor_speeder")  return meteor(kSpeeder);
     if (name == "meteor_bomber")   return meteor(kBomber);
     if (name == "meteor_destroyer") return meteor(kDestroyer);

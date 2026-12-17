@@ -11,7 +11,7 @@ enum class EnemyKind { Small, Medium, Big, Boss };
 // What an enemy does besides moving (see core/Level.h for the mechanics).
 // Plain enemies wear the colour of their kind; the others wear any colour,
 // on a neutral sprite tinted with it.
-enum class Trait { Plain, Swarmer, Shifter, Shooter, Armored, Splitter, Spawnling, Generator, Escort, Phantom };
+enum class Trait { Plain, Swarmer, Shifter, Shooter, Armored, Splitter, Spawnling, Generator, Escort, Phantom, Twin };
 
 inline ShipType nextColor(ShipType c) { return ShipType((int(c) + 1) % 3); }
 

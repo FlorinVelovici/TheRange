@@ -1,12 +1,13 @@
 #include "systems/Progress.h"
 #include <QSettings>
+#include "core/Level.h"
 
 namespace {
 constexpr int kComboArtist = 24;     // best combo
 constexpr int kChainReaction = 4;    // chains in a row
 constexpr int kStarCollector = 30;
 constexpr double kSurvivor = 60.0;   // seconds in endless
-constexpr int kAllStars = 75;        // 25 levels x 3
+constexpr int kAllStars = kLevelCount * 3;
 
 QString achievementKey(Achievement a) { return QString("achievements/") + achievementInfo(a).key; }
 QString perkKey(Perk p) { return QString("perks/") + perkInfo(p).key; }
@@ -25,13 +26,14 @@ AchievementInfo achievementInfo(Achievement a)
     case Achievement::Warden:        return {"warden", "Thaw", "beat the Warden"};
     case Achievement::Hive:          return {"hive", "Pest control", "beat the Hive"};
     case Achievement::Prism:         return {"prism", "Shattered", "beat Prism"};
-    case Achievement::Chroma:        return {"chroma", "Every colour", "beat Chroma, the last boss"};
+    case Achievement::Chroma:        return {"chroma", "Every colour", "beat Chroma"};
     case Achievement::FlawlessBoss:  return {"flawlessBoss", "Flawless", "beat a boss without losing a life"};
     case Achievement::StarCollector: return {"starCollector", "Star collector", "30 stars"};
     case Achievement::WorldPerfect:  return {"worldPerfect", "Perfect world", "3 stars on every level of a world"};
-    case Achievement::AllStars:      return {"allStars", "Constellation", "all 75 stars"};
+    case Achievement::AllStars:      return {"allStars", "Constellation", "all 90 stars"};
     case Achievement::Survivor:      return {"survivor", "Survivor", "last a minute in endless"};
     case Achievement::DailyRun:      return {"dailyRun", "Daily player", "clear a level in the daily challenge"};
+    case Achievement::Gemini:        return {"gemini", "Untangled", "beat Gemini, the last boss"};
     }
     return {"", "", ""};
 }
@@ -58,8 +60,8 @@ std::vector<Achievement> earnedBy(const LevelOutcome &o)
     add(o.daily, Achievement::DailyRun);
     if (o.boss) {
         const Achievement bosses[] = {Achievement::Nemesis, Achievement::Warden, Achievement::Hive,
-                                      Achievement::Prism, Achievement::Chroma};
-        add(o.bossVariant >= 1 && o.bossVariant <= 5, bosses[qBound(1, o.bossVariant, 5) - 1]);
+                                      Achievement::Prism, Achievement::Chroma, Achievement::Gemini};
+        add(o.bossVariant >= 1 && o.bossVariant <= 6, bosses[qBound(1, o.bossVariant, 6) - 1]);
         add(o.stars == 3, Achievement::FlawlessBoss);
     }
     return out;

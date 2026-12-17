@@ -206,7 +206,7 @@ Culorile codifică regula de joc: **Speeder = cyan**, **Bomber = magenta**, **De
 
 ## Niveluri, mecanici și bossi
 
-Jocul are 25 de niveluri în 5 lumi. Tabelul lor stă în `core/Level.cpp` (`levelInfo(n)`): pentru fiecare nivel, lumea, numele, fundalul, mecanicile (un `unsigned` cu flag-uri `Mechanic`), mecanica pe care o introduce, ținta de kill-uri și multiplicatorii de viteză și ritm. Nivelurile 1-4 dintr-o lume se termină la ținta de kill-uri (`BossFight` primește `bossAfterKills = INT_MAX`, iar `Game::clearLevel()` încheie runda cu victorie); nivelul 5 e bossul lumii (`bossVariant` 1-5). Dificultatea crește încet cu numărul nivelului (`speedAt`, `paceAt`), peste modul Easy/Normal/Hard; restul se reglează pe nivel, cu botul.
+Jocul are 30 de niveluri în 6 lumi. Tabelul lor stă în `core/Level.cpp` (`levelInfo(n)`): pentru fiecare nivel, lumea, numele, fundalul, mecanicile (un `unsigned` cu flag-uri `Mechanic`), mecanica pe care o introduce, ținta de kill-uri și multiplicatorii de viteză și ritm. Nivelurile 1-4 dintr-o lume se termină la ținta de kill-uri (`BossFight` primește `bossAfterKills = INT_MAX`, iar `Game::clearLevel()` încheie runda cu victorie); nivelul 5 e bossul lumii (`bossVariant` 1-6). Dificultatea crește încet cu numărul nivelului (`speedAt`, `paceAt`), peste modul Easy/Normal/Hard; restul se reglează pe nivel, cu botul.
 
 Progresul e în `systems/Records` (`LevelProgress`, în QSettings: `levels/unlocked`, `levels/<n>/best`, `levels/<n>/stars`). Stelele vin din `starsFor(health, max)`: 1 = terminat, 2 = cel puțin jumătate din viață, 3 = fără nicio viață pierdută. Grila de alegere e `ui/LevelSelect`: `LevelGridModel` e logică pură (selecție, mutare cu limite, ce se poate juca), `LevelSelectView` doar desenează.
 
@@ -224,10 +224,11 @@ Progresul e în `systems/Records` (`LevelProgress`, în QSettings: `levels/unloc
 | Overheat | `Hazards` (`Heat`) | fiecare armă se încinge când trage și se blochează la plin; se răcește când tragi cu alt personaj |
 | Meteors | `Hazards` (`MeteorRain`) | cad pe locuri marcate, colorați; uneori doi de culori diferite |
 | Darkness | `Hazards` (`inLight`) | culorile se văd doar lângă lumina jucătorului sau aproape de sol |
+| Linked pairs | `Spawner`, `Combat`, `Enemy::fallDormant`, `fx/Tethers` | doi de culori diferite pe un fir; primul ucis doar „adoarme” (gloanțele trec prin el), iar dacă îl omori pe celălalt în `kTwinWindow` (1,6 s) mor amândoi, cu bonus; altfel primul se trezește |
 
 Toate sunt logică pură, testate în `tests/test_mechanics.cpp`. Spawner-ul nu consumă numere aleatoare în plus pe nivelurile fără mecanici, deci provocarea zilnică și seed-urile vechi dau aceleași valuri.
 
-**Bossii.** O singură clasă, `Boss`, cu cinci variante. Tiparele de gloanțe sunt geometrie pură în `systems/BossPatterns` (pereche țintită, evantai, inel cu gol, pas de spirală, zid în trei secțiuni colorate, rază care mătură, oglindire), testate în `tests/test_boss.cpp`. Culoarea orb-ului i dintr-un atac e `colorAt(volley + i)`, așa că rândul de culori arătat sub boss în timpul pregătirii (`upcomingColors`) e exact ce vine; la zid, culorile sunt secțiunile, de la stânga la dreapta. Spiralele și razele ies în timp („stream”): bossul încetinește, dar nu se oprește, ca să nu fie o țintă ușoară.
+**Bossii.** O singură clasă, `Boss`, cu șase variante. Tiparele de gloanțe sunt geometrie pură în `systems/BossPatterns` (pereche țintită, evantai, inel cu gol, pas de spirală, zid în trei secțiuni colorate, rază care mătură, oglindire), testate în `tests/test_boss.cpp`. Culoarea orb-ului i dintr-un atac e `colorAt(volley + i)`, așa că rândul de culori arătat sub boss în timpul pregătirii (`upcomingColors`) e exact ce vine; la zid, culorile sunt secțiunile, de la stânga la dreapta. Spiralele și razele ies în timp („stream”): bossul încetinește, dar nu se oprește, ca să nu fie o țintă ușoară.
 
 | Boss | Lumea | Faza 1 | Faza 2 | Faza 3 | Minioni |
 |---|---|---|---|---|---|
@@ -236,6 +237,7 @@ Toate sunt logică pură, testate în `tests/test_mechanics.cpp`. Spawner-ul nu 
 | The Hive | 3 | spirală, un braț pe culoare | spirală cu patru brațe | spirală dublă, în sensuri opuse | roiuri, apoi splitteri |
 | Prism | 4 | ziduri în trei culori | ziduri și o rază | raze și ziduri, mai des | perechi, apoi blindați |
 | Chroma | 5 | spirale oglindite din doi gemeni | inele, ziduri, gemeni | totul, mai repede | shifteri, apoi roiuri |
+| Gemini | 6 | foc încrucișat: gura stângă, apoi cea dreaptă, în altă culoare | câte două orb-uri pe gură, inele | evantaie din ambele guri, spirale, ziduri | perechi legate |
 
 Bossii noi iau mai multe nuke-uri (`Balance::bossExtraNukes`): Hive +1, Chroma +4. Sprite-urile lor (`hive`, `prism`, `chroma`) și fundalurile lumilor 3-5 (mlaștină, vulcan, Vid) sunt desenate în cod, prin același `Scenery` ca primele două.
 

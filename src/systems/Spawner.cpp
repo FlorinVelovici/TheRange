@@ -53,6 +53,15 @@ double Spawner::special(unsigned mechanic, std::vector<Spawn> &out)
         out.push_back({EnemyKind::Small, x + kEscortSpacing, r, Trait::Escort, nextColor(nextColor(color)), color, 30, group});
         return 2.6;
     }
+    case MechLinked: {
+        // Two of different colours on one tether, side by side.
+        const int group = ++m_groups;
+        const double half = Balance::kTwinSpacing / 2 + Balance::kTwinSway + kSpawnMargin;
+        const double x = half + m_rng.generateDouble() * (kSceneWidth - 2 * half);
+        out.push_back({EnemyKind::Small, x - kTwinSpacing / 2, r, Trait::Twin, color, other, 0, group});
+        out.push_back({EnemyKind::Small, x + kTwinSpacing / 2, r, Trait::Twin, other, color, 0, group});
+        return 2.0;
+    }
     case MechShifter:
     case MechShooter:
     case MechArmor:

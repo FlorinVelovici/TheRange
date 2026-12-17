@@ -121,7 +121,7 @@ def test_inventory_screens(phone, site_url):
     from conftest import MENU
     phone.open(site_url)
     phone.tap_option("Achievements")
-    s = phone.wait(lambda s: len(s["options"]) == 17, "the 17 achievements")
+    s = phone.wait(lambda s: len(s["options"]) == 18, "the 18 achievements")
     phone.tap(s["options"][8]["at"])
     phone.shot("achievements")
     phone.page.keyboard.press("Escape")

@@ -359,6 +359,7 @@ QPixmap achievement(Achievement a)
         case Achievement::AllStars:      return medal({18, 18, 54}, [](QPainter &p) { constellation(p); });
         case Achievement::Survivor:      return medal({28, 100, 104}, [](QPainter &p) { hourglass(p); });
         case Achievement::DailyRun:      return medal({40, 88, 170}, [](QPainter &p) { calendar(p); });
+        case Achievement::Gemini:        return withSprite(medal({24, 60, 70}, [](QPainter &) {}), "gemini");
         }
         return medal(night, [](QPainter &) {});
     });

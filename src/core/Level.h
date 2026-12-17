@@ -18,8 +18,9 @@ enum Mechanic : unsigned
     MechHeat     = 1u << 7,   // each character's gun overheats
     MechMeteor   = 1u << 8,   // coloured rocks fall on marked spots
     MechDark     = 1u << 9,   // colours show only near your light
+    MechLinked   = 1u << 10,  // pairs on a tether: kill both, one right after the other
 };
-constexpr int kMechanicCount = 10;
+constexpr int kMechanicCount = 11;
 
 struct MechanicInfo
 {
@@ -29,7 +30,8 @@ struct MechanicInfo
 };
 MechanicInfo mechanicInfo(Mechanic m);
 // The enemy mechanics (not the hazards): the Spawner picks among these.
-constexpr unsigned kEnemyMechanics = MechSwarm | MechShifter | MechShooter | MechArmor | MechSplitter | MechEscort;
+constexpr unsigned kEnemyMechanics = MechSwarm | MechShifter | MechShooter | MechArmor | MechSplitter | MechEscort
+                                     | MechLinked;
 
 struct LevelInfo
 {
@@ -39,7 +41,7 @@ struct LevelInfo
     const char *background;   // art name
     const char *bossName;     // "" on wave levels
     const char *bossSprite;   // art name
-    int bossVariant;          // 0: no boss; 1 Nemesis, 2 Warden, 3 Hive, 4 Prism, 5 Chroma
+    int bossVariant;          // 0: no boss; 1 Nemesis, 2 Warden, 3 Hive, 4 Prism, 5 Chroma, 6 Gemini
     unsigned mechanics;       // Mechanic flags
     unsigned introduces;      // the one taught here (a tip at the start)
     int killTarget;           // wave levels: kills that clear it
@@ -52,7 +54,7 @@ struct LevelInfo
     int indexInWorld() const { return (number - 1) % 5 + 1; }
 };
 
-constexpr int kWorldCount = 5;
+constexpr int kWorldCount = 6;
 constexpr int kLevelsPerWorld = 5;
 constexpr int kLevelCount = kWorldCount * kLevelsPerWorld;
 

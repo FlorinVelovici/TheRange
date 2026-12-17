@@ -12,8 +12,9 @@ enum class Achievement {
     FirstClear, Untouchable, Sharpshooter, ComboArtist, ChainReaction, HardBoiled,
     Nemesis, Warden, Hive, Prism, Chroma, FlawlessBoss,
     StarCollector, WorldPerfect, AllStars, Survivor, DailyRun,
+    Gemini,   // added with world 6: after the others, so the order of the old ones stays
 };
-constexpr int kAchievementCount = int(Achievement::DailyRun) + 1;
+constexpr int kAchievementCount = int(Achievement::Gemini) + 1;
 
 struct AchievementInfo
 {
@@ -30,7 +31,7 @@ struct LevelOutcome
     int level = 1;
     bool cleared = false;
     bool boss = false;
-    int bossVariant = 0;         // 1..5 when a boss level
+    int bossVariant = 0;         // 1..6 when a boss level
     Difficulty mode = Difficulty::Normal;
     int stars = 0;               // 0..3, for a cleared level
     int ricochets = 0;           // in this level

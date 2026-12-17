@@ -52,9 +52,9 @@ The original 2019 version is kept at the tag [`original-2019`](../../tree/origin
 
 ## Levels
 
-There are **25 levels in 5 worlds**. Levels 1-4 of a world end when you reach a kill target; each one teaches one new idea, or mixes ones you already know. Level 5 of every world is its boss. **Play** starts the highest level you have opened; **Levels** opens a 5x5 grid (arrows or mouse, Enter to play). Clearing a level opens the next and gives up to three stars: one for clearing it, two with half your health or more left, three without losing a life. The end screen offers the next level; score and upgrades carry over and health is restored. Later levels are a little faster and denser, on top of the Easy / Normal / Hard mode.
+There are **30 levels in 6 worlds**. Levels 1-4 of a world end when you reach a kill target; each one teaches one new idea, or mixes ones you already know. Level 5 of every world is its boss. **Play** starts the highest level you have opened; **Levels** opens a grid of 6 rows of 5 (arrows or mouse, Enter to play). Clearing a level opens the next and gives up to three stars: one for clearing it, two with half your health or more left, three without losing a life. The end screen offers the next level; score and upgrades carry over and health is restored. Later levels are a little faster and denser, on top of the Easy / Normal / Hard mode.
 
-Stars also open **Workshop** perks for good: a spare heart at 10 stars, a half-charged second nuke in boss fights at 20, a 6-second shield at the start of each level at 35, and a longer combo at 50. Each can be turned off; none is used in the daily challenge. **Achievements** (17) reward clearing a level without losing a life or without a single ricochet, long combos and chains, each boss, Hard mode, stars, endless and the daily challenge; they are checked at the end of each level. Achievements, the Workshop and the upgrade you choose during a run are shown like an inventory: a grid of pixel-art icons (a gold medal for each achievement, a cyan badge for each perk, a card for each upgrade), grey with a padlock until earned, with the details of the selected one below.
+Stars also open **Workshop** perks for good: a spare heart at 10 stars, a half-charged second nuke in boss fights at 20, a 6-second shield at the start of each level at 35, and a longer combo at 50. Each can be turned off; none is used in the daily challenge. **Achievements** (18) reward clearing a level without losing a life or without a single ricochet, long combos and chains, each boss, Hard mode, stars, endless and the daily challenge; they are checked at the end of each level. Achievements, the Workshop and the upgrade you choose during a run are shown like an inventory: a grid of pixel-art icons (a gold medal for each achievement, a cyan badge for each perk, a card for each upgrade), grey with a padlock until earned, with the details of the selected one below.
 
 The **music** is adaptive: every world has its own theme, and a layer of drums and bass under it comes in as the screen fills with enemies, as your health runs low and in boss fights, then fades out when things calm down.
 
@@ -65,6 +65,7 @@ The **music** is adaptive: every world has its own theme, and a layer of drums a
 | 3 Toxic Swamp | 11 Spawning Pools, 12 Hive Guard, 13 Brood, 14 Infestation | splitters, escorts | 15 **The Hive**: spirals with one arm per colour |
 | 4 Volcano | 16 Overheat, 17 Ashfall, 18 Magma Shells, 19 Eruption | overheating, meteors | 20 **Prism**: walls in three colours, sweeping beams |
 | 5 The Void | 21 Lights Out, 22 Phantoms, 23 Event Horizon, 24 Last Stand | darkness | 25 **Chroma**: mirrored spirals, then everything |
+| 6 Twin Moons | 26 Bound, 27 Crossed Wires, 28 Mirror Dance, 29 Tangled | linked pairs | 30 **Gemini**: crossfire from two mouths, two colours |
 
 Every mechanic is about the colour switch. The first time a level brings one, a tip says what to do.
 
@@ -78,12 +79,14 @@ Every mechanic is about the colour switch. The first time a level brings one, a 
 - **Overheat**: each character's gun heats up while firing and locks when full. Rotate characters.
 - **Meteors**: fall on marked spots in a colour. Dodge, or be that colour and soak them.
 - **Darkness**: colours show only near your light or close to the ground.
+- **Linked pairs**: two of different colours on a tether. Kill one and it only falls dormant: kill the other one within 1.6 s and both die, with a bonus; too slow and the first one wakes up again.
 
 The bosses follow the same rule as Nemesis: only the nuke hurts them, the nuke is charged by killing their minions with the right character, and orbs of your colour are absorbed. Each has three phases, and every attack shows its colours under the boss before it comes.
 
 - **The Hive** spins out spirals with one arm per colour (a fourth arm from phase 2, two spirals turning both ways in phase 3) and summons swarms and splitters.
 - **Prism** drops walls of orbs in three coloured sections, with a gap where two meet: stand under your colour, or switch. From phase 2 it sweeps a beam of one colour across the screen, which you can't dodge, only absorb. It summons armoured minions.
 - **Chroma** fires mirrored spirals from two twins, then rings, walls and beams, faster in each phase. It summons shifters, and swarms in phase 3.
+- **Gemini** has two mouths: the left one fires first, the right one a moment later in another colour, so you switch from one to the other as they arrive. From phase 2 each mouth fires two orbs, and rings come in between; in phase 3 each fires a fan, with spirals and walls. It summons linked pairs.
 
 After beating a boss you can keep going in **endless** mode: health restored, and waves that keep getting faster until you fall.
 
@@ -171,7 +174,7 @@ Other options:
 | `--tutorial` | start with the tutorial |
 | `--no-vsync` | the old 16 ms timer instead of following the screen |
 | `--touch` | show the touch controls on a desktop |
-| `--level 13` | start on that level, 1-25 (testing) |
+| `--level 13` | start on that level, 1-30 (testing) |
 | `--record <dir> --record-seconds <s>` | save frames at 20 FPS (for the animation above) |
 | `--dump-art <dir>` / `--dump-sounds <dir>` | write the art / sound effects and music to files |
 | `--shot <file> --shot-at <s>` | save a screenshot after some seconds and exit |
@@ -185,6 +188,7 @@ Other options:
 | 3 Toxic Swamp | 70% / 40% | 70% / 45% | 60% / 35% | 62% / 17% | Hive 60% / 40% |
 | 4 Volcano | 77% / 20% | 50% / 10% | 40% / 22% | 47% / 20% | Prism 37% / 10% |
 | 5 The Void | 37% / 20% | 25% / 17% | 30% / 17% | 27% / 7% | Chroma 25% / 10% |
+| 6 Twin Moons | 62% / 22% | 47% / 15% | 25% / 5% | 32% / 5% | Gemini 22% / 32% |
 
 On Easy the bot clears 90-100% of every level. Results move by about ±8% between changes.
 0%).
@@ -202,6 +206,7 @@ On Easy the bot clears 90-100% of every level. Results move by about ±8% betwee
 8. ~~Pixel art for everything, walk frames, tutorial, wrong-character help, music, endless mode~~
 9. ~~Power-ups, settings (volume, remapping), a second level and boss, polish~~
 10. ~~25 levels in 5 worlds, level select with stars, ten mechanics, three new bosses (the Hive, Prism, Chroma)~~
+11. ~~A sixth world, Twin Moons: linked pairs and a sixth boss, Gemini~~
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) (Romanian) for the design.
 

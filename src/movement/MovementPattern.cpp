@@ -145,6 +145,8 @@ std::unique_ptr<MovementPattern> makePattern(EnemyKind kind, double r, double sp
         case Trait::Generator:
         case Trait::Escort:
             return std::make_unique<StraightDown>(kGuardDown * speed);
+        case Trait::Twin:   // both of a pair get the same phase: they sway side by side
+            return std::make_unique<Sway>(kTwinDown * speed, kTwinSway, kTwinHz * speed, minX, maxX, r * 2 * M_PI);
         case Trait::Phantom:
             return std::make_unique<Sway>(kPhantomDown * speed * (0.85 + 0.3 * r), kPhantomSway * r, 0.4 * speed,
                                           minX, maxX, r * 2 * M_PI);

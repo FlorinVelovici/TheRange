@@ -33,6 +33,9 @@ std::vector<Shot> wall(double y, double speed, int volley, double spacing, doubl
 int wallSection(double x, double gap);
 // Prism and Chroma: one orb of a sweeping beam.
 Shot beamStep(QPointF from, double angle, double speed, ShipType color);
+// Gemini: from one mouth at `target`, all in one colour: 1 orb, 2 (the
+// second turned by spreadDeg) or 3 (a fan).
+std::vector<Shot> crossfire(QPointF from, QPointF target, double speed, ShipType color, int count, double spreadDeg);
 // Chroma: the same shots mirrored around the vertical line x = axis.
 std::vector<Shot> mirrored(const std::vector<Shot> &shots, double axis);
 

@@ -72,14 +72,25 @@ Enemy::Hit Enemy::damage(int amount)
     return hit;
 }
 
+void Enemy::fallDormant(double seconds)
+{
+    m_dormant = m_dormantFor = seconds;
+    m_flash = 0;
+}
+
+double Enemy::dormant01() const
+{
+    return m_dormantFor > 0 ? qBound(0.0, m_dormant / m_dormantFor, 1.0) : 0.0;
+}
+
 void Enemy::refreshSprite()
 {
     // The look depends on the state: colour, shell, shield, hidden, blinking.
     const bool white = m_flash > Balance::kHitFlashTime / 2;
     const bool blink = shiftWarning() && qFloor(m_shiftIn * 8) % 2 == 0;
     const ShipType shown = blink ? m_second : m_color;
-    const QString key = QString("%1%2%3%4%5%6%7").arg(int(shown)).arg(m_shell > 0).arg(m_shielded).arg(m_hidden)
-                            .arg(white).arg(int(m_guardColor)).arg(Art::cacheTag());
+    const QString key = QString("%1%2%3%4%5%6%7%8").arg(int(shown)).arg(m_shell > 0).arg(m_shielded).arg(m_hidden)
+                            .arg(white).arg(int(m_guardColor)).arg(Art::cacheTag()).arg(isDormant());
     if (key == m_spriteKey)
         return;
     m_spriteKey = key;
@@ -97,6 +108,8 @@ void Enemy::refreshSprite()
         pm = Art::tinted(m_art, shipColor(shown), size, int(shown));
     if (m_shielded && !m_hidden)
         pm = Art::shielded(pm);
+    if (isDormant())
+        pm = Art::faded(pm, 0.3);
     setSprite(white ? Art::whiteOf(pm) : pm, m_size);
 }
 
@@ -104,6 +117,15 @@ void Enemy::update(double dt, const Frame &frame)
 {
     m_age += dt;
     m_windupStarted = false;
+    m_woke = false;
+    if (m_dormant > 0) {   // a linked pair: wakes up when the window closes
+        m_dormant -= dt;
+        if (m_dormant <= 0) {
+            m_dormant = 0;
+            m_woke = true;
+            m_flash = Balance::kHitFlashTime;
+        }
+    }
     const QPointF before = m_center;
     if (m_movement)
         m_movement->step(dt, m_center, frame.playerCenter);

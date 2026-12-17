@@ -39,6 +39,19 @@ std::vector<Shot> fan(QPointF from, QPointF dir, double speed, int volley, doubl
     return out;
 }
 
+std::vector<Shot> crossfire(QPointF from, QPointF target, double speed, ShipType color, int count, double spreadDeg)
+{
+    const QPointF d = target - from;
+    const double base = qFuzzyIsNull(d.x()) && qFuzzyIsNull(d.y()) ? M_PI / 2 : angleOf(d);
+    static const double kTwo[] = {0, 1}, kThree[] = {-1, 0, 1};
+    const double *steps = count >= 3 ? kThree : kTwo;
+    const int n = qBound(1, count, 3);
+    std::vector<Shot> out;
+    for (int i = 0; i < n; ++i)
+        out.push_back({from, unit(base + qDegreesToRadians(spreadDeg * steps[i])) * speed, color});
+    return out;
+}
+
 std::vector<Shot> ring(QPointF from, double aim, double speed, int count, double gapDeg, int volley)
 {
     std::vector<Shot> out;

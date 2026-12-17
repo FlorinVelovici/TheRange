@@ -12,6 +12,7 @@ constexpr const char *kWardenTip = "Rings of orbs with a gap aimed at you - slip
 constexpr const char *kHiveTip = "Spirals with one arm per colour, and a brood that splits";
 constexpr const char *kPrismTip = "Walls in three colours - stand under your own colour, or switch to it";
 constexpr const char *kChromaTip = "Everything you have learned, mirrored and faster";
+constexpr const char *kGeminiTip = "Two mouths, two colours, one right after the other - switch between them";
 
 #define WAVE(n, w, name, bg, mech, intro, kills, pace) \
     LevelInfo{n, w, name, bg, "", "", 0, mech, intro, kills, speedAt(n), paceAt(n) * pace, 1.0, ""}
@@ -49,6 +50,12 @@ const LevelInfo kLevels[kLevelCount] = {
     WAVE(23, 5, "Event Horizon", "background5", MechWind | MechMeteor | MechEscort, MechNone, 40, 0.74),
     WAVE(24, 5, "Last Stand", "background5", MechDark | MechArmor | MechSplitter | MechShooter | MechHeat, MechNone, 42, 0.95),
     BOSS(25, 5, "Chroma", "background5", "CHROMA", "chroma", 5, MechShifter, 0.75, kChromaTip),
+    // World 6: Twin Moons. Everything comes in pairs.
+    WAVE(26, 6, "Bound", "background6", MechLinked, MechLinked, 38, 0.80),
+    WAVE(27, 6, "Crossed Wires", "background6", MechLinked | MechSwarm, MechNone, 40, 0.87),
+    WAVE(28, 6, "Mirror Dance", "background6", MechLinked | MechShifter | MechShooter, MechNone, 40, 0.90),
+    WAVE(29, 6, "Tangled", "background6", MechLinked | MechArmor | MechEscort | MechWind, MechNone, 42, 0.82),
+    BOSS(30, 6, "Gemini", "background6", "GEMINI", "gemini", 6, MechLinked, 0.68, kGeminiTip),
 };
 
 #undef WAVE
@@ -63,7 +70,8 @@ const LevelInfo &levelInfo(int level)
 
 const char *worldName(int world)
 {
-    static const char *const kNames[kWorldCount] = {"The Range", "Frozen Wastes", "Toxic Swamp", "Volcano", "The Void"};
+    static const char *const kNames[kWorldCount] = {"The Range", "Frozen Wastes", "Toxic Swamp", "Volcano", "The Void",
+                                                       "Twin Moons"};
     return kNames[qBound(1, world, kWorldCount) - 1];
 }
 
@@ -102,6 +110,8 @@ MechanicInfo mechanicInfo(Mechanic m)
                                "rocks fall on the glowing marks: your colour is absorbed, the others hurt"};
     case MechDark:     return {"Darkness", "DARKNESS",
                                "colours show only inside your light: read them late, switch fast"};
+    case MechLinked:   return {"Linked pairs", "LINKED PAIRS",
+                               "kill one, then the other in time - or the first one wakes up"};
     case MechNone:     break;
     }
     return {"", "", ""};

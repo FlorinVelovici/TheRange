@@ -585,7 +585,7 @@ private slots:
 
     void laterLevelsAreHarder()
     {
-        QCOMPARE(kLevelCount, 25);
+        QCOMPARE(kLevelCount, 30);
         for (int i = 2; i <= kLevelCount; ++i)
             QVERIFY(levelInfo(i).enemySpeed > levelInfo(i - 1).enemySpeed);
         // Spawn rates are tuned per level (mechanics differ), but the ramp
@@ -597,8 +597,10 @@ private slots:
             return sum / 5;
         };
         QVERIFY(pace(5) < pace(1));
+        QVERIFY(pace(6) < pace(1));
         QVERIFY(levelInfo(25).spawnInterval < levelInfo(5).spawnInterval);
         QCOMPARE(levelInfo(10).bossVariant, 2);   // the Warden still guards the Frozen Wastes
+        QCOMPARE(levelInfo(30).bossVariant, 6);   // and Gemini the Twin Moons, at the end
     }
 
     void musicLoopsAreWholeBarsAndAudible()
@@ -622,6 +624,7 @@ private slots:
         QVERIFY(Synth::music(Music::None).empty());
         QCOMPARE(Synth::musicForWorld(1), Music::Main);
         QCOMPARE(Synth::musicForWorld(5), Music::Void);
+        QCOMPARE(Synth::musicForWorld(6), Music::Twins);
         QVERIFY(Synth::musicForWorld(2) != Synth::musicForWorld(3));
     }
 };

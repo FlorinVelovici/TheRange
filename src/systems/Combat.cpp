@@ -52,19 +52,69 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
     Boss *boss = bosses.empty() ? nullptr : bosses.front();
     const int healthBefore = player.health();
 
+    // A kill: sparks, score (with the combo) and the colour chain.
+    auto killed = [&](Enemy *e, ShipType killedColor) {
+        const QColor c = shipColor(killedColor);
+        const double big = e->kind() == EnemyKind::Big ? 1.5 : e->kind() == EnemyKind::Medium ? 1.2 : 1.0;
+        burst(world, e->center(), c, int(22 * big), 520 * big, 22);
+        ring(world, e->center(), c, 60 * big, 4.0, 0.3);
+        score.combo.kill();
+        if (e->trait() == Trait::Splitter)
+            ev.splits.push_back({e->center(), e->splitColor()});
+        const int pts = qRound(e->score() * m_mode.scoreMultiplier * score.combo.multiplier());
+        score.points += pts;
+        ++score.kills;
+        ++ev.kills;
+        ev.bigKills += e->kind() == EnemyKind::Big;
+        const int m = score.combo.multiplier();
+        ev.popups.push_back({e->center(), m > 1 ? QString("+%1 x%2").arg(pts).arg(m) : QString("+%1").arg(pts),
+                             c.lighter(130)});
+        if (const int bonus = score.chain.kill(killedColor)) {
+            const int chainPts = qRound(bonus * m_mode.scoreMultiplier * m_chainFactor);
+            score.points += chainPts;
+            ++ev.chains;
+            ev.popups.push_back({e->center() + QPointF(0, -70),
+                                 QString("CHAIN %1  +%2").arg(score.chain.level()).arg(chainPts),
+                                 QColor(255, 230, 120)});
+            ring(world, e->center(), QColor(255, 230, 120), 110, 3.2, 0.4);
+        }
+    };
+    auto partnerOf = [&](const Enemy *e) -> Enemy * {
+        if (e->partner() == 0)
+            return nullptr;
+        for (Enemy *o : enemies)
+            if (o->serial() == e->partner() && !o->isDead())
+                return o;
+        return nullptr;
+    };
+
     // Projectiles vs enemies.
     for (Projectile *p : world.all<Projectile>()) {
         if (p->isInert())
             continue;
         for (Enemy *e : enemies) {
-            if (e->isDead() || e == p->lastHit() || !p->hitbox().intersects(e->hitbox()))
-                continue;
+            if (e->isDead() || e->isDormant() || e == p->lastHit() || !p->hitbox().intersects(e->hitbox()))
+                continue;   // shots pass through a dormant twin
             if (e->canBeHurtBy(p->from())) {
                 if (p->pierce() > 0)
                     p->pierced(e);
                 else
                     p->kill();
                 const ShipType killedColor = e->color();
+                // A linked pair: the first one only falls dormant; the other
+                // one, killed in time, takes both down.
+                Enemy *partner = partnerOf(e);
+                if (partner && !partner->isDormant() && e->hp() <= 1) {
+                    e->fallDormant(Balance::kTwinWindow);
+                    burst(world, e->center(), shipColor(killedColor), 14, 380, 16);
+                    ring(world, partner->center(), shipColor(partner->color()), 90, 2.4, 0.35);
+                    ev.popups.push_back({partner->center() + QPointF(0, -70),
+                                         QString("NOW %1!").arg(QString(shipName(partner->color())).toUpper()),
+                                         shipColor(partner->color()).lighter(130)});
+                    ++ev.twinsDown;
+                    ++ev.hits;
+                    break;
+                }
                 const Enemy::Hit hit = e->damage(1);
                 if (hit.shellBroken) {   // the core shows: another colour now
                     ring(world, e->center(), shipColor(killedColor), 120, 2.6, 0.35);
@@ -74,31 +124,16 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
                     ++ev.shellsBroken;
                 }
                 if (e->isDead()) {
-                    const QColor c = shipColor(killedColor);
-                    const double big = e->kind() == EnemyKind::Big ? 1.5 : e->kind() == EnemyKind::Medium ? 1.2 : 1.0;
-                    burst(world, e->center(), c, int(22 * big), 520 * big, 22);
-                    ring(world, e->center(), c, 60 * big, 4.0, 0.3);
-                    score.combo.kill();
-                    if (e->trait() == Trait::Splitter)
-                        ev.splits.push_back({e->center(), e->splitColor()});
-                    const int pts = qRound(e->score() * m_mode.scoreMultiplier
-                                           * score.combo.multiplier());
-                    score.points += pts;
-                    ++score.kills;
-                    ++ev.kills;
-                    ev.bigKills += e->kind() == EnemyKind::Big;
-                    const int m = score.combo.multiplier();
-                    ev.popups.push_back({e->center(), m > 1 ? QString("+%1 x%2").arg(pts).arg(m)
-                                                            : QString("+%1").arg(pts),
-                                         c.lighter(130)});
-                    if (const int bonus = score.chain.kill(killedColor)) {
-                        const int chainPts = qRound(bonus * m_mode.scoreMultiplier * m_chainFactor);
-                        score.points += chainPts;
-                        ++ev.chains;
-                        ev.popups.push_back({e->center() + QPointF(0, -70),
-                                             QString("CHAIN %1  +%2").arg(score.chain.level()).arg(chainPts),
-                                             QColor(255, 230, 120)});
-                        ring(world, e->center(), QColor(255, 230, 120), 110, 3.2, 0.4);
+                    killed(e, killedColor);
+                    if (partner && partner->isDormant()) {   // the pair, in time
+                        partner->kill();
+                        killed(partner, partner->color());
+                        const int pairPts = qRound(Balance::kTwinPairBonus * m_mode.scoreMultiplier);
+                        score.points += pairPts;
+                        ++ev.pairs;
+                        ev.popups.push_back({(e->center() + partner->center()) / 2 + QPointF(0, -110),
+                                             QString("PAIR  +%1").arg(pairPts), QColor(255, 240, 200)});
+                        ring(world, (e->center() + partner->center()) / 2, QColor(255, 240, 200), 140, 3.6, 0.45);
                     }
                 } else {
                     burst(world, p->center(), shipColor(p->from()), 6, 260, 14);
@@ -178,6 +213,11 @@ CombatEvents Combat::resolve(World &world, Player &player, Score &score)
     for (Enemy *e : enemies) {
         if (e->isDead())
             continue;
+        if (e->isDormant()) {   // harmless while dormant; gone if it leaves the screen
+            if (e->pos().y() > Balance::kSceneHeight)
+                e->kill();
+            continue;
+        }
         if (e->hitbox().intersects(player.hitbox())) {
             if (!player.isInvulnerable()) {
                 player.hurt();

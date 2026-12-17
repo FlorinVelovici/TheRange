@@ -227,6 +227,7 @@ const char *name(Music track)
     case Music::Swamp: return "music_swamp";
     case Music::Volcano: return "music_volcano";
     case Music::Void: return "music_void";
+    case Music::Twins: return "music_twins";
     }
     return "";
 }
@@ -380,6 +381,15 @@ Song song(Music track)
                 {{0, 78, 3}, {3, 81, 1}, {4, 80, 2}, {6, 76, 2}, {8, 74, 4}, {12, 73, 4},
                  {16, 78, 2}, {18, 85, 2}, {20, 83, 2}, {22, 81, 2}, {24, 80, 3}, {27, 76, 1}, {28, 77, 4}},
                 Wave::Sine, 2, false};
+    case Music::Twins:   // G major and its E minor: a phrase, then its answer an octave up
+        return {120,
+                {43, 40, 36, 38, 43, 40, 36, 38},
+                {false, true, false, false, false, true, false, false},
+                {{0, 74, 1}, {1, 71, 1}, {2, 74, 1}, {3, 79, 1}, {4, 86, 1}, {5, 83, 1}, {6, 86, 1}, {7, 91, 1},
+                 {8, 76, 1}, {9, 72, 1}, {10, 76, 2}, {12, 88, 1}, {13, 84, 1}, {14, 88, 2},
+                 {16, 74, 1}, {17, 78, 1}, {18, 81, 2}, {20, 86, 1}, {21, 90, 1}, {22, 93, 2},
+                 {24, 79, 2}, {26, 78, 1}, {27, 74, 1}, {28, 79, 4}},
+                Wave::Square, 2, false};
     }
     return {};
 }
@@ -398,8 +408,8 @@ std::vector<qint16> musicLayer(Music track)
 
 Music musicForWorld(int world)
 {
-    const Music byWorld[] = {Music::Main, Music::Frozen, Music::Swamp, Music::Volcano, Music::Void};
-    return byWorld[qBound(1, world, 5) - 1];
+    const Music byWorld[] = {Music::Main, Music::Frozen, Music::Swamp, Music::Volcano, Music::Void, Music::Twins};
+    return byWorld[qBound(1, world, 6) - 1];
 }
 
 } // namespace Synth
