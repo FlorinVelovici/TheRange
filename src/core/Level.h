@@ -1,6 +1,6 @@
 #pragma once
 
-// 25 levels: 5 worlds of 5. Levels 1-4 of a world are waves that end after a
+// 30 levels: 6 worlds of 5. Levels 1-4 of a world are waves that end after a
 // number of kills, each one teaching a new mechanic or mixing the ones
 // taught before; level 5 is the world's boss.
 

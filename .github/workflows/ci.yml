@@ -28,6 +28,9 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
 
+      - name: Server checks
+        run: node --test server/leaderboard/test/*.test.js
+
       - name: Balance report
         run: ./build/therange_balance 20
         env:

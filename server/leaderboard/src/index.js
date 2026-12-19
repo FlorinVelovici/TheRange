@@ -10,13 +10,13 @@
 //   POST /feedback { text, device, browser }  -> 204
 //   GET  /errors?key=..., /feedback?key=...  -> what came in, newest first
 //
-// Boards: "daily:<yyyy-mm-dd>" (the daily challenge, UTC days), "level:<1-25>:<mode>"
+// Boards: "daily:<yyyy-mm-dd>" (the daily challenge, UTC days), "level:<1-30>:<mode>"
 // and "run:<mode>", with mode easy, normal or hard.
 // Checks are simple on purpose: scores too high for the time played are
 // refused, and one player can send only a few scores a minute.
 
 const MODES = ["easy", "normal", "hard"];
-const LEVELS = 25;
+export const LEVELS = 30;   // kLevelCount in the game's core/Level.h (a test checks)
 const SENDS_PER_MINUTE = 6;
 // The most a very good run can make: about 1500 points a second of play,
 // plus room for boss bonuses (see the game's Balance.h and Combat.cpp).
