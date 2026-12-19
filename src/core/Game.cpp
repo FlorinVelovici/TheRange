@@ -371,6 +371,7 @@ void Game::startDaily(QDate day)
     m_rivalRun = false;
     m_dailyDay = day.isValid() ? day : QDateTime::currentDateTimeUtc().date();
     m_difficulty = Difficulty::Normal;   // the same for everyone (not saved as your mode)
+    m_startLevel = 1;                    // and from level 1, whatever you played last
     startRun();
 }
 
@@ -384,6 +385,7 @@ void Game::startWeekly()
     m_dailyDay = QDateTime::currentDateTimeUtc().date();
     m_weekStart = Challenge::weekStart(m_dailyDay);
     m_difficulty = Difficulty::Normal;   // the same for everyone
+    m_startLevel = 1;
     startRun();
 }
 

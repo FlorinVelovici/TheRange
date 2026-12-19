@@ -219,6 +219,8 @@ void Game::runTestHooks()
             offerUpgrade();
         if (c.startsWith("stars:"))   // bonus stars, to open Workshop things
             QSettings().setValue("streak/stars", c.mid(6).toInt());
+        if (c.startsWith("unlock:"))  // open levels up to this one
+            QSettings().setValue("levels/unlocked", c.mid(7).toInt());
         if (c.startsWith("lose:") && m_screen == Screen::Playing && m_player) {
             m_score.points = c.mid(5).toInt();
             while (m_player->health() > 0)
@@ -250,6 +252,7 @@ void Game::runTestHooks()
         state["ship"] = int(m_player->ship());
         state["player"] = at(m_player->pos());
         state["health"] = m_player->health();
+        state["level"] = m_level;
     }
     const QByteArray json = QJsonDocument(state).toJson(QJsonDocument::Compact);
     global.set("theRangeState", json.toStdString());

@@ -263,6 +263,23 @@ def test_friends_dare(phone, site_url):
     phone.shot("dare")
 
 
+def test_challenges_start_on_level_one(phone, site_url):
+    """Everyone gets the same waves: a challenge starts on level 1, even
+    after you played a later level."""
+    phone.open(site_url)
+    phone.page.evaluate("globalThis.theRangeCommand = 'unlock:5'")
+    time.sleep(0.5)
+    phone.tap_option("Play")
+    phone.wait(lambda s: s["screen"] == PLAYING and s.get("level") == 5, "level 5")
+    phone.page.evaluate("globalThis.theRangeCommand = 'lose:10'")
+    phone.wait(lambda s: s["screen"] == ENDED, "the end screen")
+    phone.tap_option("Main menu")
+    phone.tap_option("Challenges")
+    phone.wait(lambda s: any(o["label"].startswith("Daily challenge") for o in s["options"]), "the challenges")
+    phone.tap_option("Daily challenge")
+    phone.wait(lambda s: s["screen"] == PLAYING and s.get("level") == 1, "the daily on level 1")
+
+
 def test_weekly_challenge_and_streak(phone, site_url):
     phone.open(site_url)
     phone.tap_option("Challenges")
