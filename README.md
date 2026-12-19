@@ -6,7 +6,7 @@ A 2D pixel-art shooter in C++ and Qt 6, remade from my 2019 bachelor's project.
 
 **[Play it in the browser](https://therange.pages.dev)** (also at [GitHub Pages](https://florinvelovici.github.io/TheRange/)): keyboard, or touch on a phone; sound starts at the first click or tap.
 
-![Trailer: the bot playing levels from all five worlds and two bosses](docs/trailer.gif)
+![Trailer: the bot playing levels from all six worlds and two bosses](docs/trailer.gif)
 
 On a phone, held sideways: touch buttons for the three characters and the nuke sit beside the game.
 
@@ -93,6 +93,8 @@ After beating a boss you can keep going in **endless** mode: health restored, an
 ![Level select](docs/screenshots/levels.png)
 
 ![Prism, the boss of the Volcano](docs/screenshots/prism.png)
+
+![Gemini, the boss of the Twin Moons, with linked pairs](docs/screenshots/gemini.png)
 
 ## Controls
 
