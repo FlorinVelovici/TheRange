@@ -1081,6 +1081,7 @@ void Game::showLevels()
     QList<LevelSelectView::CellInfo> cells;
     for (int i = 1; i <= kLevelCount; ++i)
         cells << LevelSelectView::CellInfo{progress.stars(i), progress.best(i)};
+    m_levelView->setTouch(m_touchMode);
     m_levelView->show(m_grid, cells, progress.totalStars());
 }
 

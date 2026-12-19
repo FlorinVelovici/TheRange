@@ -54,6 +54,7 @@ public:
     ~LevelSelectView();
 
     void show(const LevelGridModel &model, const QList<CellInfo> &cells, int totalStars);
+    void setTouch(bool touch) { m_touch = touch; }
     void refresh(const LevelGridModel &model);   // the selection moved
     void hide();
     bool isVisible() const { return m_visible; }
@@ -73,5 +74,6 @@ private:
     QGraphicsRectItem *m_cursor = nullptr;
     QGraphicsSimpleTextItem *m_detail = nullptr;
     QGraphicsSimpleTextItem *m_detail2 = nullptr;
+    bool m_touch = false;   // hints for a tap instead of Enter / Esc
     QGraphicsRectItem *m_back = nullptr;
 };

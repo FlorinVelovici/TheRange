@@ -178,7 +178,7 @@ void LevelSelectView::refresh(const LevelGridModel &model)
         const int best = level - 1 < m_cells.size() ? m_cells[level - 1].best : 0;
         line2 = (mech.isEmpty() ? QString("the basics") : mech.join(", "))
               + (best > 0 ? QString("    best %1").arg(best) : QString())
-              + "    Enter: play   Esc: back";
+              + (m_touch ? "    tap to play" : "    Enter: play   Esc: back");
     }
     m_detail->setText(line);
     m_detail->setPos(1110 - m_detail->boundingRect().width() / 2, 950);
