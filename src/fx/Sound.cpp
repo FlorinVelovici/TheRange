@@ -56,6 +56,7 @@ struct Bank
     Music track = Music::None;
     double intensity = 0;
     bool muted = false;
+    bool suspended = false;   // in the background (not saved)
 };
 std::unique_ptr<Bank> g_bank;
 } // namespace
@@ -129,7 +130,7 @@ void playMusic(Music track)
         applyMusicVolume();
     }
     for (int i = 0; i < kMusicCount; ++i) {
-        const bool want = i == t && !g_bank->muted;
+        const bool want = i == t && !g_bank->muted && !g_bank->suspended;
         for (auto *e : {g_bank->music[i].get(), g_bank->layer[i].get()}) {
             if (!e)
                 continue;
@@ -154,7 +155,7 @@ void setIntensity(double level)
 
 void play(Sfx sfx)
 {
-    if (!g_bank || g_bank->muted || g_forceMute)
+    if (!g_bank || g_bank->muted || g_bank->suspended || g_forceMute)
         return;
     auto &list = g_bank->effects[int(sfx)];
     if (list.empty())
@@ -171,6 +172,14 @@ void setMuted(bool on)
         playMusic(g_bank->track);   // stops or restarts the music
     }
     QSettings().setValue("muted", on);
+}
+
+void setSuspended(bool on)
+{
+    if (!g_bank || g_bank->suspended == on)
+        return;
+    g_bank->suspended = on;
+    playMusic(g_bank->track);   // stops or restarts the music
 }
 
 void setMusicVolume(int v)
@@ -272,6 +281,7 @@ bool g_ready = false;
 bool g_loaded[kMusicCount] = {};   // made the first time they play
 double g_intensity = 0;
 bool g_muted = false;
+bool g_suspended = false;   // in the background (not saved)
 Music g_track = Music::None;
 
 void applyVolume()
@@ -314,7 +324,7 @@ void playMusic(Music track)
         return;
     const bool same = track == g_track;
     g_track = track;
-    if (g_muted || track == Music::None)
+    if (g_muted || g_suspended || track == Music::None)
         tr_music(-1, -1);
     else if (!same)
         startTrack(track);
@@ -331,7 +341,7 @@ void setIntensity(double level)
 
 void play(Sfx sfx)
 {
-    if (g_ready && !g_muted)
+    if (g_ready && !g_muted && !g_suspended)
         tr_play(int(sfx));
 }
 
@@ -341,7 +351,18 @@ void setMuted(bool on)
     if (!g_ready)
         return;
     g_muted = on;
-    if (on || g_track == Music::None)
+    if (on || g_suspended || g_track == Music::None)
+        tr_music(-1, -1);
+    else
+        startTrack(g_track);
+}
+
+void setSuspended(bool on)
+{
+    if (!g_ready || g_suspended == on)
+        return;
+    g_suspended = on;
+    if (on || g_muted || g_track == Music::None)
         tr_music(-1, -1);
     else
         startTrack(g_track);
@@ -376,6 +397,7 @@ void setIntensity(double) {}
 void setMusicVolume(int v) { QSettings().setValue("musicVolume", qBound(0, v, 10)); }
 void setEffectsVolume(int v) { QSettings().setValue("effectsVolume", qBound(0, v, 10)); }
 void setMuted(bool on) { QSettings().setValue("muted", on); }
+void setSuspended(bool) {}
 bool muted() { return QSettings().value("muted", false).toBool(); }
 bool available() { return false; }
 } // namespace Sound

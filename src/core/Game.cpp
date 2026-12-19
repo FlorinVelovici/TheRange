@@ -54,6 +54,18 @@ Game::Game(QWidget *parent) : QGraphicsView(parent), m_world(&m_scene)
 {
     m_scene.setSceneRect(0, 0, Balance::kSceneWidth, Balance::kSceneHeight);
     m_background = Art::get("background").pixmap;
+    // A phone going to its home screen (or a call) doesn't always take the
+    // focus away: pause then too, and let go of every key and finger.
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        // Hidden or suspended: silent too (a window behind another still plays).
+        Sound::setSuspended(state == Qt::ApplicationHidden || state == Qt::ApplicationSuspended);
+        if (state == Qt::ApplicationActive)
+            return;
+        m_input.clear();
+        m_touch.clear();
+        if (m_screen == Screen::Playing)
+            pause();
+    });
     // Nothing in the scene needs Qt's spatial index; we do our own collisions.
     m_scene.setItemIndexMethod(QGraphicsScene::NoIndex);
 

@@ -127,9 +127,9 @@ bool Input::rebind(Action a, int key)
 {
     if (!rebindable(a) || key == 0)
         return false;
-    // Fixed gameplay keys can't be taken (Pause may share Esc with Back).
+    // Fixed gameplay keys can't be taken: firing with P would pause too.
     for (Action fixed : {Action::Left, Action::Right, Action::Up, Action::Down, Action::Speeder,
-                         Action::Bomber, Action::Destroyer, Action::Mute, Action::Retry})
+                         Action::Bomber, Action::Destroyer, Action::Mute, Action::Retry, Action::Pause})
         if (m_bindings.value(fixed).contains(key))
             return false;
     const QList<int> old = m_bindings.value(a);

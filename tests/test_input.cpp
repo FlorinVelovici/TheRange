@@ -75,6 +75,7 @@ private slots:
         QCOMPARE(in.primaryKey(Action::Fire), int(Qt::Key_Shift));
         QVERIFY(!in.rebind(Action::Fire, Qt::Key_W));           // movement stays
         QVERIFY(!in.rebind(Action::Fire, Qt::Key_1));           // so do 1 / 2 / 3
+        QVERIFY(!in.rebind(Action::Fire, Qt::Key_P));           // and pause
         QVERIFY(!in.rebind(Action::Left, Qt::Key_J));           // and moving can't be remapped
         in.keyDown(Qt::Key_J);
         QVERIFY(in.pressed(Action::Nuke));
