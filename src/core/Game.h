@@ -325,7 +325,7 @@ private:
     class Darkness *m_darkItem = nullptr;
     class Tethers *m_tethers = nullptr;   // linked pairs (world 6)
     double m_windFx = 0;          // time to the next wind streak / arrow
-    double m_shieldPopupCooldown = 0;
+    double m_shieldPopupAt = 0;   // run time when "SHIELDED" may show again
 
     QGraphicsSimpleTextItem *m_debug = nullptr;   // F3: FPS and counters
     double m_fpsAccum = 0;

@@ -15,6 +15,10 @@ QPixmap render(const QString &text, const QColor &color, int px)
     const QString key = QString("%1|%2|%3").arg(text).arg(color.rgba()).arg(px);
     if (auto it = cache.find(key); it != cache.end())
         return *it;
+    // Scores make new texts all the time ("+120 x3"): keep only the recent
+    // ones, or a long endless run keeps growing in memory.
+    if (cache.size() >= 256)
+        cache.clear();
     QFont f("sans-serif");
     f.setPixelSize(px);
     f.setBold(true);

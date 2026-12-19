@@ -105,12 +105,11 @@ void Game::react(const CombatEvents &ev)
         m_killsOffset += ev.kills;
     }
     // Wrong character: say which one would have worked, right where it happened.
-    m_shieldPopupCooldown = qMax(0.0, m_shieldPopupCooldown - 1.0 / 60);
     if (!ev.wrongShots.empty() && ev.wrongShots.front().shielded) {
         // An escort: no use switching, its generator has to go first.
         const auto &w = ev.wrongShots.front();
-        if (m_shieldPopupCooldown <= 0) {
-            m_shieldPopupCooldown = 0.9;
+        if (m_runTime >= m_shieldPopupAt) {   // in seconds, not frames: the same at 60 and 120 Hz
+            m_shieldPopupAt = m_runTime + 0.9;
             m_world.add(std::make_unique<FloatingText>(w.at - QPointF(0, 40), QString("SHIELDED: hit its pylon"),
                                                        shipColor(w.needed), 36), 13);
         }

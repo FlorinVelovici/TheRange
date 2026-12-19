@@ -299,7 +299,7 @@ void Game::startLevel(quint32 seed, ShipType ship)
     }
     m_darkItem->setVisible(m_dark);
     m_windFx = 0;
-    m_shieldPopupCooldown = 0;
+    m_shieldPopupAt = 0;
     m_combat = std::make_unique<Combat>(seed ^ 0x9e3779b9u, mode);
     const LevelInfo &level = levelInfo(m_level);
     DifficultySettings fightMode = mode;
